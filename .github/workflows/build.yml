@@ -3,7 +3,6 @@ name: Build
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -105,34 +104,27 @@ jobs:
           compression-level: 0
           retention-days: 14
 
+  # Legt die Pakete als Release-Entwurf ab. Sichtbar wird er erst, wenn er auf GitHub veröffentlicht wird.
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-24.04
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: release
           pattern: C64-MOCAP-*
           merge-multiple: true
-      - run: ls -l release
-      - uses: softprops/action-gh-release@v2
-        with:
-          name: C64-MOCAP ${{ github.ref_name }}
-          draft: true
-          files: release/*
-          body: |
-            C64-MOCAP ${{ github.ref_name }} – Bewegung aus Videos auf dem C64 / motion from videos on the C64.
-
-            **Downloads**
-            - Windows: `…_Windows_x64_Setup.exe` (Installer) oder/or `…_Windows_x64_Portable.exe` (ohne Installation / no install)
-            - macOS Apple Silicon (M1 und neuer / and newer): `…_macOS_Apple-Silicon.dmg`
-            - macOS Intel: `…_macOS_Intel.dmg`
-            - Linux: `…_Linux_x64.AppImage` (ohne Installation / no install), `…_Linux_x64_App.tar.gz` (entpacken und starten / unpack and run), `…_Linux_x64.deb` (Debian/Ubuntu/Mint) oder/or `…_Linux_x64.rpm` (Fedora/openSUSE)
-
-            macOS: Die App hat kein Entwicklerzertifikat. Nach dem Kopieren nach „Programme“ einmal im Terminal / The app has no developer certificate. After copying it to Applications run once:
-            `xattr -cr /Applications/C64-MOCAP.app`
-
-            Windows: Bei SmartScreen „Weitere Informationen“ → „Trotzdem ausführen“ / If SmartScreen appears: “More info” → “Run anyway”.
-
-            Done by IT-DUMMKOPFEN · MIT License
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          ls -l release
+          TAG="v$(node -p "require('./package.json').version.replace(/\.0$/, '')")"
+          D="$(gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null || echo none)"
+          if [ "$D" = false ]; then echo "$TAG ist schon veröffentlicht, nichts geändert"; exit 0; fi
+          if [ "$D" = true ]; then gh release delete "$TAG" --yes; fi
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "C64-MOCAP $TAG" --notes-file .github/release-notes.md release/*
+          gh release view "$TAG" --json isDraft,name,assets -q '.name, .isDraft, (.assets[] | .name)'

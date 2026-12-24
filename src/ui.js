@@ -89,7 +89,9 @@ function buttons() { const r = v.readyState > 0 && url && secs.length > 0, open 
   $('del').disabled = busy || secs.length < 2; $('rdel').disabled = busy || !r || !cur().rects[per]; $('rall').disabled = busy || !r || secs.length < 2 || !cur().rects.some(q => q); }
 
 // ---- Erkennung ----
+const webgl = () => { const g = document.createElement('canvas').getContext('webgl2'); if (!g) return false; const x = g.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); return true; };
 async function engine() {
+  if (!pose && !webgl()) throw fault('webgl');
   if (!pose) { pose = new Pose({ locateFile: f => 'pose/' + f }); pose.onResults(r => { last = r; }); }
   pose.setOptions({ modelComplexity: +$('cx').value, smoothLandmarks: false, enableSegmentation: false, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
   await limit(pose.initialize(), 90000, 'pose');

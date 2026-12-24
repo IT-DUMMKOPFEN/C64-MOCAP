@@ -50,7 +50,7 @@ jobs:
         if: matrix.label != 'macOS_Intel'
         shell: bash
         env:
-          MOCAP_SOFT: ${{ matrix.os == 'macOS' && '' || '1' }}
+          MOCAP_SOFT: ${{ matrix.os != 'macOS' && '1' || '' }}
         run: |
           if [ "${{ matrix.os }}" = Linux ]; then
             sudo apt-get update && sudo apt-get install -y xvfb rpm

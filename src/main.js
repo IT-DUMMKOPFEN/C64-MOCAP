@@ -38,6 +38,7 @@ function create() {
     const r = await dialog.showMessageBox(w, { type:'warning', message:t('m_hang'), buttons:[t('m_wait'), t('m_reload')], defaultId:0, cancelId:0 }); asking = false; if (r.response === 1 && !w.isDestroyed()) { w.webContents.forcefullyCrashRenderer(); w.loadURL('mocap://app/index.html'); } });
   w.webContents.on('console-message', e => { if (e.level === 'error') log('Meldung: ' + e.message); });
   win.loadURL('mocap://app/index.html');
+  if (process.env.MOCAP_PING) w.webContents.once('did-finish-load', () => fs.writeFileSync(process.env.MOCAP_PING, app.getVersion() + ' ' + process.arch)); // Lebenszeichen für test/package.sh
   if (global.MOCAP_HOOK) global.MOCAP_HOOK(win, app); // nur für test/start.js
 }
 app.whenReady().then(() => {

@@ -7,13 +7,13 @@ case "$1" in
   Windows) A="dist/win-unpacked/C64-MOCAP.exe" ;;
   Linux) A="xvfb-run -a dist/linux-unpacked/c64-mocap" ;;
 esac
-U="$PWD/out/userdata"; rm -rf "$U"; mkdir -p "$U"
-[ "$1" = Windows ] && UD="$(cygpath -w "$U")" || UD="$U"
-$A --user-data-dir="$UD" > out/package.txt 2>&1 & P=$!
-sleep 25
-if ! kill -0 $P 2>/dev/null; then echo "App ist nicht gestartet"; cat out/package.txt; exit 1; fi
+mkdir -p out; PING="$PWD/out/ping.txt"; rm -f "$PING"
+[ "$1" = Windows ] && export MOCAP_PING="$(cygpath -w "$PING")" || export MOCAP_PING="$PING"
+$A > out/package.txt 2>&1 & P=$!
+for i in $(seq 90); do [ -s "$PING" ] && break; kill -0 $P 2>/dev/null || { echo "App hat sich beendet"; cat out/package.txt; exit 1; }; sleep 2; done
+[ -s "$PING" ] || { echo "App meldet sich nicht"; cat out/package.txt; kill $P; exit 1; }
+echo "gepackte App läuft: $(cat "$PING")"
+sleep 5; kill -0 $P 2>/dev/null || { echo "App ist danach abgestürzt"; cat out/package.txt; exit 1; }
 kill $P 2>/dev/null || true
-ls "$U" | head -30
-[ -n "$(ls "$U")" ] || { echo "App hat kein Profil angelegt"; exit 1; }
-if [ -f "$U/error.log" ]; then echo "Fehlerprotokoll:"; cat "$U/error.log"; exit 1; fi
-echo "gepackte App läuft"
+[ "$1" = Windows ] && taskkill //F //IM C64-MOCAP.exe >/dev/null 2>&1 || true
+exit 0

@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.bin binary
+*.sid binary
+*.mp4 binary
+*.png binary
+*.ico binary
+*.icns binary

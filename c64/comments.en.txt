@@ -1,0 +1,326 @@
+$0200-$02ff  Eckpunkte und Variablen => $0200-$02ff  vertices and variables
+$0200-$07ff  Tabellen und Variablen (zur Laufzeit gefuellt) => $0200-$07ff  tables and variables (filled at run time)
+$0400-$07ff  Quadrattabelle, $c800-$cbff gerundete Fassung => $0400-$07ff  table of squares, $c800-$cbff rounded version
+$0801-$c6ff  Player, Musik und Bewegungsdaten => $0801-$c6ff  player, music and motion data
+$0801-$c7ff  Player, Musik und Bewegungsdaten => $0801-$c7ff  player, music and motion data
+$0801-$cbbf  Player, Musik und Bewegungsdaten => $0801-$cbbf  player, music and motion data
+$D018-Werte fuer die Splits => $D018 values for the splits
+$cbc0-$cbff  Sprite: grosser Kopf => $cbc0-$cbff  sprite: large head
+$cc00-$cfff  Bildschirm (32x24 Zeichen Fenster) => $cc00-$cfff  screen (window of 32x24 characters)
+$d000-$ffff  zwei Bildpuffer zu je 6 KB (RAM unter I/O+KERNAL) => $d000-$ffff  two picture buffers of 6 KB each (RAM below I/O+KERNAL)
+(untere Haelfte der Stackseite) => (lower half of the stack page)
+--- Gelenke --- => --- joints ---
+--- Knochen --- => --- bones ---
+--- Pufferadressen --- => --- buffer addresses ---
+--- RAM-Tabellen --- => --- RAM tables ---
+--- Zeit weiterschalten: Tempo stimmt immer --- => --- advance time: the tempo is always right ---
+--- Zeropage --- => --- zero page ---
+--- Zwischenpose --- => --- in-between pose ---
+--- umschalten --- => --- switch over ---
+---- Reihenfolge wie von der App vorgegeben ---- => ---- order as given by the app ----
+---- Zeilen fuellen ---- => ---- fill lines ----
+---- nach links ---- => ---- to the left ----
+---- nach rechts ---- => ---- to the right ----
+-cos, um $80 versetzt => -cos, offset by $80
+.o = oberer, .u = unterer Punkt => .o = upper, .u = lower point
+0 oder 1 => 0 or 1
+1 = CPU schneller als 1 MHz => 1 = CPU faster than 1 MHz
+1 = Glieder einfarbig, 2 = Vierkant-Modell (39 Flaechen) => 1 = limbs in one colour, 2 = box model (39 faces)
+1 = Kopf als grosser Kreis => 1 = head as a large circle
+10 Ringe x 6 Beiwerte => 10 rings x 6 factors
+16 Baeume zu 15 Knoten: Ziel bei Bit 0 => 16 trees of 15 nodes: target for bit 0
+16 Bewegungsstufen => 16 motion levels
+16 Bit, restliche Schluesselbilder => 16 bits, key frames left
+192 Bytes: Zeile an einer Drittelgrenze? => 192 bytes: line at the border of a third?
+2 Bytes: Listenende je Puffer => 2 bytes: end of list per buffer
+240-255 = Blatt => 240-255 = leaf
+256*2^((n-256)/32): Steigung unter 1 => 256*2^((n-256)/32): slope below 1
+2^(n/32): Steigung ab 1, ganzer Teil und Bruch => 2^(n/32): slope from 1 up, integer part and fraction
+2x17 Gelenke im Puffer: Adresse und Zeile => 2x17 joints in the buffer: address and line
+2x3x17 Gelenke im Puffer: Adresse und Zeile => 2x3x17 joints in the buffer: address and line
+3 Bytes => 3 bytes
+3 Bytes, enthaelt den Puffer => 3 bytes, contains the buffer
+3D: Drehung um die Hochachse + Perspektive => 3D: rotation around the vertical axis + perspective
+3x3 Steuerbytes => 3x3 control bytes
+4 Ecken => 4 corners
+64 Winkel x 2 Seiten => 64 angles x 2 sides
+64*sin, 320 Werte => 64*sin, 320 values
+8 Streifen x 16 Drehungen x 6 Seiten => 8 strips x 16 rotations x 6 sides
+8.8 Winkel => 8.8 angle
+A = (Y^$80) * Faktor / 64, gerundet => A = (Y^$80) * factor / 64, rounded
+A = 0: Teile hinter dem Koerper, 1: davor. Der nahe Arm zuletzt. => A = 0: parts behind the body, 1: in front. The near arm comes last.
+A = Drehung 0-15, Y = Streifen 0-7 -> ptr => A = rotation 0-15, Y = strip 0-7 -> ptr
+A = Maske bis zum aktuellen Bit => A = mask up to the current bit
+Ab hier: Einstellungen und Bewegungsdaten (von der App) => From here on: settings and motion data (from the app)
+Ab hier: Einstellungen, Modell und Bewegungsdaten (von der App) => From here on: settings, model and motion data (from the app)
+Abstand zum unteren Ring je Streifen, 0 = entfaellt => distance to the lower ring per strip, 0 = skipped
+Adresse der Modelle (je 840 Bytes: Ringe, Breiten, Schatten) => address of the models (840 bytes each: rings, widths, shading)
+Adresse der Startposen => address of the start poses
+Adresse, Masken und Spalte je Bildpunkt x = 0-127 => address, masks and column per pixel x = 0-127
+Alte Figur im Puffer punktgenau loeschen => erase the old figure in the buffer pixel by pixel
+Anfang der gepackten Bewegung => start of the packed motion
+Angaben zu Musik und Packung (von der App) => data about music and packing (from the app)
+Anzahl Personen => number of people
+Anzahl Schritte (16 Bit) => number of steps (16 bits)
+Anzahl Zeilen 1-64 => number of lines 1-64
+Arcustangens ueber den Logarithmus => arctangent via logarithms
+Arme hinter dem Koerper => arms behind the body
+Arme vorausberechnen: Ecken 60-77 (L) und 78-95 (R) => precalculate the arms: vertices 60-77 (L) and 78-95 (R)
+Armwinkel L/R => arm angles L/R
+Assembler: ACME      acme -f cbm -o mocap.prg mocap.asm => Assembler: ACME      acme -f cbm -o mocap.prg mocap.asm
+Beine: A = 0 hinter dem Rumpf, 1 davor => legs: A = 0 behind the torso, 1 in front
+Beinwinkel => leg angles
+Bewegung gepackt (Huffman), SID-Musik im Hintergrund => motion packed (Huffman), SID music in the background
+Bewegungsdaten => motion data
+Bild aus waehrend des Aufbaus => screen off during setup
+Bildschirmbilder je Schluesselbild (2-8) => screen frames per key frame (2-8)
+Bit 2: Kopf aufrecht => bit 2: head upright
+Bit 3: Rumpf aufrecht, Rueckseiten sicher => bit 3: torso upright, back faces are certain
+Bit 6: linkes Bein ist naeher => bit 6: left leg is nearer
+Bit 7: linker Arm ist naeher => bit 7: left arm is nearer
+Bit 7: zeigt sicher nach hinten => bit 7: certainly faces backwards
+Bones-Figur mit 17 Gelenken, Kopf wahlweise als grosser Kreis => bones figure with 17 joints, head optionally as a large circle
+Bytes je Schluesselbild => bytes per key frame
+Bytes je Schluesselbild: 20 + 3 => bytes per key frame: 20 + 3
+C64-MOCAP PLAYER  -  Bones-Figur auf dem C64 => C64-MOCAP PLAYER  -  bones figure on the C64
+C64-MOCAP PLAYER  -  Low-Poly-Figur auf dem C64 => C64-MOCAP PLAYER  -  low-poly figure on the C64
+Carry = naechstes Bit => carry = next bit
+Carry hier immer 0 => carry is always 0 here
+Carry ist 0, also - dx => carry is 0, so - dx
+Carry ist 0: -(weitere Spalten) - 1 => carry is 0: -(further columns) - 1
+Carry ist 1 => carry is 1
+Dicke Linie lx0/ly0 - lx1/ly1 => thick line lx0/ly0 - lx1/ly1
+Drehung Brust/Becken => rotation chest/pelvis
+Drehung Kopf, Kopf hinten => rotation of the head, head behind
+Drittel 0-2 => third 0-2
+Eckpunkte: 60 Koerper/Kopf, 36 Arme, 18 Bein/Hals => vertices: 60 body/head, 36 arms, 18 leg/neck
+Ein Zustand je Bitposition: Masken stehen fest im Code. => One state per bit position: the masks are fixed in the code.
+Ein fertiger Puffer wird nur im oberen oder unteren Rand gezeigt. => A finished buffer is only shown in the upper or lower border.
+Ein fertiger Puffer wird schon am naechsten Split gezeigt. => A finished buffer is shown at the next split already.
+Eintrag in die Loeschliste: p0 bzw. p1, Zeilen ys..Y-1 => entry in the erase list: p0 or p1, lines ys..Y-1
+Ellbogen => elbow
+Ende: von vorn => end: start over
+Endmarke nachschieben => shift in the end marker
+Faktor A (signed) fuer mul setzen => set factor A (signed) for mul
+Farb-RAM (Farbe 0-7, +8 = Multicolor) => colour RAM (colour 0-7, +8 = multicolour)
+Farbe der Figur => colour of the figure
+Farben: aussen schwarz, Fenster in Figurfarbe => colours: black outside, window in the figure colour
+Fassung fuer 1-3 Personen gleichzeitig => version for 1-3 people at the same time
+Ferse => heel
+Fersenmitte, um ein Viertel der Fusslaenge nach hinten versetzt => centre of the heel, moved back by a quarter of the foot length
+Flaeche fuellen: Ecken qx/qy 0-3 im Uhrzeigersinn, X = Stufe => fill a face: corners qx/qy 0-3 clockwise, X = shade
+Fuellmuster gerade / ungerade Zeile => fill pattern even / odd line
+Fusswinkel => foot angles
+Gefuellte, schattierte Flaechen im Multicolor-Zeichenmodus, => Filled, shaded faces in multicolour character mode,
+Gelenk 0 = Kopf: Punkt oder Sprite => joint 0 = head: dot or sprite
+Gelenk i als Punkt mit 7 Pixel Durchmesser => joint i as a dot, 7 pixels wide
+Gelenke => joints
+Gelenke: 0 head 1 thorax 2 lclavicle 3 rclavicle 4 lhumerus 5 rhumerus => joints: 0 head 1 thorax 2 lclavicle 3 rclavicle 4 lhumerus 5 rhumerus
+Gerechnet wird mit 128x96 quadratischen Bildpunkten: jede => Calculated with 128x96 square pixels: each
+Glieder: Ringe aus 3 Punkten (links, Grat, rechts) => limbs: rings of 3 points (left, ridge, right)
+Grenztabelle => border table
+Hals => neck
+Hals immer dunkel, damit sich der Kopf abhebt => neck always dark so that the head stands out
+Halsrichtung => direction of the neck
+Hand => hand
+Hand: halber Unterarm weiter => hand: half a forearm further
+Handgelenk => wrist
+Hauptschleife => main loop
+Huefte => hip
+Huefte 16/18 => hip 16/18
+In einer Spalte liegen 64 Zeilen direkt hintereinander. => A column holds 64 lines one after the other.
+Interrupts => interrupts
+Interrupts, die die Musik selbst ausloest: nur bestaetigen => interrupts triggered by the music itself: just acknowledge
+Jeder Puffer besteht aus 3 Zeichensaetzen. Zwei Raster-Splits => Each buffer consists of 3 character sets. Two raster splits
+Joystick Port 2 => joystick port 2
+Joystick Port 2: Feuer = Pause => joystick port 2: fire = pause
+Kante ist die rechte dieser Flaeche - die Tabellen tauschen die Rollen. => edge is the right one of this face - the tables swap roles.
+Kante oben->unten in die Tabelle .t eintragen => write edge top->bottom into table .t
+Kappe: 0.7*w entgegen der Armrichtung (Versatz gedreht) => cap: 0.7*w against the arm direction (rotated offset)
+Knie => knee
+Knochen => bones
+Koordinaten je Pose => coordinates per pose
+Koordinaten je Pose (20 Punkte/Vektoren) => coordinates per pose (20 points/vectors)
+Koordinaten je Schritt => coordinates per step
+Kopf als Sprite, 63 Bytes => head as a sprite, 63 bytes
+Kopf-Sprite: Kreis, 21 Pixel => head sprite: circle, 21 pixels
+Kopfmitte fuer das Sprite => centre of the head for the sprite
+Kopfmitten fuer die Sprites (3) => centres of the heads for the sprites (3)
+Laeuft die CPU schneller als 1 MHz (Turbo)? CIA-Timer zaehlt mit 1 MHz => is the CPU faster than 1 MHz (turbo)? the CIA timer counts at 1 MHz
+Loeschliste Puffer 0: Adresse, erste Zeile, Endzeile => erase list of buffer 0: address, first line, end line
+Loeschliste dieses Puffers einsetzen => use the erase list of this buffer
+Loeschliste: Adresse, erste Zeile, Endzeile => erase list: address, first line, end line
+Mittelachse => centre axis
+Mittelwinkel zwischen A und tmp (kurzer Weg) => middle angle between A and tmp (short way)
+Multicolor => multicolour
+Muster gerade Zeile (8), ungerade (8) => pattern even line (8), odd (8)
+NTSC: jedes 6. Bild aussetzen => NTSC: skip every 6th frame
+Nach dem Umschalten: Kopf-Sprite mitziehen => after switching: move the head sprite along
+Naechsten Schritt auspacken. Die letzte Stufe jeder Koordinate => Unpack the next step. The last level of each coordinate
+Oberarm => upper arm
+PAL oder NTSC? => PAL or NTSC?
+Person pn: Modell einsetzen, Zwischenpose und Koerper rechnen => person pn: set the model, calculate in-between pose and body
+Pose am letzten Schluesselbild => pose at the last key frame
+Pose am letzten Schluesselbild (3x34) => pose at the last key frame (3x34)
+Produkte je Beiwert (6) => products per factor (6)
+Puffer 1 liegt bei $c700-$caff => buffer 1 is at $c700-$caff
+Puffer loeschen => clear the buffer
+Puffer loeschen: je Drittel nur die benutzten Spalten, => clear the buffer: only the used columns of each third,
+Puffer, in den gezeichnet wird => buffer being drawn to
+Punkt q+1, Ring oben => point q+1, upper ring
+Punkt q, Ring oben => point q, upper ring
+Quadrattabellen: Index i+256 mit i = -256..255 => tables of squares: index i+256 with i = -256..255
+Ragt der Strich ins naechste Byte, beginnt/endet dort ein Eintrag => if the stroke reaches the next byte, an entry starts/ends there
+Reihenfolge der Teile => order of the parts
+Richtung: 0 rechts, 16 links => direction: 0 right, 16 left
+Ring 5 und 6 sind Spitzen => rings 5 and 6 are tips
+Ring um (ex0,ey0) bzw. (ex1,ey1), Winkel ca, Breite cw, Ecken ab X => ring around (ex0,ey0) or (ex1,ey1), angle ca, width cw, vertices from X
+Ringe und Breiten => rings and widths
+Ringlage *64 => ring position *64
+Ringmitte => ring centre
+Ringmitten (10) => ring centres (10)
+Rumpf und Kopf: 10 Ringe zu 6 Punkten => torso and head: 10 rings of 6 points
+S = Schultermitte, H = Hueftmitte (halbe Summen) => S = middle of the shoulders, H = middle of the hips (half sums)
+SID-Musik. x_rate = Aufrufe je Interrupt * 256 (4 Interrupts => SID music. x_rate = calls per interrupt * 256 (4 interrupts
+Schattentabelle dieser Person => shading table of this person
+Schienbein bis zur Sohle verlaengern => extend the shin down to the sole
+Schnelle Fassung ohne Zeilenvergleich; dx-ter Schritt = Ende => fast version without line compare; step number dx = end
+Schulter => shoulder
+Schulter in cur: 4 oder 6 => shoulder in cur: 4 or 6
+Schulterkappe => shoulder cap
+Segmentende: fertig oder ins naechste Drittel => end of segment: done or on to the next third
+Spalte 31 bleibt leer (Vektoren) => column 31 stays empty (vectors)
+Spalte 31 bleibt schwarz (Vektoren) => column 31 stays black (vectors)
+Spalte abgeschlossen: Zeilen ys0..yc (+/-1) in die Liste => column finished: lines ys0..yc (+/-1) into the list
+Spalte, auf die p0 zeigt => column p0 points to
+Spaltenadresse ohne Drittel-Versatz => column address without the offset of the third
+Spaltenwechsel; A bleibt erhalten, Carry ist und bleibt 0 => change of column; A is kept, carry is and stays 0
+Speicher: => Memory:
+Speicherseite des Bilddrittels => memory page of the third
+Spitze: alle drei Punkte gleich (cx,cy) => tip: all three points are the same (cx,cy)
+Splits: $D018 im rechten Rand der letzten Zeile wechseln. => Splits: change $D018 in the right border of the last line.
+Sprite fuer den grossen Kopf => sprite for the large head
+Startpose => start pose
+Steigung - 1, Carry ist in der Schleife 0 => slope - 1, carry is 0 inside the loop
+Steuerbytes je Schritt => control bytes per step
+Steuerbytes: 1 Bit "neu", dann 8 Bit => control bytes: 1 bit "new", then 8 bits
+Strecken fuer die Spaltenbereiche: von, bis (Lage in cur), Rand => segments for the column ranges: from, to (position in cur), margin
+Streifen zwischen zwei Ringen zeichnen. j = Ringindex*6, => draw the strip between two rings. j = ring index*6,
+Stufe 1: Glieder einfarbig => level 1: limbs in one colour
+Stufe bis zum naechsten => level to the next one
+Tabellen => tables
+U je Ring, V je Ring => U per ring, V per ring
+U- und V-Vektoren je Ring => U and V vectors per ring
+Unterarm => forearm
+Unterarm und Hand => forearm and hand
+VIC-Bank 3 => VIC bank 3
+Vektoren im RAM (letztes Zeichen, wird nie bemalt) => vectors in RAM (last character, never painted)
+Vergleichsuhr fuer die Turbo-Erkennung => reference clock for the turbo detection
+Vierkant-Modell: Ringe 2, 5 und 8 fehlen => box model: rings 2, 5 and 8 are missing
+Vierkant-Modell: Streifen rc ueberspringen (Carry = 1) oder auf den => box model: skip strip rc (carry = 1) or make it aim at the
+Vierkant: Ecken 1,2,4,5 => box: corners 1,2,4,5
+Vierkant: Seiten 0 und 3 gibt es nicht => box: sides 0 and 3 do not exist
+Vierkant: Unterarm reicht bis zur Handspitze => box: the forearm reaches to the tip of the hand
+Vierkant: keine Wade => box: no calf
+Vorgeschichte loeschen => clear the history
+Vorzeichen merken => remember the sign
+Wade bei 0.3 => calf at 0.3
+Welche Spalten belegt die neue Figur? Aus den Knochen plus Rand => Which columns does the new figure use? From the bones plus a margin
+Winkel fuer die Schattierung => angle for the shading
+Winkel von (ex0,ey0) nach (ex1,ey1): 0 = rechts, 64 = unten => angle from (ex0,ey0) to (ex1,ey1): 0 = right, 64 = down
+Winkel, Breite => angle, width
+X = Fehlerwert, Y = Zeile => X = error value, Y = line
+X bleibt, Carry danach 0 => X is kept, carry is 0 afterwards
+Y = Hoehe => Y = height
+Zehen => toes
+Zeichenmatrix: Spalte*8 + Zeile => character matrix: column*8 + row
+Zeiger fuer Multiplikation => pointers for the multiplication
+Zeiger in die Bewegungsdaten => pointer into the motion data
+Zeiger setzen: A = x (linke Kante), Y = Zeile => set the pointers: A = x (left edge), Y = line
+Zeile => line
+Zeile liegt an der Grenze => line is at the border
+Zeile wird doppelt geschrieben, mit zwei versetzten Mustern. => line is written twice, with two offset patterns.
+Zeilenabstand der Punktmasken => line distance of the dot masks
+Zeit => time
+Zeropage der Musik gegen die der Grafik tauschen => swap the zero page of the music with that of the graphics
+Ziel bei Bit 1, ab 240 = fertige Stufe => target for bit 1, 240 and up = finished level
+Zwischenpose dieser Person nach sx/sy => in-between pose of this person to sx/sy
+Zwischenstufen: 8 Phasen x 16 => in-between values: 8 phases x 16
+ab cfg+224: Startposen, je Schritt 17 Bytes je Person => from cfg+224: start poses
+ab cfg+400: Modelle, Startposen, Bewegung => from cfg+400: models, start poses
+aktuelle Person => current person
+aktuelle Pose (40) => current pose (40)
+aktuelle Pose (interpoliert) => current pose (interpolated)
+angefangenes Byte des Bitstroms => current byte of the bit stream
+auch die rechte Spalte war belegt => the right column was used too
+beide < 0: 128 + a => both < 0: 128 + a
+benutzte Spalten je Person, Puffer und Drittel => used columns per person, buffer and third
+benutzte Spalten je Puffer und Drittel => used columns per buffer and third
+benutzte Zeropage der Musik => zero page used by the music
+bleibt die Linie im selben Drittel? => does the line stay in the same third?
+der fertige Puffer noch gezeigt werden muss => the finished buffer still has to be shown
+dito p1 => same for p1
+ein Byte in beiden Zeilen setzen; Maske .m = Bits, die bleiben => set one byte in both lines; mask .m = bits to keep
+eine Flaeche ueber die ganze Breite => one face across the whole width
+erste Seite => first page
+erste Spalte => first column
+erste benutzte Zeile in Spalte p0 => first used line in column p0
+erster Aufruf gleich im ersten Bild => first call in the very first frame
+faellt durch: Stufen des ersten Schritts holen => falls through: fetch the levels of the first step
+fill: einzelne Flaeche. fills: Nachbar der vorigen Flaeche, deren linke => fill: single face. fills: neighbour of the previous face, whose left
+flach => shallow
+flache Linie: 3 Zeilen hoch, Pixel werden je Byte gesammelt => shallow line: 3 lines high, pixels are collected per byte
+halbe Breiten der Glieder => half widths of the limbs
+hinten: c - b2*V +- a2*U => back: c - b2*V +- a2*U
+immer => always
+in Bloecken zu 4 Spalten (eine Speicherseite) => in blocks of 4 columns (one memory page)
+je Bild): 64 = einmal je Bild, 0 = keine Musik => per frame): 64 = once per frame, 0 = no music
+je Bilddrittel ein Durchgang; p0 bleibt, solange die Spalte passt => one pass per third; p0 is kept while the column matches
+je Person ein eigener Bereich => a separate range for each person
+je Puffer 128 Eintraege => 128 entries per buffer
+kleinste und groesste Zeile => smallest and largest line
+letzte Seite: hinten liegen die Vektoren => last page: the vectors are at its end
+letzte Spalte => last column
+letzte Zeile: PAL $37, NTSC $05/$06 => last line: PAL $37, NTSC $05/$06
+letztes Drittel => last third
+linke Kante je Zeile  (96) => left edge per line  (96)
+naechste Pose schon rechnen, waehrend => calculate the next pose while
+naechste Rasterzeile abwarten => wait for the next raster line
+naechsten vorhandenen Ring zielen lassen => next ring that exists
+naechster freier Listenplatz => next free place in the list
+normale CPU: hier ist die Zeile gerade fertig => normal CPU: the line has just finished here
+nur Spalten 28-30 loeschen, $ffc0-$ffff bleibt => clear only columns 28-30, $ffc0-$ffff is kept
+nur Zeiger weiter => only advance the pointer
+nur noch RAM sichtbar => only RAM visible from now on
+oberer Rand: weitere Gelegenheit => upper border: another chance
+oberste Zeile deckt der Gelenkpunkt => the joint dot covers the top line
+p0 wurde veraendert => p0 has been changed
+ptr = Schattentabelle fuer diesen Streifen und diese Drehung => ptr = shading table for this strip and this rotation
+ragt der Punkt ins naechste Byte? => does the dot reach the next byte?
+rechte Kante je Zeile (96) => right edge per line (96)
+rechte Kante steht noch von der Nachbarflaeche da => right edge is still there from the neighbouring face
+restliche x-Schritte der Linie => x steps left in the line
+schalten sie um, das ergibt 256x192 Pixel frei ansprechbar. => switch between them, which gives 256x192 freely addressable pixels.
+schnelle CPU: warten, bis sie fertig ist => fast CPU: wait until it has finished
+schnelle Fassung: das Ende faellt genau auf den letzten x-Schritt => fast version: the end is exactly at the last x step
+senkrecht: nie einen Schritt => vertical: never a step
+sichtbar => visible
+sichtbar? (C-A) x (E-B) > 0 => visible? (C-A) x (E-B) > 0
+so tauschen, dass y waechst => swap so that y increases
+solange kein weiterer Interrupt, auch => no other interrupt meanwhile, even
+sonst direkt weiter => otherwise go straight on
+steil => steep
+vier Kanten: abwaerts = rechts, aufwaerts = links => four edges: down = right, up = left
+von links nach rechts laufen => go from left to right
+vorlaeufig: S in gx+1/gx+2 => temporary: S in gx+1/gx+2
+vorn: c + b1*V +- a1*U => front: c + b1*V +- a1*U
+waehlt den Huffman-Baum fuer die neue. => selects the Huffman tree for the new one.
+wenn die Musik das I-Flag loescht => if the music clears the I flag
+x*x + 128 (rundet) => x*x + 128 (rounds)
+x*x/2, 512 Werte (nur 3D) => x*x/2, 512 values (3D only)
+x-Versatz => x offset
+x-Versatz = sin*w, y-Versatz = -cos*w => x offset = sin*w, y offset = -cos*w
+y-Versatz => y offset
+ye = min(yfin, naechste Drittelgrenze) => ye = min(yfin, next border of a third)
+zwei Bildpuffer. Joystick Port 2: Feuer = Pause => two picture buffers. Joystick port 2: fire = pause
+zwei Flaechen zwischen Ring X und Ring X+3, Licht nach Winkel sa => two faces between ring X and ring X+3, light by angle sa

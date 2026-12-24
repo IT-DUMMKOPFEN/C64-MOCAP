@@ -1,0 +1,138 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y acme
+      - run: npm ci
+      - name: Core test (conversion, PRG, source code, SID, texts)
+        run: npm test
+      - name: Draw every frame of every player
+        run: sh test/players.sh
+      - name: Check that src/c64 matches the assembler sources
+        run: |
+          sh c64/build.sh
+          git diff --exit-code -- src/c64
+
+  build:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: macos-latest, os: macOS, label: macOS_Apple-Silicon, args: "--mac dmg --arm64" }
+          - { runner: macos-latest, os: macOS, label: macOS_Intel, args: "--mac dmg --x64" }
+          - { runner: windows-latest, os: Windows, label: Windows, args: "--win" }
+          - { runner: ubuntu-22.04, os: Linux, label: Linux, args: "--linux" }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+
+      - name: App test
+        if: matrix.label != 'macOS_Intel'
+        shell: bash
+        env:
+          MOCAP_SOFT: ${{ matrix.os == 'macOS' && '' || '1' }}
+        run: |
+          if [ "${{ matrix.os }}" = Linux ]; then
+            sudo apt-get update && sudo apt-get install -y xvfb rpm
+            xvfb-run -a -s "-screen 0 1400x1000x24" npx electron --no-sandbox test/start.js
+          else
+            npx electron test/start.js
+          fi
+
+      - name: Build
+        shell: bash
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npx electron-builder ${{ matrix.args }} --publish never
+
+      - name: Start the finished app
+        shell: bash
+        run: bash test/package.sh "${{ matrix.label }}"
+
+      - name: Name files after the operating system
+        shell: bash
+        run: |
+          set -e
+          VER="$(node -p "require('./package.json').version.replace(/\.0$/, '')")"
+          N="C64-MOCAP_${VER}"
+          mkdir -p release
+          case "${{ matrix.os }}" in
+            Windows)
+              cp dist/C64-MOCAP_setup.exe    "release/${N}_Windows_x64_Setup.exe"
+              cp dist/C64-MOCAP_portable.exe "release/${N}_Windows_x64_Portable.exe" ;;
+            macOS)
+              cp "$(ls dist/*.dmg | head -1)" "release/${N}_${{ matrix.label }}.dmg" ;;
+            Linux)
+              cp "$(ls dist/*.AppImage | head -1)" "release/${N}_Linux_x64.AppImage"
+              cp "$(ls dist/*.deb | head -1)"      "release/${N}_Linux_x64.deb"
+              cp "$(ls dist/*.rpm | head -1)"      "release/${N}_Linux_x64.rpm"
+              cp "$(ls dist/*.tar.gz | head -1)"   "release/${N}_Linux_x64_App.tar.gz" ;;
+          esac
+          ls -l release
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-${{ matrix.label }}
+          path: out
+          if-no-files-found: ignore
+          retention-days: 3
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: C64-MOCAP-${{ matrix.label }}
+          path: release/*
+          compression-level: 0
+          retention-days: 14
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          pattern: C64-MOCAP-*
+          merge-multiple: true
+      - run: ls -l release
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: C64-MOCAP ${{ github.ref_name }}
+          draft: true
+          files: release/*
+          body: |
+            C64-MOCAP ${{ github.ref_name }} – Bewegung aus Videos auf dem C64 / motion from videos on the C64.
+
+            **Downloads**
+            - Windows: `…_Windows_x64_Setup.exe` (Installer) oder/or `…_Windows_x64_Portable.exe` (ohne Installation / no install)
+            - macOS Apple Silicon (M1 und neuer / and newer): `…_macOS_Apple-Silicon.dmg`
+            - macOS Intel: `…_macOS_Intel.dmg`
+            - Linux: `…_Linux_x64.AppImage` (ohne Installation / no install), `…_Linux_x64_App.tar.gz` (entpacken und starten / unpack and run), `…_Linux_x64.deb` (Debian/Ubuntu/Mint) oder/or `…_Linux_x64.rpm` (Fedora/openSUSE)
+
+            macOS: Die App hat kein Entwicklerzertifikat. Nach dem Kopieren nach „Programme“ einmal im Terminal / The app has no developer certificate. After copying it to Applications run once:
+            `xattr -cr /Applications/C64-MOCAP.app`
+
+            Windows: Bei SmartScreen „Weitere Informationen“ → „Trotzdem ausführen“ / If SmartScreen appears: “More info” → “Run anyway”.
+
+            Done by IT-DUMMKOPFEN · MIT License

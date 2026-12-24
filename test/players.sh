@@ -1,0 +1,6 @@
+#!/bin/sh
+# Alle Player jede Pose zeichnen lassen (braucht gcc, Python 3 und ACME)
+set -e
+cd "$(dirname "$0")/.."
+sh c64/build.sh >/dev/null; node test/core.js out/prg; gcc -O2 -w -o out/frames test/frames.c
+for t in bones:bones bones3:bonesn poly:poly poly2:polyn box2:polyn rand:polyn; do out/frames out/prg/${t%%:*}.prg ${LABELS:-c64/build}/${t##*:}.txt 900; done

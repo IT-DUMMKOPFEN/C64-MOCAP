@@ -1,0 +1,39 @@
+{
+  "name": "c64-mocap",
+  "productName": "C64-MOCAP",
+  "version": "0.5.0",
+  "description": "Motion from videos as a bones or low-poly figure on the C64",
+  "author": "IT-DUMMKOPFEN <it-dummkopfen@users.noreply.github.com>",
+  "license": "MIT",
+  "homepage": "https://github.com/IT-DUMMKOPFEN/C64-MOCAP",
+  "repository": { "type": "git", "url": "https://github.com/IT-DUMMKOPFEN/C64-MOCAP.git" },
+  "main": "src/main.js",
+  "private": true,
+  "scripts": {
+    "postinstall": "node tools/pose.js",
+    "start": "electron .",
+    "test": "node test/core.js",
+    "test:app": "electron test/start.js",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "@mediapipe/pose": "0.5.1675469404",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "de.it-dummkopfen.c64mocap",
+    "copyright": "Copyright © 2026 IT-DUMMKOPFEN",
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["src/**/*", "package.json", "LICENSE", "THIRD-PARTY.md"],
+    "electronLanguages": ["de", "en", "en-US", "en_GB"],
+    "npmRebuild": false,
+    "afterPack": "tools/after-pack.js",
+    "afterSign": "tools/after-sign.js",
+    "mac": { "category": "public.app-category.video", "icon": "build/icon.icns", "identity": null, "target": ["dmg"], "minimumSystemVersion": "12.0" },
+    "win": { "icon": "build/icon.ico", "target": [{ "target": "nsis", "arch": ["x64"] }, { "target": "portable", "arch": ["x64"] }] },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "installerLanguages": ["en_US", "de_DE"], "artifactName": "C64-MOCAP_setup.${ext}" },
+    "portable": { "artifactName": "C64-MOCAP_portable.${ext}" },
+    "linux": { "icon": "build/icons", "category": "AudioVideo", "executableName": "c64-mocap", "synopsis": "Motion capture for the C64", "target": ["AppImage", "deb", "rpm", "tar.gz"] }
+  }
+}

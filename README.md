@@ -1,0 +1,111 @@
+<p align="center"><img src="logo.png" width="128" alt="C64-MOCAP"></p>
+
+# C64-MOCAP
+
+**Deutsch** · [English](#english)
+
+C64-MOCAP erkennt die Bewegung von Personen in einem Video und macht daraus eine Animation für den Commodore 64, als Bones-Figur oder als Low-Poly-Figur, auf Wunsch mit SID-Musik. Die App läuft unter Windows, Linux und macOS (Apple Silicon und Intel), auf Deutsch und Englisch.
+
+Version 0.5 · Done by IT-DUMMKOPFEN · MIT-Lizenz
+
+![Die App](docs/app-de.png)
+
+![Auf dem C64](docs/c64.png)
+
+## Funktionen
+- **Bewegung erkennen** für eine bis drei Personen, mit Abschnitten und Rahmen im Video
+- **Figuren:** Bones mit 17 Gelenken, schattierter Low-Poly-Körper (Mann/Frau) oder kantiges Modell aus 39 Polygonen
+- **Gleicher Level:** Die Füße bleiben am Boden, nur Sprünge heben ab
+- **SID-Musik:** wird automatisch an eine freie Adresse verschoben und läuft durch, während sich die Animation wiederholt
+- **Gepackte Bewegung:** auch mehrere Minuten passen in ein PRG
+- **Ausgabe:** startfertiges `.prg` und kompletter ACME-Quelltext, kommentiert auf Deutsch oder Englisch
+- **Oberfläche:** Deutsch/Englisch, Tag- und Nacht-Modus, Vorschau, Anleitung in der App (`F1`)
+- **Offline:** Videos und Musik bleiben auf deinem Rechner
+
+## Anleitung
+[Komplette Anleitung](src/manual/de.md), auch in der App unter **Anleitung**.
+
+## Auf dem C64
+Normaler C64, PAL oder NTSC, auch mit Turbo. Feuer am Joystick in Port 2 hält die Figur an, die Musik läuft weiter.
+
+| Bilder je Sekunde (etwa) | 1 Person | 2 Personen | 3 Personen |
+|---|---|---|---|
+| Bones | 20 | 10 | 7 |
+| 39 Polygone | 8 | 4 | 3 |
+| Low Poly | 6 | 3 | 2 |
+
+## Grenzen
+- Nur PSID-Musik für einen SID-Chip, keine Digi-Sounds und keine SIDs mit eigener Interrupt-Steuerung (RSID)
+- Verdeckte Arme und Beine werden geschätzt, harte Schnitte stören die Erkennung
+
+## Download
+Fertige Versionen gibt es unter **Releases**. Die Apps haben kein Entwicklerzertifikat:
+- **macOS:** nach dem Kopieren nach „Programme“ einmal `xattr -cr /Applications/C64-MOCAP.app` im Terminal ausführen
+- **Windows:** bei der SmartScreen-Meldung auf „Weitere Informationen“ und „Trotzdem ausführen“ klicken
+
+## Selbst bauen
+Voraussetzung: Node.js 22. Für die C64-Player zusätzlich Python 3 und ACME.
+
+```sh
+npm install
+npm start               # App starten
+npm test                # Kern testen (mit ACME auch den Quelltext)
+npm run test:app        # App durchspielen
+npm run dist            # Pakete für das eigene System bauen
+sh c64/build.sh         # C64-Player neu erzeugen
+```
+
+## Aufbau
+- `src/`: die Electron-App (`core.js` Umrechnung, `poly.js` Low-Poly-Modelle, `sid.js` SID-Verschieber, `ui.js` Oberfläche, `i18n.js` Texte, `manual/` Anleitung)
+- `c64/`: die C64-Player in ACME-Assembler. Quelle ist `bones.asm`, die Skripte erzeugen daraus alle Fassungen in `src/c64/`
+- `examples/`: Demo-Video und Demo-SID
+- `test/`: Tests für Kern und App
+- `tools/`: Icons und Paketbau
+
+---
+
+<a name="english"></a>
+# C64-MOCAP (English)
+
+C64-MOCAP detects the motion of people in a video and turns it into an animation for the Commodore 64, as a bones figure or a low-poly figure, with SID music if you like. It runs on Windows, Linux and macOS (Apple Silicon and Intel), in German and English.
+
+Version 0.5 · Done by IT-DUMMKOPFEN · MIT License
+
+![The app](docs/app-en.png)
+
+## Features
+- **Motion detection** for one to three people, with sections and frames in the video
+- **Figures:** bones with 17 joints, a shaded low-poly body (man/woman) or a blocky model with 39 polygons
+- **Keep on floor:** the feet stay on the ground, only jumps leave it
+- **SID music:** moved to a free address automatically, and it keeps playing while the animation repeats
+- **Packed motion:** even several minutes fit into one PRG
+- **Output:** ready-to-run `.prg` and complete ACME source code, commented in German or English
+- **Interface:** German/English, day and night mode, preview, built-in manual (`F1`)
+- **Offline:** videos and music stay on your computer
+
+## Manual
+[Complete manual](src/manual/en.md), also in the app under **Manual**.
+
+## On the C64
+Standard C64, PAL or NTSC, turbo works too. Fire on the joystick in port 2 pauses the figure, the music keeps playing. See the table above for the approximate frames per second.
+
+## Limits
+- Only PSID music for one SID chip, no digi sounds and no SIDs with their own interrupts (RSID)
+- Hidden arms and legs are estimated, and hard cuts disturb the detection
+
+## Download
+See **Releases**. The apps have no developer certificate:
+- **macOS:** after copying the app to Applications, run `xattr -cr /Applications/C64-MOCAP.app` once in the Terminal
+- **Windows:** if SmartScreen appears, click “More info” and “Run anyway”
+
+## Build
+Requires Node.js 22. The C64 players also need Python 3 and ACME.
+
+```sh
+npm install
+npm start
+npm test
+npm run test:app
+npm run dist
+sh c64/build.sh
+```

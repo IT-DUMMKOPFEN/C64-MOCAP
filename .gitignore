@@ -1,0 +1,6 @@
+node_modules/
+dist/
+src/pose/
+c64/build/
+out/
+__pycache__/

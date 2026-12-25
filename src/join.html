@@ -12,9 +12,13 @@
 <div id="panels">
 <fieldset><legend data-i="j_texts"></legend>
 <label class="tl" for="tt" data-i="j_top"></label><div class="row"><input id="tt" type="text" class="grow" spellcheck="false" data-p="j_top_p"><span id="tleft"></span></div>
-<div class="row"><label><input id="tw" type="checkbox" checked> <span data-i="j_wide"></span></label><label class="w"><span data-i="j_speed"></span> <input id="ts" type="range" min="1" max="5" step="1" value="3"></label></div><div class="row cols" id="tc" role="radiogroup" data-a="j_topcol"></div>
-<label class="tl" for="bt" data-i="j_bottom"></label><textarea id="bt" rows="2" spellcheck="false" maxlength="3900" data-p="j_bottom_p"></textarea>
-<div class="row"><label class="w"><span data-i="j_speed"></span> <input id="bs" type="range" min="1" max="4" step="1" value="2"></label></div><div class="row cols" id="bc" role="radiogroup" data-a="j_botcol"></div></fieldset>
+<div class="row"><label><input id="tw" type="checkbox" checked> <span data-i="j_wide"></span></label><label class="w"><span data-i="j_move"></span> <input id="ts" type="range" min="1" max="5" step="1" value="3"></label></div>
+<div class="row"><label><span data-i="j_fx"></span> <select id="tm"><option value="solid" data-i="fx_solid"></option><option value="blink" data-i="fx_blink"></option><option value="pulse" data-i="fx_pulse"></option><option value="run" data-i="fx_run"></option></select></label><label class="w" id="tvl"><span data-i="j_speed"></span> <input id="tv" type="range" min="1" max="8" step="1" value="5"></label></div>
+<div class="row cols" id="tc" role="radiogroup" data-a="j_topcol"></div><button class="grad" id="tg" data-t="j_grad"></button>
+<label class="tl sep" for="bt" data-i="j_bottom"></label><textarea id="bt" rows="2" spellcheck="false" maxlength="3900" data-p="j_bottom_p"></textarea>
+<div class="row"><label class="w"><span data-i="j_move"></span> <input id="bs" type="range" min="1" max="4" step="1" value="2"></label></div>
+<div class="row"><label><span data-i="j_fx"></span> <select id="bm"><option value="solid" data-i="fx_solid"></option><option value="blink" data-i="fx_blink"></option><option value="pulse" data-i="fx_pulse"></option><option value="run" data-i="fx_run"></option></select></label><label class="w" id="bvl"><span data-i="j_speed"></span> <input id="bv" type="range" min="1" max="8" step="1" value="5"></label></div>
+<div class="row cols" id="bc" role="radiogroup" data-a="j_botcol"></div><button class="grad" id="bg" data-t="j_grad"></button></fieldset>
 <fieldset><legend data-i="p2"></legend>
 <div class="row"><span class="seg" role="radiogroup" data-a="figure"><label><input type="radio" name="d" value="bones" checked><span>Bones</span></label><label data-t="bonesp_t"><input type="radio" name="d" value="bonesp"><span>Bones+</span></label><label><input type="radio" name="d" value="poly"><span>Low Poly</span></label><label data-t="poly39_t"><input type="radio" name="d" value="box"><span data-i="poly39"></span></label></span></div>
 <div class="row p" id="sexes"></div>
@@ -24,10 +28,21 @@
 <div class="row"><label class="w"><span data-i="smooth"></span> <input id="sm" type="range" min="0.01" max="0.15" step="0.005" value="0.045"></label></div>
 <div class="row p"><label id="fal"><span data-i="faces"></span> <select id="fa"><option value="0" data-i="fine"></option><option value="1" data-i="simple"></option></select></label><label><span data-i="colors"></span> <select id="th"></select></label></div>
 <div class="row b cols" id="cols" role="radiogroup" data-a="figcolor"></div></fieldset>
-<fieldset><legend data-i="p3"></legend>
+<fieldset><legend data-i="j_bg"></legend>
+<div class="row"><label><span data-i="j_beat"></span> <select id="bk"><option value="music" data-i="j_beat_m"></option><option value="fixed" data-i="j_beat_f"></option></select></label><label class="w" id="bpl"><input id="bp" type="range" min="60" max="180" step="1" value="120" data-a="j_beat"></label></div><p id="beati"></p>
+<div class="row"><label data-t="bg_organ_t"><input id="g_organ" type="checkbox"> <span data-i="bg_organ"></span></label></div>
+<div class="row"><label data-t="bg_pulse_t"><input id="g_pulse" type="checkbox"> <span data-i="bg_pulse"></span></label></div>
+<div class="row"><label data-t="bg_ball_t"><input id="g_ball" type="checkbox"> <span data-i="bg_ball"></span></label></div>
+<div class="row"><label data-t="bg_floor_t"><input id="g_floor" type="checkbox"> <span data-i="bg_floor"></span></label></div>
+<div class="row"><label data-t="bg_rainbow_t"><input id="g_rainbow" type="checkbox"> <span data-i="bg_rainbow"></span></label></div>
+<div class="row sub" id="g_rainbow_s"><button class="grad" id="rg" data-t="j_grad"></button><label class="w"><span data-i="j_speed"></span> <input id="rv" type="range" min="1" max="8" step="1" value="4"></label></div>
+<div class="row"><label data-t="bg_stripes_t"><input id="g_stripes" type="checkbox"> <span data-i="bg_stripes"></span></label></div>
+<div class="row sub" id="g_stripes_s"><button class="grad" id="sg" data-t="j_grad"></button><label class="w"><span data-i="j_speed"></span> <input id="sv" type="range" min="1" max="8" step="1" value="4"></label></div></fieldset>
+<fieldset><legend data-i="j_p4"></legend>
 <div class="row"><button id="sidb" class="sm"></button><input id="sf" type="file" accept=".sid,.psid" hidden><label id="songl" hidden><span data-i="song"></span> <select id="song"></select></label><button id="sidx" class="sm" data-t="sidremove" data-a="sidremove" hidden>✕</button></div>
 <p id="sidi" role="status"></p>
 <dl id="info"></dl>
 <div class="row"><button id="prg" class="pri" disabled data-i="saveprg"></button><button id="asm" disabled data-i="saveasm"></button><button id="emu" hidden data-i="emu"></button></div><p id="out" role="status"></p></fieldset>
 </div>
-<script src="i18n.js"></script><script src="poly.js"></script><script src="sid.js"></script><script src="font.js"></script><script src="core.js"></script><script src="data.js"></script><script src="join.js"></script></body></html>
+<dialog id="gp" aria-labelledby="gph"><div class="in"><button class="x plain" data-a="close">✕</button><h2 id="gph" data-i="j_grad"></h2><p data-i="j_gradhint"></p><div id="gpg"></div></div></dialog>
+<script src="i18n.js"></script><script src="poly.js"></script><script src="sid.js"></script><script src="font.js"></script><script src="gradients.js"></script><script src="core.js"></script><script src="data.js"></script><script src="join.js"></script></body></html>

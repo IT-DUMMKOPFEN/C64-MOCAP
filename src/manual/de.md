@@ -129,11 +129,32 @@ Mit **Join** oben rechts machst du aus mehreren gespeicherten Bewegungen ein ein
 
 ### Texte
 
-- **Oben** pendelt ein kurzer Text zwischen rechts und links und wird an den Seiten langsamer. Mit **breit** passen bis zu 15 Zeichen, sonst bis zu 20. Bei drei Personen mit großen Bones-Köpfen sind es höchstens 15.
+- **Oben** pendelt ein kurzer Text zwischen rechts und links und wird an den Seiten langsamer. Mit **breit** passen bis zu 15 Zeichen, sonst bis zu 20. Bei drei Personen mit großen Bones-Köpfen sind es höchstens 15, mit laufenden Farben 13.
 - **Unten** läuft ein beliebig langer Text endlos von rechts nach links.
-- Tempo und Farbe lassen sich einzeln einstellen. Ein leeres Feld schaltet den Text aus.
+- Beide Texte erscheinen in Großschrift, schon beim Tippen. Aus ä, ö, ü und ß wird AE, OE, UE und SS.
+- Unter **Farbe** wählst du **fest**, **blinken**, **pulsieren** (der Text leuchtet durch einen Verlauf auf und ab) oder **Farben laufen** (der Verlauf wandert von rechts nach links durch die Buchstaben). **Tempo** regelt, wie schnell das geht, **Lauftempo** bewegt den Text selbst.
+- Ein Klick auf den Farbbalken öffnet die Auswahl: 13 Farbreihen in 9 Mustern.
+- Ein leeres Feld schaltet den Text aus.
 - Damit die Texte nichts verdecken, wird die Figur automatisch etwas kleiner.
 - Die Texte kosten bei Bones etwa 1 bis 2 Bilder je Sekunde, bei Low Poly fast nichts.
+
+### Hintergrund
+
+Alle Effekte lassen sich einzeln zuschalten und kombinieren. Ohne Haken bleibt der Hintergrund schwarz.
+
+| Effekt | Was passiert | Tempo |
+|---|---|---|
+| **Lichtorgel** | bunte Balken links und rechts hüpfen im Takt | kostet etwa 5 % |
+| **Disco-Puls** | der Hintergrund leuchtet in dunklen Farben auf | etwa 2 % |
+| **Discokugel** | Lichtpunkte wandern hinter der Figur | etwa 10 % |
+| **Tanzfläche** | der Boden wechselt im Takt die Farbe | etwa 4 % |
+| **Regenbogen-Figur** | Farben laufen durch die Bones-Figur, bei Low Poly wechselt die Farbstimmung | etwa 7 % |
+| **Farbstreifen** | breite Balken wandern hinter der Figur | etwa 12 % |
+
+- **Takt aus der Musik**: Der C64 hört auf die dritte Stimme des SIDs. Spielt sie zu selten oder zu dicht, nimmt die App das gemessene Tempo des Stücks. **fest** stellt das Tempo von Hand ein.
+- Alles zusammen kostet fast die Hälfte der Bilder je Sekunde. Zwei oder drei Effekte sehen meist am besten aus.
+- Vor Farbstreifen, Puls und Tanzfläche bekommt die Regenbogen-Figur nur helle Farben, damit sie sichtbar bleibt.
+- Der Boden liegt fest unten. Mit einer hochgeschobenen Figur passt er nicht zusammen.
 
 Mit dem Haken bei **Musik** hörst du das SID in der Vorschau mit.
 

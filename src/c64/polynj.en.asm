@@ -115,7 +115,7 @@ F0H = $0600
 F1L = $c800             ; x*x + 128 (rounds)
 F1H = $ca00
 SCREEN = $cc00
-TXT  = $c300       ; sprites for the texts, 1 KB
+TXT  = $c200       ; sprites for the texts, 1 KB
 
 * = $0801
         !word nextl, 2026
@@ -739,9 +739,20 @@ crl     ldy i
         jmp crl
 +       rts
 
+clfirst lda tmp2                ; column 0 holds the characters for the edges and texts
+        sta clf+2
+        lda #0
+        ldx #$c0
+clf     sta $ff3f,x
+        dex
+        bne clf
+        rts
 clpage  lda tmp2
         cmp #$ff                ; last page: the vectors are at its end
         beq cllast
+        and #7
+        beq clfirst
+        lda tmp2
         !for .n, 0, 15 { sta clst+2+3*.n }
         lda #0
         ldx #15
@@ -2149,7 +2160,8 @@ irq0    pha
         jmp fdone
 nofire  lda #0
         sta firel
-fdone   jsr sidslot
+fdone   jsr takt
+        jsr sidslot
 
 irq0x   pla
         sta $01
@@ -2198,7 +2210,19 @@ nmi     rti
         lda #>.next
         sta $ffff
         lsr $d019
-!if .wait = 122 { jsr lauf }
+!if .wait = 122 {
+        jsr str4
+        cli
+        jsr lauf
+        jsr leds
+        sei
+}
+!if .wait = 186 {
+        jsr str8
+        cli
+        jsr bfarb
+        sei
+}
 !if .wait = 0 { jsr oben }
         jsr sidslot
 .weg    pla
@@ -2234,6 +2258,14 @@ nmi     rti
 +
 }
         sta $d018
+!if .wait = 122 {
+        lda sc3
+spl1    sta $d021
+}
+!if .wait = 186 {
+        lda sc7
+spl2    sta $d021
+}
         lda #.line
         sta $d012
         lda #<.next
@@ -2241,7 +2273,19 @@ nmi     rti
         lda #>.next
         sta $ffff
         lsr $d019
-!if .wait = 122 { jsr lauf }
+!if .wait = 122 {
+        jsr str4
+        cli
+        jsr lauf
+        jsr leds
+        sei
+}
+!if .wait = 186 {
+        jsr str8
+        cli
+        jsr bfarb
+        sei
+}
 !if .wait = 0 { jsr oben }
         jsr sidslot
 .weg    pla
@@ -2253,7 +2297,7 @@ nmi     rti
 }
 irq1    +splitr d018b, irq2, 186, 122
 irq2    +splitr d018c, irqt, 216, 186
-irq3    +split d018a, irq1, 122, 0          ; upper border: another chance
+irq3    +split d018a, irqm, 64, 0          ; upper border: another chance
 
 ; ============================================================
 ;  tables
@@ -2618,8 +2662,10 @@ jinit   lda #255
         sta $d01c
         lda #$34
         sta $01
+        jsr einr
         lda j_tn
         ora j_bo
+        ora e_sm
         bne +                   ; without texts there is motion data
         rts
 +       lda #0
@@ -2628,13 +2674,46 @@ jinit   lda #255
         sta TXT+$100,x
         sta TXT+$200,x
         sta TXT+$300,x
+        sta TXT+$400,x
         inx
         bne -
         lda j_txt
         sta sct+1
         lda j_txt+1
         sta sct+2
-        ; draw the top text into its sprites once
+        ; light spot and mirror ball (shapes from the app)
+        lda e_sm
+        beq +
+        lda e_sp
+        sta p0
+        lda e_sp+1
+        sta p0+1
+        ldy #191
+-       lda (p0),y
+        sta TXT+$400,y
+        dey
+        cpy #255
+        bne -
++       ; scroller: 8 empty sprites (with running colours: completely filled)
+        lda e_bi
+        sta gxor+1
+        lda j_bo
+        beq +
+        lda #15
+        sta t_jb
+--      lda #2
+        sta t_jc
+-       lda #0
+        jsr gput
+        dec t_jc
+        bpl -
+        dec t_jb
+        lda t_jb
+        cmp #8
+        bcs --
++       ; draw the top text into its sprites once
+        lda e_ti
+        sta gxor+1
         lda #0
         sta t_jb
         sta t_jn
@@ -2653,9 +2732,11 @@ jinit   lda #255
         bne -
         inc t_jb
         bne --
-jrts    rts
+jrts    lda e_bi                ; from now on only the scroller draws
+        sta gxor+1
+        rts
 
-; Zeichen A in Sprite t_jb, Spalte t_jc zeichnen, jede Zeile doppelt
+; draw character A into sprite t_jb, column t_jc, every row twice
 gput    sta gs+1
         lda #0
         sta gs+2
@@ -2697,6 +2778,7 @@ gput    sta gs+1
         ldx #0
         ldy #0
 gs      lda $ffff,y
+gxor    eor #0
 gd      sta $ffff,x
 ge      sta $ffff,x
         txa
@@ -2827,6 +2909,10 @@ pend    lda j_tn
         bcc +
         lda #1
 +       sta t_jh
+        lda t_jl
+        sta tpl
+        lda t_jh
+        sta tph
         lda #0
         sta tmsb
         ldy j_tn
@@ -2868,7 +2954,7 @@ oben    tya
         clc
         adc #(TXT & $3fff)/64
         sta SCREEN+$3f8,x
-        lda j_tc
+        lda tcol
         sta $d027,x
         lda schnell
         beq +
@@ -2878,7 +2964,16 @@ oben    tya
         cpx j_first
         bcs -
 ob2
+        lda #$18                ; running colours need single-colour characters
+        ldx e_tm
+        cpx #2
+        bne +
+        lda #$08
++       sta $d016
+        lda #0
+        sta $d01b
         lda tmsb
+        sta zmsb
         ora t_km
         sta $d010
         lda j_tx
@@ -2917,7 +3012,20 @@ irqt    pha
         lda #>irq0
         sta $ffff
         lsr $d019
-        lda j_bo
+        lda e_fl
+        and #48
+        beq ++
+        and #32                 ; dance floor or last stripe
+        beq +
+        ldx bodn
+        lda bodf,x
+        bne +++
++       lda strf+9
++++     ldx $d012
+-       cpx $d012
+        beq -
+        sta $d021
+++      lda j_bo
         beq irqt2
         ldx #7
 -       jsr unten
@@ -2936,10 +3044,26 @@ irqt    pha
         bne -
 +       lda bmsb
         sta $d010
+        lda #0
+        sta $d01b
         lda #255
         sta $d01d
         sta $d015
-irqt2   jsr pend
+        lda e_bm
+        cmp #2
+        bne +
+        lda #$08
+        sta $d016
++
+        lda e_fl
+        and #48
+        beq irqt2
+-       lda $d012               ; dark again behind the scroller
+        cmp #234
+        bcc -
+        lda hgf
+        sta $d021
+irqt2   jsr regen
 irqtx   pla
         sta $01
         pla
@@ -2953,18 +3077,765 @@ unten   txa
         tay
         lda t_bx,x
         sta $d000,y
-        lda #233
+        lda #234
         sta $d001,y
         txa
         clc
         adc #(TXT & $3fff)/64+8
         sta SCREEN+$3f8,x
-        lda j_bc
+        lda bcol
         sta $d027,x
         lda schnell
         beq +
         jmp farb
 +       rts
+
+; ============================================================
+;  colours and effects (join)
+;  Running colours: the text sprites are black, the letters are
+;  cut out. Behind them are solid characters whose colours
+;  move to the left in colour RAM.
+; ============================================================
+; once at the start: character 0 empty, 1 solid, 2 light segment
+einr    ldx #5
+-       lda zsatz,x
+        sta p0+1
+        lda #0
+        sta p0
+        ldy #23
+--      lda zform,y
+        sta (p0),y
+        dey
+        bpl --
+        dex
+        bpl -
+        lda #24                 ; clear the columns beside the window
+        sta tmp
+er1     ldx tmp
+        jsr zeiger
+        ldy #4
+        lda #0
+-       sta (p0),y
+        dey
+        bpl -
+        ldy #39
+-       sta (p0),y
+        dey
+        cpy #34
+        bne -
+er2     lda e_tm                ; running colours: text rows solid
+        cmp #2
+        bne +
+        cpx #2
+        bcc er3
++       lda e_bm
+        cmp #2
+        bne er4
+        cpx #23
+        bcc er4
+er3     lda #1
+        ldy #39
+-       sta (p0),y
+        dey
+        bpl -
+        lda #$35                ; and black at first
+        sta $01
+        lda p0+1
+        clc
+        adc #$0c
+        sta p0+1
+        lda #0
+        ldy #39
+-       sta (p0),y
+        dey
+        bpl -
+        lda #$34
+        sta $01
+er4     lda cfg_color
+        sta rowc,x
+        dec tmp
+        bpl er1
+        lda e_tp
+        sta tt1+1
+        lda e_tp+1
+        sta tt1+2
+        lda e_bp
+        sta bt1+1
+        lda e_bp+1
+        sta bt1+2
+        lda e_fp
+        sta rt1+1
+        lda e_fp+1
+        sta rt1+2
+        lda e_fl
+        and #16
+        bne +
+        lda #$2c                ; without colour stripes: STA becomes BIT, otherwise there is
+        sta spl1                ; a grey dot at the edge on the C64C
+        sta spl2
++       lda j_tc
+        sta tcol
+        lda j_bc
+        sta bcol
+        ldx e_tn                ; the first step starts at colour 0
+        dex
+        stx tfa
+        ldx e_bn
+        dex
+        stx bfa
+        lda e_r0
+        sta rrow
+        lda e_ph
+        sta takl
+        lda e_ph+1
+        sta takh
+        rts
+; p0 = screen row X
+zeiger  lda zlo,x
+        sta p0
+        lda zhi,x
+        sec
+        sbc #$0c
+        sta p0+1
+        rts
+
+; bottom text: blink (sprite colour) or let the colours run
+bfarb   lda e_bm
+        beq bfx
+        lda bacc
+        clc
+        adc e_bs
+        sta bacc
+        bcc bfx
+        ldx bfa
+        inx
+        cpx e_bn
+        bcc +
+        ldx #0
++       stx bfa
+        lda e_bm
+        cmp #2
+        beq bf2
+bt1     lda $ffff,x
+        sta bcol
+bfx     rts
+bf2     txa
+        clc
+        adc e_bp
+        sta bt2+1
+        lda e_bp+1
+        adc #0
+        sta bt2+2
+        ldx #39
+bt2     lda $ffff,x
+        sta $d800+23*40,x
+        sta $d800+24*40,x
+        dex
+        bpl bt2
+tfr     rts
+
+; top text: the same, but only below the sprites
+tfarb   lda e_tm
+        beq tfr
+        ldy #0                  ; Y = 1: repaint
+        lda tacc
+        clc
+        adc e_ts
+        sta tacc
+        bcc tf1
+        iny
+        ldx tfa
+        inx
+        cpx e_tn
+        bcc +
+        ldx #0
++       stx tfa
+        lda e_tm
+        cmp #2
+        beq tf1
+tt1     lda $ffff,x
+        sta tcol
+tf1     lda e_tm
+        cmp #2
+        bne tfr
+        lda tpl                 ; first column that is fully covered
+        clc
+        adc #7
+        sta t_jl
+        lda tph
+        adc #0
+        lsr
+        ror t_jl
+        lda t_jl
+        lsr
+        lsr
+        sec
+        sbc #3
+        bcs +
+        lda #0
++       cmp tc0
+        beq +
+        iny
+        sta tc0
++       lda tpl                 ; column after the last one
+        clc
+        adc e_tb
+        sta t_jl
+        lda tph
+        adc e_tb+1
+        lsr
+        ror t_jl
+        lda t_jl
+        lsr
+        lsr
+        sec
+        sbc #3
+        cmp #40
+        bcc +
+        lda #40
++       cmp tc1
+        beq +
+        iny
+        sta tc1
++       tya
+        beq tfx
+        lda tfa
+        clc
+        adc e_tp
+        sta tt2+1
+        lda e_tp+1
+        adc #0
+        sta tt2+2
+        ldx tc1
+        cpx #40
+        bcs +
+        lda #0
+        sta $d800,x
+        sta $d828,x
++       dex
+tt2     lda $ffff,x
+        sta $d800,x
+        sta $d828,x
+        dex
+        bmi tfx
+        cpx tc0
+        bcs tt2
+        lda #0
+        sta $d800,x
+        sta $d828,x
+tfx     rts
+
+; beat: fixed tempo or attack of the third voice, then the background
+takt    lda e_fl
+        and #59
+        bne +
+        rts
++       tya
+        pha
+        lda #0
+        sta trig
+        lda e_tk
+        bne tk1
+        ldx ntsc                ; NTSC: skip every 6th frame, like the music
+        beq +
+        ldx ntscc
+        beq tk3
++       lda takl
+        clc
+        adc e_tr
+        sta takl
+        lda takh
+        adc e_tr+1
+        sta takh
+        bcc tk3
+        bcs tk2
+tk1     lda tkpau
+        beq +
+        dec tkpau
++       lda $d41c               ; envelope of the third voice
+        tax
+        sec
+        sbc tkalt
+        stx tkalt
+        bcc tk3
+        cmp #20
+        bcc tk3
+        lda tkpau
+        bne tk3
+        lda #16                 ; at most 3 beats per second
+        sta tkpau
+tk2     inc trig
+        ldx bodn                ; dance floor: next colour
+        inx
+        cpx #6
+        bcc +
+        ldx #0
++       stx bodn
+tk3     lda e_fl
+        and #2
+        beq tk4
+        lda trig                ; pulse: a new dark colour that fades in four steps
+        beq +
+        lda pfa
+        clc
+        adc #4
+        cmp #24
+        bcc ++
+        lda #0
+++      sta pfa
+        lda #0
+        sta pst
++       ldx pst
+        cpx #16
+        bcs tk4
+        inc pst
+        txa
+        and #3
+        bne tk4                 ; only every 4th frame
+        txa
+        lsr
+        lsr
+        clc
+        adc pfa
+        tax
+        lda pulsf,x
+        sta hgf
+tk4     lda schnell
+        beq +
+        jsr farb
++       lda hgf
+        sta $d021
+        ldx e_fl
+        cpx #16                 ; colour stripes: move the gradient on
+        bcs +
+        sta sc3
+        sta sc7
+        jmp tkx
++       txa
+        and #16
+        bne +
+        lda hgf
+        sta sc3
+        sta sc7
+        jmp tkx
++       lda gacc
+        clc
+        adc e_gs
+        sta gacc
+        bcc tkx
+        ldx gfa
+        inx
+        cpx e_gn
+        bcc ++
+        ldx #0
+++      stx gfa
+        txa
+        clc
+        adc e_gp
+        sta str1+1
+        lda e_gp+1
+        adc #0
+        sta str1+2
+        ldx #9                  ; colours of the 10 stripes for this frame
+str1    lda $ffff,x
+        sta strf,x
+        dex
+        bpl str1
+        lda strf+3
+        sta sc3
+        lda strf+7
+        sta sc7
+tkx     pla
+        tay
+        rts
+; light organ (runs after the scroller)
+leds    lda e_fl
+        and #1
+        bne +
+        rts
++       tya
+        pha
+        ldx #3
+ld1     lda trig
+        beq ld2
+        lda zufall              ; new height 7-20
+        asl
+        bcc +
+        eor #$1d
++       sta zufall
+        and #15
+        cmp #14
+        bcc +
+        sbc #7
++       clc
+        adc #7
+        cmp lcur,x
+        bcc ld2
+        sta lziel,x
+ld2     lda lziel,x
+        beq ld4
+        lda #2                  ; quickly up
+        sta t_jl
+ld3     ldy lcur,x
+        iny
+        tya
+        sta lcur,x
+        lda ledf-1,y
+        jsr ledz
+        lda lcur,x
+        cmp lziel,x
+        bcs +
+        dec t_jl
+        bne ld3
+        beq ld5
++       lda #0
+        sta lziel,x
+        beq ld5
+ld4     ldy lcur,x              ; slowly down
+        beq ld5
+        lda #0
+        jsr ledz
+        dec lcur,x
+ld5     dex
+        bpl ld1
+        pla
+        tay
+        rts
+; segment Y of bar X left and right in colour A
+ledz    pha
+        tya
+        eor #$ff
+        clc
+        adc #24                 ; row = 23 - level
+        tay
+        lda zlo,y
+        sta lz1+1
+        lda zhi,y
+        sta lz1+2
+        sta lz2+2
+        sec
+        sbc #$0c
+        sta lz3+2
+        sta lz4+2
+        lda lz1+1
+        sta lz3+1
+        txa
+        eor #$ff
+        clc
+        adc #40                 ; column 39 - X
+        clc
+        adc lz1+1
+        sta lz2+1
+        sta lz4+1
+        bcc +
+        inc lz2+2
+        inc lz4+2
++       pla
+lz1     sta $d800,x
+lz2     sta $d800
+        beq lz3                 ; off: empty character
+        lda #2
+lz3     sta $cc00,x
+lz4     sta $cc00
+        rts
+
+regen   lda e_fl                ; low poly: new colour mood after some beats
+        and #8
+        beq rgx
+        lda trig
+        beq rg1
+        inc rfa
+        lda rfa
+        cmp e_fs
+        bcc rg1
+        lda #0
+        sta rfa
+        lda ridx
+        clc
+        adc #3
+        cmp e_fn
+        bcc +
+        lda #0
++       sta ridx
+        tax
+        jsr rt1
+        sta $d022
+        lda schnell
+        beq +
+        jsr farb
++       inx
+        jsr rt1
+        sta $d023
+        lda e_r0
+        sta rrow
+rg1     ldy rrow                ; update the colour RAM row by row
+        cpy e_r1
+        bcs rgx
+        ldx ridx
+        inx
+        inx
+        lda zlo,y
+        sta rg2+1
+        lda zhi,y
+        sta rg2+2
+        jsr rt1
+        ldx #34
+rg2     sta $d800,x
+        dex
+        cpx #4
+        bne rg2
+        inc rrow
+rgx     rts
+rt1     lda $ffff,x
+        rts
+; Line 64: the top text is finished. Set the light spots of the mirror ball,
+; then position and colours of the top text for the next frame
+irqm    pha
+        txa
+        pha
+        tya
+        pha
+        lda $01
+        pha
+        lda #$35
+        sta $01
+        lda $d019
+        lsr
+        bcs +
+        lda $dc0d
+        jmp irqtx
++       lda #122
+        sta $d012
+        lda #<irq1
+        sta $fffe
+        lda #>irq1
+        sta $ffff
+        lsr $d019
+        lda #$18
+        sta $d016
+        lda e_fl
+        and #16
+        beq +
+        lda #88                 ; next colour stripe
+        ldx #1
+        jsr strnext
+        ldx strf
+-       lda $d012               ; in line 67 the VIC stops the CPU
+        cmp #66
+        bcc -
+        stx $d021
++       lda e_sm
+        bne +
+        jmp im8
++
+-       lda $d012
+        cmp #67
+        bcc -
+        lda smsb
+        sta zmsb
+        ora t_km
+        sta $d010
+        lda #0
+        sta $d01d
+        lda e_sm
+        sta $d01b               ; behind the figure
+        ora j_hm
+        sta $d015
+        ldx #7
+im1     txa
+        asl
+        tay
+        lda spx,x
+        sta $d000,y
+        lda spy,x
+        sta $d001,y
+        lda spp,x
+        sta SCREEN+$3f8,x
+        lda spc,x
+        sta $d027,x
+        lda schnell
+        beq +
+        jsr farb
++       dex
+        bmi +
+        cpx j_first
+        bcs im1
++       cli                     ; colour stripes may interrupt from here on
+        inc spz
+        lda spz                 ; the ball glitters: two shapes take turns
+        and #8
+        lsr
+        lsr
+        lsr
+        clc
+        adc #(TXT & $3fff)/64+17
+        sta spp+7
+        ldx #6
+im2     lda spx,x
+        clc
+        adc spv,x
+        sta spx,x
+        bcc +
+        lda smsb
+        eor jbit,x
+        sta smsb
++       lda smsb
+        and jbit,x
+        beq +
+        lda spx,x
+        cmp #104                ; left on the right side: enter again on the left
+        bcc +
+        lda #0
+        sta spx,x
+        lda smsb
+        eor jbit,x
+        sta smsb
++       dex
+        bmi +
+        cpx j_first
+        bcs im2
++       lda spz                 ; colour changes slowly, at most one spot per frame
+        and #7
+        tax
+        cpx #7
+        beq im9
+        cpx j_first
+        bcc im9
+        txa
+        asl
+        asl
+        asl
+        asl
+        clc
+        adc spz
+        lsr
+        lsr
+        lsr
+        lsr
+        and #7
+        tay
+        lda spf,y
+        sta spc,x
+im8     cli
+im9     jsr pend
+        jsr tfarb
+        jmp irqtx
+
+; colour stripes: change the background colour at the start of a line
+irqs    pha
+        txa
+        pha
+        lda $01
+        pha
+        lda #$35
+        sta $01
+        lda $d019
+        lsr
+        bcs +
+        lda $dc0d
+        jmp isx
++       ldx strn
+        lda snt,x
+        sta isw+1
+        lda strf,x
+        tax
+isw     lda #0                  ; wait until the line before the change has passed
+-       cmp $d012
+        bcs -
+        stx $d021
+        ldx strn
+        inc strn
+        lda snl,x
+        sta $d012
+        lda svl,x
+        sta $fffe
+        lda svh,x
+        sta $ffff
+        lsr $d019
+isx     pla
+        sta $01
+        pla
+        tax
+        pla
+        rti
+; next interrupt = stripe X in line A
+strnext sta $d012
+        stx strn
+        lda #<irqs
+        sta $fffe
+        lda #>irqs
+        sta $ffff
+        rts
+; after the splits 122 and 186 a stripe comes next
+str4    lda e_fl
+        and #16
+        beq +
+        lda #136
+        ldx #4
+        jmp strnext
+str8    lda e_fl
+        and #16
+        beq +
+        lda #200
+        ldx #8
+        jmp strnext
++       rts
+snt     !byte 0,89,105,0,137,153,169,0,201
+snl     !byte 0,104,122,0,152,168,186,0,216
+svl     !byte 0,<irqs,<irq1,0,<irqs,<irqs,<irq2,0,<irqt
+svh     !byte 0,>irqs,>irq1,0,>irqs,>irqs,>irq2,0,>irqt
+strn    !byte 0
+strf    !fill 10,0              ; colours of the stripes
+sc3     !byte 0                 ; background from the splits on
+sc7     !byte 0
+gacc    !byte 255
+gfa     !byte 0
+hgf     !byte 0                 ; background colour (pulse)
+bodn    !byte 0
+bodf    !byte 2,6,9,4,8,11      ; colours of the dance floor
+
+zsatz   !byte $d0,$d8,$e0,$e8,$f0,$f8
+zform   !fill 8,0
+        !fill 8,255
+        !byte $7e,$7e,$7e,$7e,$7e,$7e,$7e,0
+zlo     !for .n, 0, 24 { !byte <($d800+40*.n) }
+zhi     !for .n, 0, 24 { !byte >($d800+40*.n) }
+rowc    !fill 25,0              ; colour of the figure per row
+pulsf   !byte 4,4,6,0,2,2,9,0,6,6,6,0,5,11,11,0,8,9,9,0,12,11,11,0
+ledf    !byte 5,5,5,5,5,5,5,5,5,5,5,7,7,7,7,7,2,2,2,2
+lcur    !byte 0,0,0,0           ; bars: current height and target
+lziel   !byte 0,0,0,0
+zufall  !byte $5a
+trig    !byte 0                 ; 1 = beat in this frame
+takl    !byte 0
+takh    !byte 0
+tkalt   !byte 0
+tkpau   !byte 0
+pfa     !byte 0
+pst     !byte 16
+tacc    !byte 255
+tfa     !byte 0
+tcol    !byte 0
+tpl     !byte 0
+tph     !byte 0
+tc0     !byte 40
+tc1     !byte 0
+bacc    !byte 255
+bfa     !byte 0
+bcol    !byte 0
+rrow    !byte 0
+ridx    !byte 0
+rfa     !byte 0
+zmsb    !byte 0                 ; upper x bits in the current zone
+smsb    !byte 0                 ; light spots: x, y, shape, colour, speed
+spz     !byte 0
+spx     !byte 40,130,220,10,170,90,240,66
+spy     !byte 160,86,150,190,144,128,96,75
+spp     !fill 7,(TXT & $3fff)/64+16
+        !byte (TXT & $3fff)/64+17
+spc     !byte 1,7,3,13,15,14,10,15
+spv     !byte 2,1,3,2,1,2,1,0
+spf     !byte 1,7,3,13,1,14,10,15
 
 j64     !byte 0,64,128,192
 jbit    !byte 1,2,4,8,16,32,64,128
@@ -3018,6 +3889,31 @@ j_slo   !fill 24,0
 j_shi   !fill 24,0
 j_klo   !fill 24,0
 j_khi   !fill 24,0
+e_fl    !byte 0
+e_tm    !byte 0
+e_ts    !byte 0
+e_tn    !byte 0
+e_tp    !word 0
+e_tb    !word 0
+e_bm    !byte 0
+e_bs    !byte 0
+e_bn    !byte 0
+e_bp    !word 0
+e_fn    !byte 0
+e_fs    !byte 0
+e_fp    !word 0
+e_tk    !byte 0
+e_tr    !word 0
+e_ph    !word 0
+e_r0    !byte 0
+e_r1    !byte 0
+e_sm    !byte 0
+e_sp    !word 0
+e_ti    !byte 0
+e_bi    !byte 0
+e_gs    !byte 0
+e_gn    !byte 0
+e_gp    !word 0
 ;@JOINEND@
 ; ============================================================
 ;  data about music and packing (from the app)

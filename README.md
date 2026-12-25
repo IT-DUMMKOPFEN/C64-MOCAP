@@ -6,7 +6,7 @@
 
 C64-MOCAP erkennt die Bewegung von Personen in einem Video und macht daraus eine Animation für den Commodore 64, als Bones-Figur oder als Low-Poly-Figur, auf Wunsch mit SID-Musik. Die App läuft unter Windows, Linux und macOS (Apple Silicon und Intel), auf Deutsch und Englisch.
 
-Version 0.6 · Done by IT-DUMMKOPFEN · MIT-Lizenz
+Version 0.7 · Done by IT-DUMMKOPFEN · MIT-Lizenz
 
 ![Die App](docs/app-de.png)
 
@@ -19,7 +19,8 @@ Version 0.6 · Done by IT-DUMMKOPFEN · MIT-Lizenz
 - **Figuren:** Bones mit 17 Gelenken, Bones+ ohne Wirbelsäule, schattierter Low-Poly-Körper (Mann/Frau) oder kantiges Modell aus 39 Polygonen
 - **Gleicher Level:** Die Füße bleiben am Boden, nur Sprünge heben ab
 - **SID-Musik:** wird automatisch an eine freie Adresse verschoben und läuft durch, während sich die Animation wiederholt
-- **Join:** mehrere gespeicherte Bewegungen mit Reihenfolge und Wiederholungen zu einem Programm verbinden, dazu ein pendelnder Text oben und ein Lauftext unten
+- **Join:** mehrere gespeicherte Bewegungen mit Reihenfolge und Wiederholungen zu einem Programm verbinden, dazu ein pendelnder Text oben und ein Lauftext unten, die blinken oder Farbverläufe durchlaufen lassen
+- **Disco-Hintergrund:** Lichtorgel, Puls, Discokugel, Tanzfläche, Regenbogen-Figur und Farbstreifen im Takt des SIDs
 - **Gepackte Bewegung:** auch mehrere Minuten passen in ein PRG
 - **Ausgabe:** startfertiges `.prg` und kompletter ACME-Quelltext, kommentiert auf Deutsch oder Englisch
 - **Oberfläche:** Deutsch/Englisch, Tag- und Nacht-Modus, Vorschau, Anleitung in der App (`F1`)
@@ -59,7 +60,7 @@ sh c64/build.sh         # C64-Player neu erzeugen
 ```
 
 ## Aufbau
-- `src/`: die Electron-App (`core.js` Umrechnung, `poly.js` Low-Poly-Modelle, `sid.js` SID-Verschieber, `ui.js` Oberfläche, `join.js` Join-Fenster, `data.js` Bewegungsdaten, `font.js` Schrift der Texte, `i18n.js` Texte, `manual/` Anleitung)
+- `src/`: die Electron-App (`core.js` Umrechnung, `poly.js` Low-Poly-Modelle, `sid.js` SID-Verschieber, `ui.js` Oberfläche, `join.js` Join-Fenster, `data.js` Bewegungsdaten, `font.js` Schrift der Texte, `gradients.js` Farbverläufe, `i18n.js` Texte, `manual/` Anleitung)
 - `c64/`: die C64-Player in ACME-Assembler. Quelle ist `bones.asm`, die Skripte erzeugen daraus alle Fassungen in `src/c64/`
 - `examples/`: Demo-Video und Demo-SID
 - `test/`: Tests für Kern und App
@@ -72,7 +73,7 @@ sh c64/build.sh         # C64-Player neu erzeugen
 
 C64-MOCAP detects the motion of people in a video and turns it into an animation for the Commodore 64, as a bones figure or a low-poly figure, with SID music if you like. It runs on Windows, Linux and macOS (Apple Silicon and Intel), in German and English.
 
-Version 0.6 · Done by IT-DUMMKOPFEN · MIT License
+Version 0.7 · Done by IT-DUMMKOPFEN · MIT License
 
 ![The app](docs/app-en.png)
 
@@ -83,7 +84,8 @@ Version 0.6 · Done by IT-DUMMKOPFEN · MIT License
 - **Figures:** bones with 17 joints, Bones+ without the spine, a shaded low-poly body (man/woman) or a blocky model with 39 polygons
 - **Keep on floor:** the feet stay on the ground, only jumps leave it
 - **SID music:** moved to a free address automatically, and it keeps playing while the animation repeats
-- **Join:** combine several saved motions with order and repeats into one program, plus a swinging text at the top and a scroller at the bottom
+- **Join:** combine several saved motions with order and repeats into one program, plus a swinging text at the top and a scroller at the bottom that can blink or let colour gradients run through
+- **Disco background:** light organ, pulse, mirror ball, dance floor, rainbow figure and colour stripes to the beat of the SID
 - **Packed motion:** even several minutes fit into one PRG
 - **Output:** ready-to-run `.prg` and complete ACME source code, commented in German or English
 - **Interface:** German/English, day and night mode, preview, built-in manual (`F1`)

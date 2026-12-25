@@ -129,11 +129,32 @@ The motion is packed. **Memory** shows roughly how many minutes fit with these s
 
 ### Texts
 
-- At the **top** a short text swings between right and left and slows down at the sides. With **wide** up to 15 characters fit, otherwise up to 20. With three people and large Bones heads the limit is 15.
+- At the **top** a short text swings between right and left and slows down at the sides. With **wide** up to 15 characters fit, otherwise up to 20. With three people and large Bones heads the limit is 15, or 13 with running colours.
 - At the **bottom** a text of any length runs endlessly from right to left.
-- Speed and colour can be set separately. An empty field switches the text off.
+- Both texts appear in capitals, already while typing. The German ä, ö, ü and ß become AE, OE, UE and SS.
+- Under **Colour** choose **solid**, **blink**, **pulse** (the text glows up and down through a gradient) or **running colours** (the gradient moves through the letters from right to left). **Speed** sets how fast this happens, **Movement** moves the text itself.
+- Clicking the colour bar opens the selection: 13 sets of colours in 9 patterns.
+- An empty field switches the text off.
 - The figure automatically becomes a little smaller so that the texts cover nothing.
 - The texts cost about 1 to 2 frames per second with Bones, and almost nothing with Low Poly.
+
+### Background
+
+All effects can be switched on one by one and combined. Without a tick the background stays black.
+
+| Effect | What happens | Speed |
+|---|---|---|
+| **Light organ** | coloured bars left and right jump to the beat | costs about 5 % |
+| **Disco pulse** | the background lights up in dark colours | about 2 % |
+| **Mirror ball** | spots of light move behind the figure | about 10 % |
+| **Dance floor** | the floor changes its colour to the beat | about 4 % |
+| **Rainbow figure** | colours run through the bones figure; low poly changes its colour mood | about 7 % |
+| **Colour stripes** | wide bars move behind the figure | about 12 % |
+
+- **Beat from the music**: the C64 listens to the third voice of the SID. If it plays too rarely or too densely, the app uses the measured tempo of the tune. **fixed** sets the tempo by hand.
+- Everything together costs almost half of the frames per second. Two or three effects usually look best.
+- In front of colour stripes, pulse and dance floor the rainbow figure only gets bright colours so that it stays visible.
+- The floor stays at the bottom. It does not go well with a figure that has been moved up.
 
 Tick **Music** to hear the SID along with the preview.
 

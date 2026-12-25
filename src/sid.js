@@ -169,6 +169,21 @@ function render(s, seconds, rate) {
     const x = (dry + fo) * (R[24] & 15) / 15 * .17; dc = .996 * (dc + x - prev); prev = x; out[i] = Math.max(-1, Math.min(1, dc)); }
   return out;
 }
-const api = { fail, parse, analyse, moved, place, render, hex };
+// ---------- Takt: Anschläge der dritten Stimme (so liest sie der C64) und gemessenes Tempo ----------
+function beats(s, seconds = 120) {
+  const c = new Cpu(s.base, s.base + s.image.length), N = Math.floor(seconds * FRAME), on = new Float32Array(N), v3 = new Uint8Array(N); c.m.set(s.image, s.base); if (!c.call(s.init, s.song - 1, 20e6)) throw fail('nostart');
+  const R = c.sid, gate = [0, 0, 0], ev = []; c.log = (r, x) => { if (r === 4 || r === 11 || r === 18) ev.push([(r - 4) / 7, x]); };
+  let env = 0, st = 3, old = 0, pause = 0, calls = 0;
+  for (let f = 0; f < N; f++) {
+    if (st === 0) { env += 255 * 1000 / FRAME / ATT[R[19] >> 4]; if (env >= 255) { env = 255; st = 1; } } else { const su = st === 1 ? (R[20] >> 4) * 17 : 0; if (env > su) env = Math.max(su, env * Math.max(0, 1 - 1000 / FRAME / (ATT[st === 1 ? R[19] & 15 : R[20] & 15] * .62)) - .5); }
+    const now = Math.floor(env), d = now - old; old = now; if (pause) pause--; if (d >= 20 && !pause) { v3[f] = 1; pause = 16; } // gleiche Regel wie im Player
+    while (calls < (f + 1) * s.hz / FRAME) { calls++; ev.length = 0; c.cyc = 0; if (!c.call(s.play, 0, 60000)) return { v3, hits: 0, bpm: 120, phase: 0 };
+      for (const [k, x] of ev) { const g = x & 1; if (g && !gate[k]) { on[f] += x & 128 ? 2 : 1; if (k === 2) st = 0; } if (!g && gate[k] && k === 2) st = 2; gate[k] = g; } }
+  }
+  let best = { score: -1, P: FRAME / 2, at: 0 }; const all = on.reduce((a, x) => a + x, 0) || 1; // Anschläge aller Stimmen über eine Taktlänge falten
+  for (let P = 19; P <= 43; P += .02) { const n = Math.ceil(P), H = new Float32Array(n + 2); for (let f = 0; f < N; f++) if (on[f]) H[Math.floor(f % P)] += on[f]; for (let i = 0; i < n; i++) { const q = (H[i] + .5 * H[(i + 1) % n] + .5 * H[(i + n - 1) % n]) / all * P * Math.exp(-.5 * (Math.log2(P / 25) / .7) ** 2); if (q > best.score) best = { score: q, P, at: i }; } }
+  return { v3, hits: v3.reduce((a, x) => a + x, 0) / seconds * 60, bpm: 60 * FRAME / best.P, phase: best.at };
+}
+const api = { beats, fail, parse, analyse, moved, place, render, hex };
 if (typeof module !== 'undefined') module.exports = api; else root.Sid = api;
 })(typeof window !== 'undefined' ? window : globalThis);

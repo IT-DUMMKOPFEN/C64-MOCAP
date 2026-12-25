@@ -115,7 +115,6 @@ const topMax = (kind, np, bigHead, wide, run) => topFit(kind === 'bones' && bigH
 const STEP = [0, 14, 22, 34, 50, 72, 105, 160, 255], BLINK = [0, 50, 38, 29, 22, 18, 15, 12, 10], MODE = { solid: 0, blink: 1, pulse: 1, run: 2 };
 const FX = { organ: 1, pulse: 2, ball: 4, rainbow: 8, stripes: 16 }, MOODS = [[11, 15, 1], [6, 14, 3], [9, 8, 7], [2, 10, 7], [11, 5, 7], [4, 14, 1], [6, 4, 3]], MOODBEATS = [0, 16, 8, 6, 4, 3, 2, 2, 1];
 const BRIGHT = { 2: 10, 4: 14, 5: 13, 6: 14, 8: 7, 9: 10, 11: 15, 12: 15 }; // vor farbigem Hintergrund bleibt die Figur hell und damit sichtbar
-const DARK = { 1: 12, 3: 6, 7: 8, 10: 2, 13: 5, 15: 11, 14: 6, 12: 11 }; // Streifen hinter der Figur bleiben dunkel
 const PULSE = [4,4,6,0, 2,2,9,0, 6,6,6,0, 5,11,11,0, 8,9,9,0, 12,11,11,0], LED = l => l < 12 ? 5 : l < 17 ? 7 : 2;
 const HALF = [4, 3, 2, 1, 0, 0, 1, 2, 3, 4], FLOW = { up: f => f, down: f => 9 - f, in: f => HALF[f], out: f => 4 - HALF[f] }; // Farbe je Streifen, von oben gezählt
 // Anteil am Restweg je verbleibendem Schritt des Übergangs, wie im Player
@@ -143,7 +142,7 @@ function texts(j, first) {
 function look(b, poly) {
   const fl = Object.keys(FX).reduce((a, k) => a | (b[k] ? FX[k] : 0), 0), sp = v => Math.max(1, Math.min(8, v || 4)), flow = Array.from({ length: 10 }, (_, f) => (FLOW[b.stripes && b.stripes.dir] || FLOW.up)(f)); let fig = [], fs = 1, grid = [], gs = 0;
   if (b.rainbow) { if (poly) { fig = MOODS.flatMap(m => [m[0], m[1], m[2] | 8]); fs = MOODBEATS[sp(b.rainbow.speed)]; } else { fig = Gradients.bar(b.rainbow.ramp, b.rainbow.pattern).filter(c => c).map(c => fl & 18 ? BRIGHT[c] ?? c : c); fs = Math.min(fig.length - 1, [0, 1, 1, 2, 2, 3, 4, 5, 6][sp(b.rainbow.speed)]); } }
-  if (b.stripes) { grid = Gradients.bar(b.stripes.ramp, b.stripes.pattern).map(c => DARK[c] ?? c); gs = STEP[sp(b.stripes.speed)]; }
+  if (b.stripes) { grid = Gradients.bar(b.stripes.ramp, b.stripes.pattern); gs = STEP[sp(b.stripes.speed)]; }
   return { fl, fig, fs, grid, gs, flow };
 }
 // Alle Effekte des Ablaufs: list = verschiedene Zusammenstellungen, map = welche davon je Eintrag gilt. Eintrag [Bewegung, Anzahl, eigene Effekte?]

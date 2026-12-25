@@ -194,7 +194,8 @@ Alle Effekte lassen sich einzeln zuschalten und kombinieren. Ohne Haken bleibt d
 - **Lichtorgel**: Außen steht Stimme 1, dann Stimme 2 und Stimme 3. Jeder Balken folgt der Lautstärke seiner Stimme. Bei wenigen SIDs lassen sich die Stimmen nicht mitlesen, dann hüpfen die Balken zufällig im Takt. Welcher Fall gilt, steht unter dem Takt.
 - **Richtung** legt fest, wohin die Farbstreifen wandern: **Mitte → außen**, **außen → Mitte**, **nach oben** oder **nach unten**.
 - Bei Low Poly hat die Regenbogen-Figur feste Farbstimmungen, einen Verlauf wählst du nur bei Bones.
-- Vor Farbstreifen und Puls bekommt die Regenbogen-Figur nur helle Farben, damit sie sichtbar bleibt. Die Farbstreifen selbst bleiben dunkel.
+- Vor Farbstreifen und Puls bekommt die Regenbogen-Figur nur helle Farben, damit sie sichtbar bleibt. Die Farbstreifen zeigen genau die Farben des gewählten Verlaufs. Hat ein Streifen dieselbe Farbe wie die Figur, verschwindet sie dort kurz: Dann hilft eine andere Figurfarbe oder ein dunklerer Verlauf.
+- Zu sehen sind immer zehn Streifen auf einmal, bei **Mitte → außen** und **außen → Mitte** also fünf Farben. Längere Verläufe wandern nach und nach durch.
 - Zusammen mit Farbstreifen sieht man den Disco-Puls nur noch hinter den Texten.
 - Alles zusammen kostet fast die Hälfte der Bilder je Sekunde. Zwei oder drei Effekte sehen meist am besten aus.
 

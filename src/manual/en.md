@@ -194,7 +194,8 @@ All effects can be switched on one by one and combined. Without a tick the backg
 - **Light organ**: voice 1 is on the outside, followed by voice 2 and voice 3. Each bar follows the volume of its voice. With a few SIDs the voices cannot be read, and then the bars jump at random to the beat. The line below the beat tells you which case applies.
 - **Direction** sets where the colour stripes move: **middle → outside**, **outside → middle**, **upwards** or **downwards**.
 - With Low Poly the rainbow figure has fixed colour moods. You choose a gradient only with Bones.
-- In front of colour stripes and pulse the rainbow figure only gets bright colours so that it stays visible. The colour stripes themselves stay dark.
+- In front of colour stripes and pulse the rainbow figure only gets bright colours so that it stays visible. The colour stripes show exactly the colours of the chosen gradient. If a stripe has the same colour as the figure, the figure briefly disappears there: choose another figure colour or a darker gradient.
+- Ten stripes are visible at a time, so with **middle → outside** and **outside → middle** that makes five colours. Longer gradients move through bit by bit.
 - Together with colour stripes the disco pulse is only visible behind the texts.
 - Everything together costs almost half of the frames per second. Two or three effects usually look best.
 

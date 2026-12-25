@@ -1,0 +1,70 @@
+C64-MOCAP 1.0
+=============
+Motion from videos on your Commodore 64
+Done by IT-DUMMKOPFEN - MIT License
+
+
+What is it?
+-----------
+C64-MOCAP watches a video, finds the people in it and turns their movement
+into an animation for the Commodore 64. The result is a ready-to-run PRG,
+plus the complete ACME source code if you want it.
+
+The app runs on Windows, Linux and macOS (Apple Silicon and Intel). It works
+offline: your videos and music never leave your computer. The interface and
+the built-in manual (F1) are in English and German.
+
+
+What can it do?
+---------------
+* Detects one to three people, with sections and frames in the video
+* Four figures: Bones, Bones+, shaded Low Poly body, 39-polygon model
+* Keeps the feet on the floor, only real jumps leave it
+* Plays a SID tune in the background and moves it in memory by itself
+* Packs the motion, so even several minutes fit into one PRG
+
+
+Join: build a whole demo
+------------------------
+Save several motions and combine them into one program:
+
+* Any order, with repeats and smooth transitions between the motions
+* Finds the beat and makes the figure move in time with the music
+* A swinging text at the top and an endless scroller at the bottom,
+  with blinking, pulsing or running colours
+* Your own character set as PNG, for example from C64 DPainter
+* Background effects: light organ with all three SID voices, disco pulse,
+  mirror ball, rainbow figure and colour stripes, with 117 gradients
+* Different effects for every part of the sequence
+* Save everything as a project and carry on later
+
+
+How to start
+------------
+1. Open a video and choose the section you like.
+2. Click "Detect motion" and pick a figure.
+3. Load a SID if you want music.
+4. Click "Save PRG" and run it on a C64 or in an emulator.
+
+For Join, click "Save data" for each motion, then open "Join".
+
+
+On the C64
+----------
+Standard C64, PAL or NTSC, no extra hardware needed. Turbo works too, for
+example on the Ultimate 64, and gives more frames per second.
+Load the PRG and type RUN. Fire on the joystick in port 2 pauses the figure,
+the music keeps playing. Use reset to leave.
+
+
+Good to know
+------------
+* Only PSID tunes for one SID chip. RSID, 2SID/3SID and digi tunes do not work.
+* Please only use videos and SIDs that you are allowed to use.
+* The apps have no developer certificate. The download page explains how to
+  open them on macOS and Windows.
+
+
+Download, source code and manual
+--------------------------------
+https://github.com/IT-DUMMKOPFEN/C64-MOCAP

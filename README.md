@@ -6,13 +6,15 @@
 
 C64-MOCAP erkennt die Bewegung von Personen in einem Video und macht daraus eine Animation für den Commodore 64, als Bones-Figur oder als Low-Poly-Figur, auf Wunsch mit SID-Musik. Die App läuft unter Windows, Linux und macOS (Apple Silicon und Intel), auf Deutsch und Englisch.
 
-Version 0.9 · Done by IT-DUMMKOPFEN · MIT-Lizenz
+Version 1.0 · Done by IT-DUMMKOPFEN · MIT-Lizenz
 
 ![Die App](docs/app-de.png)
 
 ![Join](docs/join-de.png)
 
 ![Auf dem C64](docs/c64.png)
+
+Weitere Bilder: [docs/screenshots](docs/screenshots)
 
 ## Funktionen
 - **Bewegung erkennen** für eine bis drei Personen, mit Abschnitten und Rahmen im Video
@@ -75,11 +77,13 @@ sh c64/build.sh         # C64-Player neu erzeugen
 
 C64-MOCAP detects the motion of people in a video and turns it into an animation for the Commodore 64, as a bones figure or a low-poly figure, with SID music if you like. It runs on Windows, Linux and macOS (Apple Silicon and Intel), in German and English.
 
-Version 0.9 · Done by IT-DUMMKOPFEN · MIT License
+Version 1.0 · Done by IT-DUMMKOPFEN · MIT License
 
 ![The app](docs/app-en.png)
 
 ![Join](docs/join-en.png)
+
+More pictures: [docs/screenshots](docs/screenshots). Short description as a text file: [C64-MOCAP.txt](C64-MOCAP.txt)
 
 ## Features
 - **Motion detection** for one to three people, with sections and frames in the video

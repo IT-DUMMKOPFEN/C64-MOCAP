@@ -1,11 +1,12 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "C64-MOCAP Tauri",
+  "productName": "C64-MOCAP",
   "version": "../package.json",
-  "identifier": "de.it-dummkopfen.c64mocap.tauri",
+  "identifier": "de.it-dummkopfen.c64mocap",
   "build": {
     "beforeBuildCommand": "node tools/web.js",
-    "frontendDist": "../dist-web"
+    "frontendDist": "../dist-web",
+    "beforeDevCommand": "node tools/web.js"
   },
   "app": {
     "withGlobalTauri": true,
@@ -16,9 +17,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": [
-      "dmg"
-    ],
+    "targets": "all",
     "icon": [
       "icons/icon.png",
       "icons/icon.icns",
@@ -33,6 +32,43 @@
     "resources": {
       "../LICENSE": "LICENSE",
       "../THIRD-PARTY.md": "THIRD-PARTY.md"
+    },
+    "shortDescription": "Motion capture for the C64",
+    "longDescription": "Motion from videos as a bones or low-poly figure on the C64",
+    "publisher": "IT-DUMMKOPFEN",
+    "homepage": "https://github.com/IT-DUMMKOPFEN/C64-MOCAP",
+    "license": "MIT",
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "both",
+        "languages": [
+          "English",
+          "German"
+        ],
+        "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico"
+      }
+    },
+    "linux": {
+      "appimage": {
+        "bundleMediaFramework": true
+      },
+      "deb": {
+        "depends": [
+          "gstreamer1.0-plugins-good",
+          "gstreamer1.0-libav"
+        ],
+        "section": "graphics"
+      },
+      "rpm": {
+        "recommends": [
+          "gstreamer1-plugins-good",
+          "gstreamer1-plugin-openh264"
+        ]
+      }
     }
   }
 }

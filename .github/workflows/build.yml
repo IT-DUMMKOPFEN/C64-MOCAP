@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, tauri]
   workflow_dispatch:
 
 permissions:
@@ -33,40 +33,62 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { runner: macos-latest, os: macOS, label: macOS_Apple-Silicon, args: "--mac dmg --arm64" }
-          - { runner: macos-latest, os: macOS, label: macOS_Intel, args: "--mac dmg --x64" }
-          - { runner: windows-latest, os: Windows, label: Windows, args: "--win" }
-          - { runner: ubuntu-22.04, os: Linux, label: Linux, args: "--linux" }
+          - { runner: macos-latest, os: macOS, label: macOS_Apple-Silicon, target: aarch64-apple-darwin, bundles: "app,dmg" }
+          - { runner: macos-latest, os: macOS, label: macOS_Intel, target: x86_64-apple-darwin, bundles: "app,dmg" }
+          - { runner: windows-latest, os: Windows, label: Windows, target: x86_64-pc-windows-msvc, bundles: "nsis" }
+          - { runner: ubuntu-22.04, os: Linux, label: Linux, target: x86_64-unknown-linux-gnu, bundles: "appimage,deb,rpm" }
     runs-on: ${{ matrix.runner }}
+    env:
+      T: src-tauri/target/${{ matrix.target }}/release
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: rustup target add ${{ matrix.target }}
+      - name: Linux packages
+        if: matrix.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf file rpm xvfb imagemagick dbus-x11 gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav
       - run: npm ci
 
-      - name: App test
+      # Der Selbsttest steckt nur in dieser ersten Fassung, nicht im fertigen Paket
+      - name: Build for the self test
+        if: matrix.label != 'macOS_Intel'
+        shell: bash
+        run: |
+          node tools/web.js
+          cd src-tauri && cargo build --release --target ${{ matrix.target }} --features selftest,tauri/custom-protocol
+      - name: Run the app in both windows
         if: matrix.label != 'macOS_Intel'
         shell: bash
         env:
-          MOCAP_SOFT: ${{ matrix.os != 'macOS' && '1' || '' }}
+          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--enable-unsafe-swiftshader"
         run: |
-          if [ "${{ matrix.os }}" = Linux ]; then
-            sudo apt-get update && sudo apt-get install -y xvfb rpm
-            xvfb-run -a -s "-screen 0 1400x1000x24" npx electron --no-sandbox test/start.js
-          else
-            npx electron test/start.js
-          fi
+          case "${{ matrix.os }}" in
+            Linux) LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1400x1000x24" dbus-run-session bash test/tauri.sh "$T/c64-mocap" ;;
+            Windows) bash test/tauri.sh "$T/c64-mocap.exe" ;;
+            macOS) bash test/tauri.sh "$T/c64-mocap" ;;
+          esac
 
       - name: Build
         shell: bash
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: "false"
-        run: npx electron-builder ${{ matrix.args }} --publish never
+        run: npx tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
 
       - name: Start the finished app
         shell: bash
-        run: bash test/package.sh "${{ matrix.label }}"
+        run: |
+          case "${{ matrix.label }}" in
+            Linux)
+              xvfb-run -a -s "-screen 0 1400x1000x24" bash test/package.sh "$T/c64-mocap"
+              chmod +x "$T"/bundle/appimage/*.AppImage
+              APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a -s "-screen 0 1400x1000x24" bash test/package.sh "$(ls "$T"/bundle/appimage/*.AppImage)" ;;
+            Windows) bash test/package.sh "$T/c64-mocap.exe" ;;
+            *)
+              A="$T/bundle/macos/C64-MOCAP.app"; codesign --verify --deep --strict "$A"; file "$A"/Contents/MacOS/*; du -sh "$A"
+              if [ "${{ matrix.label }}" = macOS_Intel ] && ! arch -x86_64 true 2>/dev/null; then echo "Rosetta fehlt, nur Signatur geprüft"; else bash test/package.sh "$A/Contents/MacOS/c64-mocap"; fi ;;
+          esac
 
       - name: Name files after the operating system
         shell: bash
@@ -77,15 +99,16 @@ jobs:
           mkdir -p release
           case "${{ matrix.os }}" in
             Windows)
-              cp dist/C64-MOCAP_setup.exe    "release/${N}_Windows_x64_Setup.exe"
-              cp dist/C64-MOCAP_portable.exe "release/${N}_Windows_x64_Portable.exe" ;;
+              cp "$T"/bundle/nsis/*.exe  "release/${N}_Windows_x64_Setup.exe"
+              cp "$T"/c64-mocap.exe      "release/${N}_Windows_x64_Portable.exe" ;;
             macOS)
-              cp "$(ls dist/*.dmg | head -1)" "release/${N}_${{ matrix.label }}.dmg" ;;
+              cp "$T"/bundle/dmg/*.dmg   "release/${N}_${{ matrix.label }}.dmg" ;;
             Linux)
-              cp "$(ls dist/*.AppImage | head -1)" "release/${N}_Linux_x64.AppImage"
-              cp "$(ls dist/*.deb | head -1)"      "release/${N}_Linux_x64.deb"
-              cp "$(ls dist/*.rpm | head -1)"      "release/${N}_Linux_x64.rpm"
-              cp "$(ls dist/*.tar.gz | head -1)"   "release/${N}_Linux_x64_App.tar.gz" ;;
+              cp "$T"/bundle/appimage/*.AppImage "release/${N}_Linux_x64.AppImage"
+              cp "$T"/bundle/deb/*.deb   "release/${N}_Linux_x64.deb"
+              cp "$T"/bundle/rpm/*.rpm   "release/${N}_Linux_x64.rpm"
+              mkdir -p "tar/C64-MOCAP"; cp "$T"/c64-mocap src-tauri/icons/icon.png LICENSE THIRD-PARTY.md C64-MOCAP.txt tar/C64-MOCAP/
+              tar -C tar -czf "release/${N}_Linux_x64_App.tar.gz" C64-MOCAP ;;
           esac
           ls -l release
 
@@ -93,7 +116,7 @@ jobs:
         if: always()
         with:
           name: test-${{ matrix.label }}
-          path: out
+          path: out/tauri
           if-no-files-found: ignore
           retention-days: 3
 

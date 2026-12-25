@@ -1,4 +1,4 @@
-// C64-MOCAP mit dem Browser des Systems statt Electron: Fenster, Speichern, Einstellungen
+// C64-MOCAP mit dem Browser des Systems: Fenster, Speichern, Einstellungen
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 use std::{fs, io::Write, path::PathBuf, sync::Mutex};
 use tauri::{ipc::{InvokeBody, Request}, AppHandle, Emitter, Manager, State, Theme, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};

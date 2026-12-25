@@ -1,4 +1,4 @@
-// Verbindung zum Programm in der Tauri-Fassung, dieselben Funktionen wie preload.js bei Electron
+// Verbindung der Oberfläche zum Programm (src-tauri): Einstellungen, Speichern, Fenster
 (() => {
   const T = window.__TAURI__, call = T.core.invoke, C = window.MOCAP_CONF; // MOCAP_CONF setzt src-tauri beim Öffnen des Fensters
   if (!C.lang) C.lang = /^de/i.test(navigator.language) ? 'de' : 'en'; if (!C.theme) C.theme = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';

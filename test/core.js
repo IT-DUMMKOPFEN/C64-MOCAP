@@ -69,7 +69,7 @@ if (dir === 'left') { const q = F.show[7]; if (was && q.y !== 255) jerk = Math.m
 }
 try { Core.make(person(900, 0).slice(0, 25 * 900), { np: 1, kind: 'poly', fast: 0, sections: [{ start: 0, end: 900 }], aspect: 16 / 9, smooth: .045, level: true, flat: true, sexes: ['m'], sex: 'm', theme: 'grau', size: 1, tpl: T.poly.length }); ok(false, 'zu lange Szene wird abgelehnt'); } catch (e) { ok(e.key === 'long', 'zu lange Szene wird abgelehnt: ' + I.make('de')('e_' + e.key, e.vars)); }
 // Texte: jeder benutzte Schlüssel ist vorhanden, jede Fassung vollständig
-const used = new Set(), src = ['ui.js', 'main.js', 'index.html', 'core.js', 'sid.js', 'join.js', 'join.html', 'data.js', 'rhythm.js', 'project.js', 'charset.js'].map(f => fs.readFileSync(A + '/' + f, 'utf8')).join('\n');
+const used = new Set(), src = ['ui.js', 'index.html', 'core.js', 'sid.js', 'join.js', 'join.html', 'data.js', 'rhythm.js', 'project.js', 'charset.js'].map(f => fs.readFileSync(A + '/' + f, 'utf8')).join('\n');
 for (const m of src.matchAll(/data-[itap]="(\w+)"/g)) used.add(m[1]); for (const m of src.matchAll(/\bt\('(\w+)'/g)) used.add(m[1]); for (const m of src.matchAll(/\bfail\('(\w+)'/g)) used.add('e_' + m[1]);
 const miss = [...used].filter(k => !I.T[k] && !k.endsWith('_') && k !== 'c'); ok(!miss.length, used.size + ' Texte benutzt, fehlend: ' + (miss.join(', ') || 'keine'));
 ok(Object.values(I.T).every(v => v.length === 2 && v[0] && v[1]), Object.keys(I.T).length + ' Texte in beiden Sprachen');

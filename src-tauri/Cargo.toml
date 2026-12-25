@@ -1,0 +1,29 @@
+[package]
+name = "c64-mocap"
+version = "1.0.0"
+description = "Motion from videos as a bones or low-poly figure on the C64"
+authors = ["IT-DUMMKOPFEN"]
+license = "MIT"
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+percent-encoding = "2"
+
+[features]
+# nur für den Selbsttest auf GitHub, nie in der fertigen App
+selftest = []
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

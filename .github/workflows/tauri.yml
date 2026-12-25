@@ -1,0 +1,54 @@
+name: Tauri test build
+
+# Testfassung mit Tauri statt Electron, nur macOS Apple Silicon. Legt kein Release an.
+on:
+  push:
+    branches: [tauri]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - name: Core test
+        run: npm test
+      - name: Build for the self test
+        run: |
+          node tools/web.js
+          cd src-tauri && cargo build --release --features selftest,tauri/custom-protocol
+      - name: Run the app in both windows
+        run: bash test/tauri.sh src-tauri/target/release/c64-mocap
+      - name: Build the app
+        run: npx --yes @tauri-apps/cli@2 build --bundles app,dmg
+      - name: Check and start the finished app
+        run: |
+          set -e
+          A="src-tauri/target/release/bundle/macos/C64-MOCAP Tauri.app"
+          codesign --verify --deep --strict "$A"
+          file "$A"/Contents/MacOS/*
+          if strings "$A"/Contents/MacOS/* | grep -q MOCAP_TESTJS; then echo "Selbsttest steckt noch in der App"; exit 1; fi
+          open "$A"; sleep 15; pgrep -fl "C64-MOCAP Tauri.app"; screencapture -x out/tauri/fertig.png
+          mkdir -p release; cp src-tauri/target/release/bundle/dmg/*.dmg "release/C64-MOCAP_1.0_Tauri-Test_macOS_Apple-Silicon.dmg"
+          du -sh "$A"; ls -l release
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tauri-selftest
+          path: out/tauri
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: C64-MOCAP-Tauri-macOS
+          path: release/*
+          compression-level: 0
+          retention-days: 30

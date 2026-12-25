@@ -1,0 +1,1 @@
+{ "identifier": "default", "description": "Beide Fenster: nur Ereignisse, alles andere läuft über eigene Befehle", "windows": ["main", "join"], "permissions": ["core:event:default"] }

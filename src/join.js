@@ -66,7 +66,7 @@ $('chl').onclick = () => $('chf').click(); $('chf').onchange = e => { const f = 
 const FIELDS = ['tt', 'bt', 'tw', 'ts', 'tm', 'tv', 'bs', 'bm', 'bv', 'hd', 'lv', 'ff', 'fo', 'mi', 'sz', 'up', 'sm', 'fa', 'th', 'bk', 'bp', 'g_organ', 'g_pulse', 'g_ball', 'g_rainbow', 'rv', 'g_stripes', 'sv', 'sd', 'mo', 'fit'];
 const project = () => Project.pack({ clips, order: order.map(o => [clips.findIndex(c => c.id === o.id), o.n, o.own ? { set: o.own.set, rg: o.own.rg, sg: o.own.sg } : null]), set: { ...Object.fromEntries([['d', pick()], ...FIELDS.map(i => [i, val(i)])]), ...(edit ? base.set : {}) }, colors, grads: edit ? { ...grads, rg: base.rg, sg: base.sg } : grads, sexes, sid: sidRaw ? { name: sidName, bytes: sidRaw, song: +$('song').value } : null, font });
 async function openProject(f) {
-  let p; try { p = Project.unpack(await f.text()); } catch (e) { return oops('lmsg', e); } if (dirty && clips.length && !confirm(t('j_replace'))) return;
+  let p; try { p = Project.unpack(await f.text()); } catch (e) { return oops('lmsg', e); } if (dirty && clips.length && !await (host.confirm || confirm)(t('j_replace'))) return;
   clips = p.clips.map(c => ({ id: ++uid, name: c.name, m: c.m })); order = p.order.slice(0, Core.MAXORDER).map(([c, n, own]) => ({ id: clips[c].id, n, raw: own })); edit = null;
   for (const i of FIELDS) { const v = p.set[i], x = $(i); if (v === undefined) continue; if (x.type === 'checkbox') x.checked = !!v; else if (x.tagName === 'SELECT') { if ([...x.options].some(o => o.value === v)) x.value = v; } else x.value = String(v); }
   const d = [...document.querySelectorAll('[name=d]')].find(e => e.value === p.set.d); if (d) d.checked = true;

@@ -7,7 +7,7 @@ C64-MOCAP detects the motion of people in a video and turns it into an animation
 1. Click **Open video** or drop a video into the window.
 2. Choose the number of **People** (1 to 3).
 3. Click **Detect motion** and wait until the bar is full.
-4. The preview plays on the right. Under **Figure** choose between Bones, Low Poly and 39 polygons.
+4. The preview plays on the right. Under **Figure** choose between Bones, Bones+, Low Poly and 39 polygons.
 5. Click **Save PRG** and start the file in VICE, on an Ultimate 64 or on a real C64.
 
 ## Choosing a video
@@ -50,6 +50,7 @@ A frame tells the app where in the picture to look. Drag it with the mouse right
 | Figure | Look | Speed |
 |---|---|---|
 | **Bones** | bones and joints, as in motion capture | the smoothest |
+| **Bones+** | like Bones, but without the spine: shoulders connected directly to the hips | like Bones |
 | **Low Poly** | shaded body, man or woman | calm, few frames per second |
 | **39 polygons** | blocky body with 39 faces, man or woman | a little smoother than Low Poly |
 
@@ -62,6 +63,7 @@ A frame tells the app where in the picture to look. Drag it with the mouse right
 - **Even out camera zoom** (Bones): keeps the figure the same size when the camera zooms.
 - **mirror**: swaps left and right.
 - **Size**: smaller figures run more smoothly.
+- **Height**: moves the figure up. At the far left it stands at the bottom, at the far right it touches the top. At full size there is hardly any room to move.
 - **Smoothing**: more smoothing calms jittery motion, less makes fast moves look crisper.
 - **Faces** (Low Poly): fine, or simpler and therefore smoother.
 - **Colours**: one of the C64 colours for Bones, four colour schemes for Low Poly.
@@ -97,6 +99,7 @@ SIDs with their own interrupts (RSID), tunes for two or three SID chips, digi so
 acme -f cbm -o dance.prg dance.asm
 ```
 
+- **Save data**: only the detected motion as a `.mocap` file for **Join**. It does not contain the video, and figure and size stay open.
 - **Start in emulator** appears after saving and opens the PRG with the program your computer uses for PRG files.
 
 ### How long can the scene be?
@@ -105,6 +108,34 @@ The motion is packed. **Memory** shows roughly how many minutes fit with these s
 
 - Bones with one person: several minutes
 - Several people, Low Poly and large SIDs: less accordingly
+
+## Join: combining motions
+
+**Join** at the top right turns several saved motions into one single program, with shared music and sprite texts.
+
+1. Detect a motion in the main window and click **Save data**. Repeat this for every motion you want, from different videos if you like.
+2. Open **Join** and fetch the `.mocap` files with **Load data**, several at once if you like.
+3. Set the order under **Sequence** and enter the texts.
+4. **Save PRG** or **Save ACME source**.
+
+### Sequence
+
+- Every loaded file enters the sequence once. **+ Sequence** appends it again, for a chorus for example.
+- Change the order with the arrows or by dragging.
+- The number before the **×** says how many times in a row the motion runs.
+- Clicking an entry jumps there in the preview.
+- Repeats take almost no memory, because every motion is stored only once on the C64.
+- All files must have the same number of people. Figure, size and colours apply to the whole sequence.
+
+### Texts
+
+- At the **top** a short text swings between right and left and slows down at the sides. With **wide** up to 15 characters fit, otherwise up to 20. With three people and large Bones heads the limit is 15.
+- At the **bottom** a text of any length runs endlessly from right to left.
+- Speed and colour can be set separately. An empty field switches the text off.
+- The figure automatically becomes a little smaller so that the texts cover nothing.
+- The texts cost about 1 to 2 frames per second with Bones, and almost nothing with Low Poly.
+
+Tick **Music** to hear the SID along with the preview.
 
 ## On the C64
 

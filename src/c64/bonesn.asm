@@ -247,7 +247,16 @@ rast2   cmp $d012
         sta SCREEN+$3fa
         lda #$35
         sta $01
-        lda cfg_color
+        ldx cfg_weg             ; Bones+: Schultern direkt mit der Huefte verbinden
+        bmi ++
+        ldx #2
+-       lda plusa,x
+        sta bonea+7,x
+        lda plusb,x
+        sta boneb+7,x
+        dex
+        bpl -
+++      lda cfg_color
         sta $d027
         jsr zeile
         sta $d028
@@ -442,8 +451,11 @@ prof2   ; --- Gelenke ---
         ldy pn
         adc mul17,y
         sta jo
--       jsr joint
-        dec jo
+-       lda i
+        cmp cfg_weg             ; Bones+: ohne Beckenmitte
+        beq ++
+        jsr joint
+++      dec jo
         dec i
         bmi +
         bne -
@@ -1559,6 +1571,8 @@ colhi   !for .n, 0, 31 { !byte .n >> 2 }
 ;          12 rfemur 13 ltibia 14 rtibia 15 lfoot 16 rfoot
 bonea   !byte 0,1,1,2,3,4,5,1,8,8,9,10,11,12,13,14
 boneb   !byte 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16
+plusa   !byte 2,3,9             ; Bones+: Ersatz fuer 1-8, 8-9 und 8-10
+plusb   !byte 9,10,10
 
 ; ============================================================
 ;  SID-Musik. x_rate = Aufrufe je Interrupt * 256 (4 Interrupts
@@ -1708,6 +1722,7 @@ cfg_color = cfg         ; Farbe der Figur
 cfg_k     = cfg+1       ; Bildschirmbilder je Schluesselbild (2-8)
 cfg_head  = cfg+4       ; 1 = Kopf als grosser Kreis
 cfg_keys  = cfg+5       ; Anzahl Schritte (16 Bit)
+cfg_weg   = cfg+7       ; Bones+: 8 = Gelenk ohne Punkt, sonst 255
 cfg_step  = cfg+8       ; 16 Bewegungsstufen
 cfg_frac  = cfg+24      ; Zwischenstufen: 8 Phasen x 16
 headspr   = cfg+152     ; Kopf als Sprite, 63 Bytes

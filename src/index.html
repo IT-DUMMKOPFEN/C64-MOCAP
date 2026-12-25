@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="style.css"></head><body>
 <header><img src="logo.png" alt="" width="30" height="30"><b>C64-MOCAP</b><span id="file"></span><span class="grow"></span>
 <button id="pick" data-i="open"></button><input id="vf" type="file" accept="video/*,.mp4,.mov,.webm,.mkv,.m4v" hidden>
-<button id="bman" class="plain" data-i="manual"></button><button id="binfo" class="plain" data-i="info"></button>
+<button id="bjoin" data-i="join" data-t="join_t"></button><button id="bman" class="plain" data-i="manual"></button><button id="binfo" class="plain" data-i="info"></button>
 <span class="seg" role="radiogroup" data-a="language"><label><input type="radio" name="lg" value="de"><span>DE</span></label><label><input type="radio" name="lg" value="en"><span>EN</span></label></span><button id="theme" class="plain ico"></button></header>
 <main>
 <section class="stage"><div class="cap"><span data-i="video"></span> <span id="capr"></span></div><div class="box" id="vbox"><video id="v" muted playsinline></video><canvas id="ov"></canvas>
@@ -23,18 +23,19 @@
 <div class="row"><label><span data-i="accuracy"></span> <select id="cx"><option value="2" data-i="exact"></option><option value="1" data-i="fast"></option></select></label><button id="go" class="pri" disabled></button></div>
 <div class="row"><progress id="pg" max="1" value="0" hidden></progress></div><p id="msg" role="status"></p></fieldset>
 <fieldset><legend data-i="p2"></legend>
-<div class="row"><span class="seg" role="radiogroup" data-a="figure"><label><input type="radio" name="d" value="bones" checked><span>Bones</span></label><label><input type="radio" name="d" value="poly"><span>Low Poly</span></label><label data-t="poly39_t"><input type="radio" name="d" value="box"><span data-i="poly39"></span></label></span>
+<div class="row"><span class="seg" role="radiogroup" data-a="figure"><label><input type="radio" name="d" value="bones" checked><span>Bones</span></label><label data-t="bonesp_t"><input type="radio" name="d" value="bonesp"><span>Bones+</span></label><label><input type="radio" name="d" value="poly"><span>Low Poly</span></label><label data-t="poly39_t"><input type="radio" name="d" value="box"><span data-i="poly39"></span></label></span>
 <span id="who" class="p"></span><span class="seg p" role="radiogroup" data-a="model"><label><input type="radio" name="sx" value="m" checked><span data-i="man"></span></label><label><input type="radio" name="sx" value="w"><span data-i="woman"></span></label></span>
 <label class="b"><span data-i="points"></span> <select id="hd"><option value="1" data-i="headbig"></option><option value="0" data-i="headsmall"></option></select></label></div>
 <div class="row"><label data-t="level_t"><input id="lv" type="checkbox" checked> <span data-i="level"></span></label><label data-t="flat_t"><input id="ff" type="checkbox" checked> <span data-i="flat"></span></label><label class="b"><input id="fo" type="checkbox" checked> <span data-i="zoom"></span></label><label><input id="mi" type="checkbox"> <span data-i="mirror"></span></label></div>
-<div class="row"><label class="w"><span data-i="size"></span> <input id="sz" type="range" min="0.5" max="1" step="0.05" value="1"></label><label class="w"><span data-i="smooth"></span> <input id="sm" type="range" min="0.01" max="0.15" step="0.005" value="0.045"></label></div>
+<div class="row"><label class="w"><span data-i="size"></span> <input id="sz" type="range" min="0.5" max="1" step="0.05" value="1"></label><label class="w" data-t="height_t"><span data-i="height"></span> <input id="up" type="range" min="0" max="1" step="0.02" value="0"></label></div>
+<div class="row"><label class="w"><span data-i="smooth"></span> <input id="sm" type="range" min="0.01" max="0.15" step="0.005" value="0.045"></label></div>
 <div class="row p"><label id="fal"><span data-i="faces"></span> <select id="fa"><option value="0" data-i="fine"></option><option value="1" data-i="simple"></option></select></label><label><span data-i="colors"></span> <select id="th"></select></label></div>
-<div class="row b" id="cols" role="radiogroup" data-a="figcolor"></div></fieldset>
+<div class="row b cols" id="cols" role="radiogroup" data-a="figcolor"></div></fieldset>
 <fieldset><legend data-i="p3"></legend>
 <div class="row"><button id="sidb" class="sm"></button><input id="sf" type="file" accept=".sid,.psid" hidden><label id="songl" hidden><span data-i="song"></span> <select id="song"></select></label><button id="hear" class="sm" hidden></button><button id="sidx" class="sm" data-t="sidremove" data-a="sidremove" hidden>✕</button></div>
 <p id="sidi" role="status"></p>
 <dl id="info"></dl>
-<div class="row"><button id="prg" class="pri" disabled data-i="saveprg"></button><button id="asm" disabled data-i="saveasm"></button><button id="emu" hidden data-i="emu"></button></div><p id="out" role="status"></p></fieldset>
+<div class="row"><button id="prg" class="pri" disabled data-i="saveprg"></button><button id="asm" disabled data-i="saveasm"></button><button id="dat" disabled data-i="savedata" data-t="savedata_t"></button><button id="emu" hidden data-i="emu"></button></div><p id="out" role="status"></p></fieldset>
 </div>
 <dialog id="about" aria-labelledby="ah"><div class="in"><button class="x plain" data-a="close">✕</button>
 <div class="ahead"><img src="logo.png" alt="" width="88" height="88"><div><h1 id="ah">C64-MOCAP</h1><p data-i="a_sub"></p><p id="aver"></p></div></div>
@@ -42,4 +43,4 @@
 <dl class="facts"><dt data-i="a_priv_h"></dt><dd data-i="a_priv"></dd><dt data-i="a_in_h"></dt><dd data-i="a_in"></dd><dt data-i="a_out_h"></dt><dd data-i="a_out"></dd><dt data-i="a_rights_h"></dt><dd data-i="a_rights"></dd><dt data-i="a_lic_h"></dt><dd data-i="a_lic"></dd><dt data-i="a_sys_h"></dt><dd id="asys"></dd></dl>
 <div class="row"><button data-link="repo" data-i="a_repo"></button><button data-link="releases" data-i="a_rel"></button><button data-link="issues" data-i="a_bug"></button><button id="alog" data-i="a_log"></button></div><p id="anote" role="status"></p></div></dialog>
 <dialog id="man" aria-labelledby="mh"><div class="in"><button class="x plain" data-a="close">✕</button><nav><h2 id="mh" data-i="contents"></h2><div id="mtoc"></div></nav><article id="mbody" tabindex="0"></article></div></dialog>
-<script src="i18n.js"></script><script src="poly.js"></script><script src="sid.js"></script><script src="core.js"></script><script src="pose/pose.js"></script><script src="ui.js"></script></body></html>
+<script src="i18n.js"></script><script src="poly.js"></script><script src="sid.js"></script><script src="font.js"></script><script src="core.js"></script><script src="data.js"></script><script src="pose/pose.js"></script><script src="ui.js"></script></body></html>

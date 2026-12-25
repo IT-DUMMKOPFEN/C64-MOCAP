@@ -7,7 +7,7 @@ def tr(m):
     if k in T: return m[1]+T[k]
     if re.search(r'[A-Za-z]{3}',k) and not k.startswith('@'): miss.add(k)
     return m[0]
-for n in ('bones','poly','bonesn','polyn'):
+for n in ('bones','poly','bonesn','polyn','bonesj','polyj','bonesnj','polynj'):
     s=open(O+n+'.asm').read();open(O+n+'.en.asm','w').write(re.sub(r'(; *)([^\n]*)',tr,s))
 if miss: print('nicht uebersetzt:',*sorted(miss),sep='\n  ')
 if '--streng' in sys.argv and any(re.search(r'\b(der|die|das|und|je|zu|fuer|von|ist)\b',m) for m in miss): sys.exit(1)

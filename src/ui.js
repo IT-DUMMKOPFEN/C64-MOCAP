@@ -85,7 +85,7 @@ v.onended = () => { if (sim) { v.currentTime = trk.map[0].t0; v.play().catch(() 
 v.onplay = v.onpause = () => $('play').textContent = v.paused ? '▶' : '❚❚';
 function buttons() { const r = v.readyState > 0 && url && secs.length > 0, open = secs.filter(s => !valid(s)).length;
   $('go').disabled = !r; $('go').textContent = t(busy ? 'cancel' : !open && r ? 'goagain' : open < secs.length ? 'gorest' : 'go');
-  $('play').disabled = !r || busy; for (const i of ['prg', 'asm']) $(i).disabled = !enc || busy || calc || checking; for (const i of ['pick', 'cx']) $(i).disabled = busy; for (const i of ['t0', 't1', 's0', 's1', 'add', 'find']) $(i).disabled = busy || !r; document.querySelectorAll('[name=np],[name=per]').forEach(e => e.disabled = busy);
+  $('play').disabled = !r || busy; for (const i of ['prg', 'asm']) $(i).disabled = !enc || busy || calc || checking; $('dat').disabled = !r || busy || open > 0; for (const i of ['pick', 'cx']) $(i).disabled = busy; for (const i of ['t0', 't1', 's0', 's1', 'add', 'find']) $(i).disabled = busy || !r; document.querySelectorAll('[name=np],[name=per]').forEach(e => e.disabled = busy);
   $('del').disabled = busy || secs.length < 2; $('rdel').disabled = busy || !r || !cur().rects[per]; $('rall').disabled = busy || !r || secs.length < 2 || !cur().rects.some(q => q); }
 
 // ---- Erkennung ----
@@ -190,9 +190,9 @@ $('hear').onclick = async () => { if (voice) return quiet(); const s = sid; if (
   catch (e) { quiet(); sidInfo(e); } finally { $('hear').disabled = false; if (!voice) $('hear').textContent = t('hear'); } };
 
 // ---- Umrechnung ----
-const pick = n => document.querySelector('[name=' + n + ']:checked').value, kind = () => pick('d') === 'bones' ? 'bones' : 'poly', box = () => pick('d') === 'box';
-function mode() { const p = kind() === 'poly'; document.querySelectorAll('.p').forEach(e => e.hidden = !p); document.querySelectorAll('.b').forEach(e => e.hidden = p); $('fal').hidden = box(); $('mode').textContent = box() ? '– ' + t('poly39') : p ? '– Low Poly' : '– Bones'; }
-const opts = () => ({ kind: kind(), np, sexes, sex: sexes[0], fast: box() ? 2 : +$('fa').value, theme: $('th').value, color, bigHead: $('hd').value === '1', level: $('lv').checked, flat: $('ff').checked, follow: $('fo').checked, mirror: $('mi').checked, size: +$('sz').value, smooth: +$('sm').value });
+const pick = n => document.querySelector('[name=' + n + ']:checked').value, plus = () => pick('d') === 'bonesp', kind = () => /^bones/.test(pick('d')) ? 'bones' : 'poly', box = () => pick('d') === 'box';
+function mode() { const p = kind() === 'poly'; document.querySelectorAll('.p').forEach(e => e.hidden = !p); document.querySelectorAll('.b').forEach(e => e.hidden = p); $('fal').hidden = box(); $('mode').textContent = box() ? '– ' + t('poly39') : p ? '– Low Poly' : plus() ? '– Bones+' : '– Bones'; }
+const opts = () => ({ kind: kind(), plus: plus(), np, sexes, sex: sexes[0], fast: box() ? 2 : +$('fa').value, theme: $('th').value, color, bigHead: $('hd').value === '1', level: $('lv').checked, flat: $('ff').checked, follow: $('fo').checked, mirror: $('mi').checked, size: +$('sz').value, up: +$('up').value, smooth: +$('sm').value });
 let timer = 0, worker = null, job = null, next = false, jobId = 0, sentSig = '', waiters = [], calc = false;
 function rebuild() { clearTimeout(timer); timer = setTimeout(convert, 80); }
 const settle = () => { const w = waiters; waiters = []; w.forEach(f => f()); };
@@ -225,17 +225,20 @@ function result(r) {
 }
 for (const e of document.querySelectorAll('[name=d]')) e.onchange = () => { mode(); rebuild(); };
 for (const e of document.querySelectorAll('[name=sx]')) e.onchange = () => { sexes[per] = e.value; if (np === 1) sexes.fill(e.value); rebuild(); };
-for (const i of ['sm', 'sz', 'fo', 'mi', 'lv', 'ff', 'hd', 'fa']) $(i).onchange = rebuild;
+for (const i of ['sm', 'sz', 'up', 'fo', 'mi', 'lv', 'ff', 'hd', 'fa']) $(i).onchange = rebuild;
 $('th').onchange = () => { if (enc) Core.setLook(enc, opts()); };
 function info() {
   const rows = enc ? [[t('i_len'), de(enc.seconds, 1) + ' s'], [t('i_poses'), t('i_poses_v', { n: de(Core.PAL / enc.k, 1) })], [t('i_fps'), t('i_fps_v', { n: de(enc.fps, enc.fps < 10 ? 1 : 0) })], [t('i_size'), t('i_size_v', { n: de(enc.size / 1024, 1), p: Math.round(enc.bits.length / enc.stream.length * 100) })], [t('i_mem'), enc.bits.length > .97 * enc.room ? t('i_full') : t('i_mem_v', { t: short(enc.seconds * enc.room / enc.bits.length) })], [t('i_dev'), t('i_dev_v', { n: de(enc.rms, 2) })], ...($('lv').checked ? [[t('i_jumps'), String(trk.jumps)]] : [])]
     : ['i_len', 'i_poses', 'i_fps', 'i_size', 'i_mem', 'i_dev'].map(k => [t(k), '–']);
   $('info').replaceChildren(...rows.flatMap(([a, b]) => { const x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; return [x, y]; }));
 }
-const fname = () => (name.normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 6).replace(/-$/, '') || 'mocap') + (enc.np > 1 ? (enc.kind === 'bones' ? '-bone' : box() ? '-39p' : '-poly') + enc.np : enc.kind === 'bones' ? '-bones' : (sexes[0] === 'm' ? '-man' : '-fra') + (box() ? '39' : sexes[0] === 'm' ? 'n' : 'u'));
-async function save(ext, data) { try { const p = await host.save(fname() + ext, data); if (p) { if (ext === '.prg') $('emu').hidden = false; say('out', 'saved', { p }); } } catch (e) { say('out', 'saveerr', { e: e.message }, true); } }
+const fname = () => (name.normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 6).replace(/-$/, '') || 'mocap') + (enc.np > 1 ? (enc.kind === 'bones' ? enc.plus ? '-bonp' : '-bone' : box() ? '-39p' : '-poly') + enc.np : enc.kind === 'bones' ? enc.plus ? '-bonesp' : '-bones' : (sexes[0] === 'm' ? '-man' : '-fra') + (box() ? '39' : sexes[0] === 'm' ? 'n' : 'u'));
+async function save(ext, data, as) { try { const p = await host.save(as || fname() + ext, data); if (p) { if (ext === '.prg') $('emu').hidden = false; say('out', 'saved', { p }); } } catch (e) { say('out', 'saveerr', { e: e.message }, true); } }
 $('prg').onclick = () => save('.prg', Core.buildPRG(tpl[Core.tplName(enc.kind, enc.np)], enc));
 $('asm').onclick = () => save('.asm', Core.buildASM(src[Core.tplName(enc.kind, enc.np)][lang], enc, fname(), lang));
+// Nur die erkannte Bewegung, für Join. Figur, Größe und Farben bleiben offen.
+$('dat').onclick = () => save('.mocap', Motion.pack({ name, aspect: v.videoWidth / v.videoHeight, np, sections: secs.map(s => ({ start: s.start, end: s.end, people: people().map(p => s.got[p].S.filter(q => q.t >= s.start - .001 && q.t <= s.end + .001)) })) }), (name.replace(/[^\p{L}\p{N}._ -]+/gu, ' ').trim() || 'mocap') + '.mocap');
+$('bjoin').onclick = () => host.join();
 $('emu').onclick = async () => { const e = await host.open(); if (e) { say('out', 'noemu', null, true); } };
 
 // ---- Anzeige ----

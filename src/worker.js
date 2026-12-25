@@ -1,5 +1,5 @@
 // Umrechnung im Hintergrund, damit die Oberfläche nie blockiert
-importScripts('poly.js', 'sid.js', 'core.js');
+importScripts('poly.js', 'sid.js', 'font.js', 'core.js');
 let samples = null;
 const JOBS = {
   convert: ({ S, o }) => { if (S) samples = S; const { trk, enc } = Core.make(samples, o); return { enc, trk: { map: trk.map, t0: trk.t0, jumps: trk.jumps } }; },

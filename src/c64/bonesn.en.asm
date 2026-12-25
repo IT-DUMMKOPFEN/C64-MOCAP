@@ -247,7 +247,16 @@ rast2   cmp $d012
         sta SCREEN+$3fa
         lda #$35
         sta $01
-        lda cfg_color
+        ldx cfg_weg             ; Bones+: connect the shoulders directly to the hips
+        bmi ++
+        ldx #2
+-       lda plusa,x
+        sta bonea+7,x
+        lda plusb,x
+        sta boneb+7,x
+        dex
+        bpl -
+++      lda cfg_color
         sta $d027
         jsr zeile
         sta $d028
@@ -442,8 +451,11 @@ prof2   ; --- joints ---
         ldy pn
         adc mul17,y
         sta jo
--       jsr joint
-        dec jo
+-       lda i
+        cmp cfg_weg             ; Bones+: no pelvis centre
+        beq ++
+        jsr joint
+++      dec jo
         dec i
         bmi +
         bne -
@@ -1559,6 +1571,8 @@ colhi   !for .n, 0, 31 { !byte .n >> 2 }
 ;          12 rfemur 13 ltibia 14 rtibia 15 lfoot 16 rfoot
 bonea   !byte 0,1,1,2,3,4,5,1,8,8,9,10,11,12,13,14
 boneb   !byte 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16
+plusa   !byte 2,3,9             ; Bones+: replaces 1-8, 8-9 and 8-10
+plusb   !byte 9,10,10
 
 ; ============================================================
 ;  SID music. x_rate = calls per interrupt * 256 (4 interrupts
@@ -1708,6 +1722,7 @@ cfg_color = cfg         ; colour of the figure
 cfg_k     = cfg+1       ; screen frames per key frame (2-8)
 cfg_head  = cfg+4       ; 1 = head as a large circle
 cfg_keys  = cfg+5       ; number of steps (16 bits)
+cfg_weg   = cfg+7       ; Bones+: 8 = joint without a dot, otherwise 255
 cfg_step  = cfg+8       ; 16 motion levels
 cfg_frac  = cfg+24      ; in-between values: 8 phases x 16
 headspr   = cfg+152     ; head as a sprite, 63 bytes

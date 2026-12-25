@@ -1,11 +1,12 @@
 // C64-MOCAP Kern: Landmarken -> 17 Gelenke -> C64-Daten. Läuft im Browser und in Node.
 (function (root) {
 'use strict';
-const Poly = root.Poly || require('./poly.js'), Sid = root.Sid || require('./sid.js');
+const Poly = root.Poly || require('./poly.js'), Sid = root.Sid || require('./sid.js'), Font8 = root.Font8 || require('./font.js');
 const PAL = 50.1246;
 const JOINTS = ['head','thorax','lclavicle','rclavicle','lhumerus','rhumerus','lhand','rhand','root',
   'lhipjoint','rhipjoint','lfemur','rfemur','ltibia','rtibia','lfoot','rfoot'];
 const BONES = [[0,1],[1,2],[1,3],[2,4],[3,5],[4,6],[5,7],[1,8],[8,9],[8,10],[9,11],[10,12],[11,13],[12,14],[13,15],[14,16]];
+const PLUS = BONES.map((b, i) => i === 7 ? [2,9] : i === 8 ? [3,10] : i === 9 ? [9,10] : b); // Bones+: Schultern direkt an der Hüfte, ohne Beckenmitte
 const NJ = 17;
 const XMIN = 4, XMAX = 242, YMIN = 4, YMAX = 187;
 
@@ -92,11 +93,30 @@ function resample(S, T, n, sigma, get, wt) {
 // Eine Person: eigener schneller Player. Mehrere (np 2-3): Player mit Personenschleife
 const KIND = { bones: { nc: 34, fb: 17, fix: 216, end: 0xcbc0 }, poly: { nc: 40, fb: 23, fix: 1200, end: 0xc800 } }, MULTI = { bones: { nc: 34, fb: 17, fix: 224, end: 0xc500 }, poly: { nc: 40, fb: 23, fix: 400, mod: 840, end: 0xc700 } };
 const layout = (kind, np = 1) => { const k = (np > 1 ? MULTI : KIND)[kind], mod = (k.mod || 0) * np; return { nc: k.nc * np, fb: k.fb * np, fix: k.fix + mod, base: k.fix, end: k.end, nc1: k.nc, fb1: k.fb }; };
-const tplName = (kind, np = 1) => np > 1 ? kind + 'n' : kind;
+const tplName = (kind, np = 1, join = null) => (np > 1 ? kind + 'n' : kind) + (join ? 'j' : '');
 const EXT = 557; // Angaben zu Musik und Packung am Ende des Players, direkt vor cfg
 const org = tplLen => tplLen - 2 + 0x0801;
+// ---------- Join: Ablaufliste und Texte ----------
+// o.join: { order: [[Bewegung, Wiederholungen], ...], n: Anzahl Bewegungen, top: { text, color, wide, speed }, bottom: { text, color, speed } }
+const JEXT = 563, JO = { top: 17, sw: 41, ord: 291, rep: 355, plo: 419, phi: 443, slo: 467, shi: 491, klo: 515, khi: 539 }, MAXCLIPS = 24, MAXORDER = 64;
+const SWING = [0, 250, 200, 150, 110, 80]; // Bilder für einen Weg des oberen Texts
+const FLOOR = 21, ROOF = 8;                 // Platz für die Texte: Zeilen unten und oben im Figurfenster
+const LIKE = { '„': '"', '“': '"', '”': '"', '‘': "'", '’': "'", '‚': ',', '–': '-', '—': '-', '…': '...', '€': 'EUR', '\t': ' ', '\n': ' ' };
+const plain = s => [...String(s || '')].map(c => LIKE[c] || c).join('').replace(/[^]/gu, c => c === ' ' || Font8[c.codePointAt(0)] ? c : '?');
+// So viele Zeichen passen oben: 3 je Sprite, große Bones-Köpfe brauchen eigene Sprites
+const topMax = (kind, np, bigHead, wide) => Math.min(wide ? 15 : 20, 3 * (8 - (kind === 'bones' && bigHead ? np : 0)));
+function texts(j, first) {
+  const top = plain(j.top && j.top.text).trim().slice(0, Math.min(j.top && j.top.wide ? 15 : 20, 3 * (8 - first))), b = plain(j.bottom && j.bottom.text).trim(), chars = [' '], idx = s => Array.from(s, c => { let i = chars.indexOf(c); if (i < 0) { i = chars.length; chars.push(c); } return i; });
+  let low = b; if (b) { low += '      '; while (low.length % 3) low += ' '; if (low.length > 4000) throw Sid.fail('textlong'); }
+  const ti = idx(top), bi = idx(low), font = new Uint8Array(chars.length * 8); chars.forEach((c, i) => { const h = Font8[c.codePointAt(0)] || ''; for (let q = 0; q < 8; q++) font[i*8+q] = parseInt(h.substr(q * 2, 2) || '0', 16); });
+  const wide = !!(top && j.top.wide), w = top.length * (wide ? 16 : 8), N = SWING[(j.top && j.top.speed) || 3], sw = Array.from({ length: N }, (_, i) => Math.round((320 - w) * (1 - Math.cos(Math.PI * i / (N - 1))) / 2));
+  return { top, low, ti, bi, font, wide, sw, any: !!(top || low) };
+}
+const joinTexts = o => texts(o.join, o.kind === 'bones' && o.bigHead ? o.np || 1 : 0);
+const joinTail = o => { if (!o.join) return 0; const x = joinTexts(o); return (o.join.n - 1) * layout(o.kind, o.np || 1).nc + (x.any ? x.font.length : 0) + (x.low ? x.bi.length + 1 : 0); };
+const dataEnd = o => layout(o.kind, o.np || 1).end - (o.join && joinTexts(o).any ? 1024 : 0);
 // Wo liegen Musik und Bewegung, wie viel Platz bleibt?
-function space(tplLen, kind, np, sid) { const l = layout(kind, np), from = org(tplLen) + l.fix + l.nc; return sid ? Sid.place(sid, from, l.end) : { base: 0, data: from, room: l.end - from }; }
+function space(o) { const l = layout(o.kind, o.np || 1), from = org(o.tpl) + l.fix + l.nc + joinTail(o), end = dataEnd(o); return o.sid ? Sid.place(o.sid, from, end) : { base: 0, data: from, room: end - from }; }
 const runmax = (a, r) => a.map((_, i) => { let m = -1e9; for (let j = Math.max(0, i-r); j <= Math.min(a.length-1, i+r); j++) m = Math.max(m, a[j]); return m; });
 const runavg = (a, r) => a.map((_, i) => { let m = 0, n = 0; for (let j = Math.max(0, i-r); j <= Math.min(a.length-1, i+r); j++) { m += a[j]; n++; } return m / n; });
 // Sprunghöhe in Metern: beide Füße UND die Hüfte müssen kurz abheben. foot/hip: y nach unten
@@ -141,7 +161,7 @@ const minKey = o => o.minK || (o.kind === 'poly' ? [4, 6, 8][(o.np || 1) - 1] : 
 function buildTrack(samples, o) {
   const np = o.np || 1, secs = [];
   o.sections.forEach((q, n) => { const people = [];
-    for (let p = 0; p < np; p++) { const raw = samples.filter(s => (s.sec || 0) === n && (s.per || 0) === p && s.t >= q.start - .001 && s.t <= q.end + .001), S = raw.some(s => s.lm) ? analyse(raw, o.aspect) : [];
+    for (let p = 0; p < np; p++) { const raw = samples.filter(s => (s.sec || 0) === n && (s.per || 0) === p && s.t >= q.start - .001 && s.t <= q.end + .001), S = raw.some(s => s.lm) ? analyse(raw, q.aspect || o.aspect) : [];
       if (S.length < 2) { if (np > 1) throw o.sections.length > 1 ? Sid.fail('personsec', { p: p + 1, n: n + 1 }) : Sid.fail('person', { p: p + 1 }); return; } people.push(S); }
     const t0 = Math.max(q.start, Math.min(...people.map(S => S[0].t))), t1 = Math.min(q.end, Math.max(...people.map(S => S[S.length-1].t))); if (t1 - t0 >= .2) secs.push({ people, t0, t1, n }); });
   if (!secs.length) throw Sid.fail('nobody');
@@ -157,18 +177,25 @@ function buildTrack(samples, o) {
     for (let i = 0; i < count; i++) { const ms = Math.exp(avg(all.map(q => q.slow[i][0]))), mx = avg(all.map(q => q.slow[i][1])), my = Math.max(...all.map(q => q.slow[i][2]));
       for (const q of all) { const ax = (q.slow[i][1] - mx) / ms, ay = o.level ? 0 : (q.slow[i][2] - my) / ms; q.M[i] = q.M[i].map((v, c) => v + (c & 1 ? ay : ax)); q.foot[i] += ay; } } }
   const flip = o.mirror ? -1 : 1, join = a => a[0].map((_, i) => { const v = new Float64Array(a[0][0].length * np); a.forEach((q, p) => v.set(q[i], p * q[i].length)); return v; });
+  const parts = []; for (const q of map) { const c = o.sections[q.sec].clip || 0, l = parts[parts.length-1]; if (l && l.clip === c) l.n += q.n; else parts.push({ clip: c, i0: q.i0, n: q.n }); }
+  if (o.join) { for (let c = 0; c < o.join.n; c++) if (!parts[c] || parts[c].clip !== c || parts[c].n < 3) throw Sid.fail('shortclip', { n: c + 1 });
+    // ohne Zoomausgleich: jede Aufnahme auf gleiche Personengröße und Mitte bringen
+    if (o.kind === 'bones' && !o.follow) for (const c of parts) { const I = Array.from({ length: c.n }, (_, i) => c.i0 + i), sc = avg(all.map(q => avg(I.map(i => q.s[i])))), xs = [], ys = []; for (const q of all) for (const i of I) for (let j = 0; j < NJ; j++) { xs.push(q.P[i][j*2]); ys.push(q.P[i][j*2+1]); }
+      const mx = (pct(xs, .004) + pct(xs, .996)) / 2, my = pct(ys, .996); for (const q of all) for (const i of I) { q.P[i] = q.P[i].map((v, k) => (v - (k & 1 ? my : mx)) / sc); q.s[i] /= sc; } } }
+  const jt = o.join ? joinTexts(o) : null, floor = jt && jt.low ? FLOOR : 0, roof = jt && jt.top ? ROOF : 0, up = Math.max(0, Math.min(1, o.up || 0));
   let keys, extra = null, data = null, headR = 10, px = 150;
   if (o.kind === 'bones') {
     const big = o.bigHead, B = all.map(({ P, M, plant, lift, s }) => (o.follow ? M : P).map((r, i) => { if (!o.level) { const v = r.slice(); footFix(v, plant[i], null, o.follow ? 1 : s[i], o); return v; } const f = o.follow ? 1 : s[i], low = Math.max(r[27], r[29], r[31], r[33]), d = -low - lift[i] * f, v = r.slice(); for (let j = 0; j < NJ; j++) v[j*2+1] += d;
       footFix(v, plant[i], -lift[i] * f, f, o); return v; }));
     const xs = [], ys = []; B.forEach(A => A.forEach(r => { for (let j = 0; j < NJ; j++) { xs.push(r[j*2]); ys.push(r[j*2+1]); } }));
-    const q = 0.004, top = big ? 14 : YMIN, x0 = pct(xs, q), x1 = pct(xs, 1-q), y0 = pct(ys, q), y1 = o.level ? 0 : pct(ys, 1-q);
-    const f = Math.min((XMAX - XMIN - 4) / (x1 - x0), (YMAX - top) / (y1 - y0)) * (o.size || 1), cx = (x0 + x1) / 2;
+    const q = 0.004, top = (big ? 14 : YMIN) + roof, base = YMAX - floor, x0 = pct(xs, q), x1 = pct(xs, 1-q), y0 = pct(ys, q), y1 = o.level ? 0 : pct(ys, 1-q);
+    const f = Math.min((XMAX - XMIN - 4) / (x1 - x0), (base - top) / (y1 - y0)) * (o.size || 1), cx = (x0 + x1) / 2, yb = base - up * Math.max(0, base - top - (y1 - y0) * f);
     px = f * 1.65 * (o.follow ? 1 : avg(all.map(q => avg(q.s)))); headR = Math.max(4, Math.min(10, Math.round(f * .1 * (o.follow ? 1 : avg(all.map(q => avg(q.s))))))); // Kopfkreis passend zur Figur
     keys = join(B.map(A => A.map(r => { const v = new Float64Array(34);
       for (let j = 0; j < NJ; j++) {
         v[j*2] = Math.min(XMAX, Math.max(XMIN, 124 + flip * (r[j*2] - cx) * f));
-        v[j*2+1] = Math.min(YMAX, Math.max(j || !big ? YMIN : 11, YMAX - (y1 - r[j*2+1]) * f)); }
+        v[j*2+1] = Math.min(floor && !j && big ? 158 : base, Math.max((j || !big ? YMIN : 11) + roof, yb - (y1 - r[j*2+1]) * f)); }
+      if (o.plus) { v[16] = 124; v[17] = 100; }
       return v; })));
   } else {
     const sexOf = p => (o.sexes && o.sexes[order[p]]) || o.sex, xs = [], ys = [];
@@ -180,15 +207,15 @@ function buildTrack(samples, o) {
       R.forEach((r, i) => { r.dy = -Math.max(lows[i], r.low) + (o.level ? -lift[i] / 1.65 : Math.max(-.6, Math.min(.05, foot[i] / 1.65))); for (let j = 0; j < 16; j++) { xs.push(r.p[j][0] + r.dx); ys.push(r.p[j][1] + r.dy); } ys.push(r.p[0][1] + r.dy - .08); });
       return R; });
     const cx = np > 1 ? (pct(xs, .003) + pct(xs, .997)) / 2 : 0, half = np > 1 ? (pct(xs, .997) - pct(xs, .003)) / 2 : pct(xs.map(Math.abs), .997);
-    const f = Math.min(168 / -pct(ys, .003), 104 / half, 172) * (o.size || 1), lim = (v, a, b) => Math.max(a, Math.min(b, v));
+    const hi = -pct(ys, .003), f = Math.min((168 - floor - roof) / hi, 104 / half, 172) * (o.size || 1), lim = (v, a, b) => Math.max(a, Math.min(b, v)), yb = 190 - floor - up * Math.max(0, 168 - floor - roof - hi * f);
     px = f; data = RR.map((_, p) => Poly.modelData(sexOf(p), f, o.fast));
     extra = RR[0].map((_, i) => RR.map(R => { const r = R[i], y = r.yaw; return [r.order & 255, y[0] << 4 | y[1], y[2] << 4 | r.order >> 8]; }));
     keys = join(RR.map(R => R.map(r => { const v = new Float64Array(40); for (let j = 0; j < 20; j++) { const vec = j > 15; let x = r.p[j][0] * f, yy = r.p[j][1] * f;
-        if (!vec) { x = lim(124 + x + (r.dx - cx) * f, 18, 228); yy = lim(190 + yy + r.dy * f, 18, 188); } v[j*2] = x; v[j*2+1] = yy; } return v; })));
+        if (!vec) { x = lim(124 + x + (r.dx - cx) * f, 18, 228); yy = lim(yb + yy + r.dy * f, 18 + roof, 188 - floor); } v[j*2] = x; v[j*2+1] = yy; } return v; })));
   }
   // grobe Bildrate auf dem C64, an Messungen in VICE angepasst
   const fps = 1 / (np * (o.kind === 'poly' ? .036 + [.1155, .094, .089][+o.fast || 0] * px / 150 : .02 + .028 * px / 165));
-  return { kind: o.kind, np, fps, order, k, keys, extra, data, headR, map, jumps, liftRuns, t0: map[0].t0 };
+  return { kind: o.kind, np, parts, floor, roof, plus: !!o.plus && o.kind === 'bones', fps, order, k, keys, extra, data, headR, map, jumps, liftRuns, t0: map[0].t0 };
 }
 
 // ---------- 4-Bit-DPCM, optimaler Weg per Viterbi ----------
@@ -250,64 +277,75 @@ function setLook(e, o) {
 // Kopfkreis als Sprite, Mitte bei Spalte/Zeile 10
 const headBytes = R => { const b = new Uint8Array(63); for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) if (x*x + y*y <= R*R + R) { const q = (y + 10) * 24 + x + 10; b[q >> 3] |= 128 >> (q & 7); } return b; };
 const limits = (poly, n1, c) => { c %= n1; return poly ? c > 31 ? [-60, 60] : c & 1 ? [16, 188] : [16, 230] : c & 1 ? [YMIN, YMAX] : [XMIN, XMAX]; };
-function levels(track) {
-  const N = track.keys.length, NC = track.keys[0].length, n1 = NC / (track.np || 1), poly = track.kind === 'poly', col = c => track.keys.map(k => k[c]);
-  const deltas = []; for (let c = 0; c < NC; c++) { const v = col(c); for (let i = 1; i < N; i++) deltas.push(Math.abs(v[i] - v[i-1])); }
-  const sorted = Float64Array.from(deltas).sort(), test = [...Array(NC).keys()].filter(c => c % 5 === 1); let best = null;
-  for (const q of [0.98, 0.993, 0.9985]) { const lv = makeLevels(Math.max(7, Math.min(90, sorted[Math.round(q * (sorted.length - 1))]))), v = {}; let c = 0; for (const x of test) { v[x] = viterbi(col(x), lv, ...limits(poly, n1, x)); c += v[x].cost; } if (!best || c < best.c) best = { c, lv, v }; }
-  return best;
+// Spalten je Teil (bei Join beginnt jede Bewegung mit eigener Startpose)
+const items = track => track.parts.flatMap((q, p) => Array.from({ length: track.keys[0].length }, (_, c) => ({ p, c, v: track.keys.slice(q.i0, q.i0 + q.n).map(k => k[c]) })));
+function levels(track, I = items(track)) {
+  const n1 = track.keys[0].length / (track.np || 1), poly = track.kind === 'poly';
+  const deltas = []; for (const { v } of I) for (let i = 1; i < v.length; i++) deltas.push(Math.abs(v[i] - v[i-1]));
+  const sorted = Float64Array.from(deltas).sort(), test = I.filter(q => q.c % 5 === 1); let best = null;
+  for (const q of [0.98, 0.993, 0.9985]) { const lv = makeLevels(Math.max(7, Math.min(90, sorted[Math.round(q * (sorted.length - 1))]))), v = []; let c = 0; for (const x of test) { const w = viterbi(x.v, lv, ...limits(poly, n1, x.c)); v.push(w); c += w.cost; } if (!best || c < best.c) best = { c, lv, v }; }
+  best.items = test; return best;
 }
-// Packt die Koordinaten cs; plain = beste Wege ohne Rücksicht auf die Bits
-function squeeze(track, lv, plain, cs, lam) {
-  const n1 = track.keys[0].length / (track.np || 1), poly = track.kind === 'poly', T = cs.map(c => track.keys.map(k => k[c])); let cur = cs.map((_, i) => plain[i]), tr;
-  for (let it = 0; it < 3; it++) { const cnt = new Float64Array(256); cur.forEach(e => count(cnt, e.codes)); tr = trees(cnt); if (it < 2) cur = cs.map((c, i) => thrift(T[i], plain[i], lv, tr.len, lam, ...limits(poly, n1, c))); }
+// Packt die Spalten I; ways = beste Wege ohne Rücksicht auf die Bits
+function squeeze(track, lv, ways, I, lam) {
+  const n1 = track.keys[0].length / (track.np || 1), poly = track.kind === 'poly'; let cur = ways.slice(), tr;
+  for (let it = 0; it < 3; it++) { const cnt = new Float64Array(256); cur.forEach(e => count(cnt, e.codes)); tr = trees(cnt); if (it < 2) cur = I.map((q, i) => thrift(q.v, ways[i], lv, tr.len, lam, ...limits(poly, n1, q.c))); }
   let bits = 0; for (const e of cur) { let q = 0; for (const l of e.codes) { bits += tr.len[q][l]; q = l; } }
   return { enc: cur, tr, bits };
 }
-const ctrlBits = track => { if (track.kind !== 'poly') return 0; let b = 0; for (let i = 0; i < track.keys.length - 1; i++) for (let p = 0; p < track.np; p++) for (let q = 0; q < 3; q++) b += i && track.extra[i][p][q] === track.extra[i-1][p][q] ? 1 : 9; return b; };
+const ctrlBits = track => { if (track.kind !== 'poly') return 0; let b = 0; for (const z of track.parts) for (let i = z.i0; i < z.i0 + z.n - 1; i++) for (let p = 0; p < track.np; p++) for (let q = 0; q < 3; q++) b += i > z.i0 && track.extra[i][p][q] === track.extra[i-1][p][q] ? 1 : 9; return b; };
 // Gesamtweg: feinste Posendichte wählen, die gepackt noch in den Speicher passt
-function make(samples, o, pl = space(o.tpl, o.kind, o.np || 1, o.sid)) {
+function make(samples, o, pl = space(o)) {
   let last = null; const kmin = minKey(o), kmax = o.kmax || 8;
   const NC = layout(o.kind, o.np || 1).nc; if (pl.room < 600) throw Sid.fail('noroom');
   for (let k = kmin; k <= kmax; k++) {
     const trk = buildTrack(samples, { ...o, k }); trk.k = k; if ((trk.keys.length - 1) * NC / 8 > pl.room && k < kmax) continue; // selbst ein Bit je Wert wäre zu viel
-    const L = levels(trk), cs = Object.keys(L.v).map(Number), cb = ctrlBits(trk);
-    for (const lam of k === kmax ? [.3, 1, 2.5] : [.3, 1]) { const q = squeeze(trk, L.lv, cs.map(c => L.v[c]), cs, lam), need = (q.bits * NC / cs.length + cb) / 8; last = { need, sec: (trk.keys.length - 1) * k / PAL };
+    const L = levels(trk), cb = ctrlBits(trk);
+    for (const lam of k === kmax ? [.3, 1, 2.5] : [.3, 1]) { const q = squeeze(trk, L.lv, L.v, L.items, lam), need = (q.bits * NC * trk.parts.length / L.items.length + cb) / 8; last = { need, sec: (trk.keys.length - 1) * k / PAL };
       if (need > pl.room * 1.04) continue;
       const e = encode(trk, { ...o, lam, lv: L.lv, pl }); last.need = e.bits.length; if (e.bits.length <= pl.room) return { trk, enc: e }; }
   }
   throw Sid.fail('long', { s: Math.floor(last.sec * pl.room / last.need * .97) });
 }
 function encode(track, o) {
-  const np = track.np || 1, L = layout(track.kind, np), NC = L.nc, n1 = L.nc1, N = track.keys.length, FB = L.fb, poly = track.kind === 'poly', multi = np > 1, pl = o.pl || space(o.tpl, track.kind, np, o.sid);
-  const lv = o.lv || levels(track).lv, all = [...Array(NC).keys()], plain = all.map(c => viterbi(track.keys.map(k => k[c]), lv, ...limits(poly, n1, c)));
-  const sq = o.draft ? null : squeeze(track, lv, plain, all, o.lam || .3), enc = sq ? sq.enc : plain; let err = 0; for (const r of enc) err += r.cost;
-  const stream = new Uint8Array((N - 1) * FB);
-  for (let i = 0; i < N - 1; i++) for (let p = 0; p < np; p++) { const at = i*FB + p*L.fb1; for (let c = 0; c < n1; c++) stream[at + (c >> 1)] |= enc[p*n1 + c].codes[i] << (c & 1 ? 0 : 4); if (poly) stream.set(track.extra[i][p], at + 20); }
-  const cfg = new Uint8Array(L.fix + NC), addr = org(o.tpl || 2), word = (at, v) => { cfg[at] = v & 255; cfg[at+1] = v >> 8; };
-  cfg[1] = track.k; if (poly) cfg[4] = track.data[0].fast; word(5, N - 1);
+  const np = track.np || 1, L = layout(track.kind, np), NC = L.nc, n1 = L.nc1, N = track.keys.length, FB = L.fb, poly = track.kind === 'poly', multi = np > 1, pl = o.pl || space({ ...o, kind: track.kind, np }), P = track.parts;
+  const I = items(track), lv = o.lv || levels(track, I).lv, ways = I.map(q => viterbi(q.v, lv, ...limits(poly, n1, q.c)));
+  const sq = o.draft ? null : squeeze(track, lv, ways, I, o.lam || .3), enc = sq ? sq.enc : ways; let err = 0; for (const r of enc) err += r.cost;
+  let steps = 0; const parts = P.map(q => { const r = { i0: q.i0, steps: q.n - 1, s0: steps, bits: 0 }; steps += q.n - 1; return r; });
+  const stream = new Uint8Array(steps * FB);
+  parts.forEach((q, a) => { for (let i = 0; i < q.steps; i++) for (let p = 0; p < np; p++) { const at = (q.s0 + i)*FB + p*L.fb1; for (let c = 0; c < n1; c++) stream[at + (c >> 1)] |= enc[a*NC + p*n1 + c].codes[i] << (c & 1 ? 0 : 4); if (poly) stream.set(track.extra[q.i0 + i][p], at + 20); } });
+  const cfg = new Uint8Array(L.fix + NC + joinTail(o)), addr = org(o.tpl || 2), word = (at, v) => { cfg[at] = v & 255; cfg[at+1] = v >> 8; };
+  cfg[1] = track.k; if (poly) cfg[4] = track.data[0].fast; word(5, parts[0].steps); if (!poly) cfg[7] = track.plus ? 8 : 255;
   lv.forEach((v, i) => cfg[8 + i] = v & 255);
   for (let p = 0; p < track.k; p++) lv.forEach((v, i) => cfg[24 + p * 16 + i] = Math.round(v * p / track.k) & 255);
   if (poly) { const put = (D, r, w, sh) => { D.rings.forEach((q, i) => q.forEach((v, j) => cfg[r + i*6 + j] = v & 255)); D.w.forEach((v, i) => cfg[w + i] = v); cfg.set(D.shade, sh); };
     if (!multi) { put(track.data[0], 152, 212, 256); cfg.set(track.data[0].limb, 1024); }
     else { track.data.forEach((D, p) => put(D, 400 + p*840, 460 + p*840, 472 + p*840)); cfg.set(track.data[0].limb, 256); cfg[224] = np; word(226, addr + L.fix); word(230, addr + 400); }
   } else { cfg.set(headBytes(track.headR), 152); if (multi) { cfg[216] = np; word(218, addr + L.fix); } }
-  enc.forEach((e, c) => cfg[L.fix + c] = e.init & 255);
+  parts.forEach((q, a) => { q.pose = L.fix + a * NC; for (let c = 0; c < NC; c++) cfg[q.pose + c] = enc[a*NC + c].init & 255; });
   const ext = new Uint8Array(EXT), bits = []; let bb = 0, bn = 0; const put1 = b => { bb = bb << 1 | b; if (++bn === 8) { bits.push(bb); bb = bn = 0; } };
-  if (sq) { const q = new Uint8Array(NC);
-    for (let i = 0; i < N - 1; i++) { for (let c = 0; c < NC; c++) { const l = enc[c].codes[i]; for (const z of sq.tr.code[q[c]][l]) put1(z === '1' ? 1 : 0); q[c] = l; }
-      if (poly) for (let p = 0; p < np; p++) for (let b = 0; b < 3; b++) { const v = track.extra[i][p][b] & 255; if (i && v === (track.extra[i-1][p][b] & 255)) put1(0); else { put1(1); for (let z = 7; z >= 0; z--) put1(v >> z & 1); } } }
-    while (bn) put1(0); ext.set(sq.tr.c0, 77); ext.set(sq.tr.c1, 317); }
+  if (sq) { parts.forEach((z, a) => { const q = new Uint8Array(NC); z.bits = bits.length;
+      for (let i = 0; i < z.steps; i++) { for (let c = 0; c < NC; c++) { const l = enc[a*NC + c].codes[i]; for (const w of sq.tr.code[q[c]][l]) put1(w === '1' ? 1 : 0); q[c] = l; }
+        if (poly) for (let p = 0; p < np; p++) for (let b = 0; b < 3; b++) { const v = track.extra[z.i0+i][p][b] & 255; if (i && v === (track.extra[z.i0+i-1][p][b] & 255)) put1(0); else { put1(1); for (let w = 7; w >= 0; w--) put1(v >> w & 1); } } }
+      while (bn) put1(0); }); ext.set(sq.tr.c0, 77); ext.set(sq.tr.c1, 317); }
   ext[0] = pl.data & 255; ext[1] = pl.data >> 8; ext[4] = ext[7] = 0x4c; ext[11] = NC; ext[12] = 3 * np; let music = null;
   if (o.sid) { const s = o.sid, d = pl.base - s.base; ext[2] = s.rate; ext[3] = s.song - 1; ext[5] = s.init + d & 255; ext[6] = s.init + d >> 8; ext[8] = s.play + d & 255; ext[9] = s.play + d >> 8; ext[10] = s.zp.length; ext.set(s.zp, 13);
     music = { base: pl.base, bytes: Sid.moved(s, pl.base), name: s.name, author: s.author, released: s.released, song: s.song, songs: s.songs, from: s.base, init: s.init + d, play: s.play + d, load: (s.avg + 420 + 70 * s.zp.length) * s.hz / 985248 }; }
-  const e = { kind: track.kind, np, k: track.k, cfg, ext, bits: Uint8Array.from(bits), data0: pl.data, addr, room: pl.room, music, stream, steps: N - 1, rms: Math.sqrt(err / (N * NC)), seconds: (N - 1) * track.k / PAL, data: track.data, headR: track.headR, map: track.map, fps: track.fps * (1 - (music ? music.load : 0)) };
+  let jext = null, join = null;
+  if (o.join) { const J = o.join, x = joinTexts(o), first = !poly && o.bigHead ? np : 0, tn = Math.ceil(x.top.length / 3), order = J.order.slice(0, MAXORDER).map(([c, n]) => [c, Math.max(1, Math.min(255, n | 0))]), ones = n => (1 << n) - 1;
+    jext = new Uint8Array(JEXT); let at = L.fix + NC * parts.length; const fa = addr + at, ta = fa + x.font.length; if (x.any) { cfg.set(x.font, at); at += x.font.length; } if (x.low) { cfg.set(x.bi, at); cfg[at + x.bi.length] = 255; }
+    const hi = x.sw.findIndex(v => v + 24 > 255), tm = ones(tn) << first; jext.set([first, tn, ones(first), tm, x.wide ? 48 : 24, x.wide ? tm : 0, (J.top && J.top.color) || 1, x.sw.length, hi < 0 ? 255 : hi, x.low ? 1 : 0, (J.bottom && J.bottom.speed) || 2, (J.bottom && J.bottom.color) || 1, order.length, fa & 255, fa >> 8, ta & 255, ta >> 8]);
+    jext.set(x.ti, JO.top); x.sw.forEach((v, i) => jext[JO.sw + i] = v + 24 & 255); order.forEach(([c, n], i) => { jext[JO.ord + i] = c; jext[JO.rep + i] = n; });
+    parts.forEach((q, i) => { for (const [k, v] of [['p', addr + q.pose], ['s', pl.data + q.bits], ['k', q.steps]]) { jext[JO[k + 'lo'] + i] = v & 255; jext[JO[k + 'hi'] + i] = v >> 8; } });
+    join = { order, texts: x, top: J.top, bottom: J.bottom, first, ticks: order.reduce((a, [c, n]) => a + n * parts[c].steps * track.k, 0) }; }
+  const e = { kind: track.kind, np, k: track.k, cfg, ext, jext, join, parts, plus: track.plus, end: dataEnd({ ...o, kind: track.kind, np }), bits: Uint8Array.from(bits), data0: pl.data, addr, room: pl.room, music, stream, steps, rms: Math.sqrt(err / (N * NC)), seconds: steps * track.k / PAL, data: track.data, headR: track.headR, map: track.map, fps: track.fps * (1 - (music ? music.load : 0)) * (join && join.texts.any ? .85 : 1) };
   e.size = image(e, o.tpl || 2).length + (o.tpl || 2);
   setLook(e, o);
   if (poly) { const s = new Sim(e); let x0 = 999, x1 = 0, y0 = 999, y1 = 0; for (let t = 0; t < e.steps * e.k; t += 2) for (const F of s.figures(t)) for (const [q] of F) for (const [x, y] of q) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     e.bounds = [x0, x1, y0, y1];
-    if (x0 < 4 || x1 > 124 || y0 < 0 || y1 > 95) { const g = (o.margin || 0) + 6, up = y1 > 95 ? (y1 - 95) * 2 : 0; if (g > 46) throw Sid.fail('offscreen'); // Rand vergrößern bzw. alles etwas anheben
-      const lift = { ...track, keys: track.keys.map(k => k.map((v, c) => c % 40 > 31 ? v : c & 1 ? Math.max(18 + (y0 < 0 ? g : 0), v - up) : Math.max(18 + g, Math.min(228 - g, v)))) }; return encode(lift, { ...o, lv: null, margin: g }); } }
+    const yl = track.roof / 2, yh = 95 - Math.ceil(track.floor / 2);
+    if (x0 < 4 || x1 > 124 || y0 < yl || y1 > yh) { const g = (o.margin || 0) + 6, up = y1 > yh ? (y1 - yh) * 2 : 0; if (g > 46) throw Sid.fail('offscreen'); // Rand vergrößern bzw. alles etwas anheben
+      const lift = { ...track, keys: track.keys.map(k => k.map((v, c) => c % 40 > 31 ? v : c & 1 ? Math.max(18 + track.roof + (y0 < yl ? g : 0), v - up) : Math.max(18 + g, Math.min(228 - g, v)))) }; return encode(lift, { ...o, lv: null, margin: g }); } }
   return e;
 }
 
@@ -317,9 +355,20 @@ function image(e, tplLen) {
   g.set(e.cfg); if (e.music) g.set(e.music.bytes, e.music.base - a0); g.set(e.bits, e.data0 - a0); return g;
 }
 function buildPRG(tpl, e) {
-  const tail = image(e, tpl.length), out = new Uint8Array(tpl.length + tail.length); out.set(tpl); out.set(e.ext, tpl.length - EXT); out.set(tail, tpl.length);
-  if (e.bits.length > e.room || out.length - 2 + 0x0801 > layout(e.kind, e.np).end) throw Sid.fail('nofit');
+  const tail = image(e, tpl.length), out = new Uint8Array(tpl.length + tail.length); out.set(tpl); out.set(e.ext, tpl.length - EXT); if (e.jext) out.set(e.jext, tpl.length - EXT - JEXT); out.set(tail, tpl.length);
+  if (e.bits.length > e.room || out.length - 2 + 0x0801 > e.end) throw Sid.fail('nofit');
   return out;
+}
+// Join im Quelltext: Startposen, Schrift, Lauftext und die Tabellen des Ablaufs
+function joinData(e, L, en, c) {
+  const d = [], x = e.join.texts, at = L.fix + L.nc * e.parts.length; for (let p = 1; p < e.parts.length; p++) d.push((en ? '; start pose of motion ' : '; Startpose Bewegung ') + (p + 1), c(e.parts[p].pose, e.parts[p].pose + L.nc, 2));
+  if (x.any) d.push(en ? '; characters used, 8 bytes each' : '; benutzte Zeichen zu 8 Bytes', c(at, at + x.font.length, 8)); if (x.low) d.push(en ? '; scroller: character numbers, 255 = end' : '; Lauftext: Nummern der Zeichen, 255 = Ende', c(at + x.font.length, at + x.font.length + x.bi.length + 1, 16)); return d;
+}
+function joinHead(e, en, by) {
+  const j = e.jext, b = (n, i, de, eng) => (n + '        ').slice(0, 8) + '!byte ' + String(j[i]).padEnd(18) + '; ' + (en ? eng : de), hx = v => '$' + v.toString(16).padStart(4, '0'), tab = (n, a, l, de, eng) => (n + ' '.repeat(32)).slice(0, 32) + '; ' + (en ? eng : de) + '\n' + by(j.subarray(a, a + l), 16);
+  return [b('j_first', 0, 'erstes Sprite des oberen Texts, davor die Koepfe', 'first sprite of the top text, heads come before'), b('j_tn', 1, 'Anzahl Sprites oben, 0 = kein Text', 'number of top sprites, 0 = no text'), b('j_hm', 2, 'Maske der Koepfe', 'mask of the heads'), b('j_tm', 3, 'Maske der oberen Text-Sprites', 'mask of the top text sprites'), b('j_tw', 4, 'Abstand der oberen Sprites', 'distance of the top sprites'), b('j_tx', 5, 'Maske: breit', 'mask: wide'), b('j_tc', 6, 'Farbe oben', 'top colour'), b('j_sn', 7, 'Stellen der Pendelbewegung', 'positions of the swing'), b('j_sh', 8, 'ab hier ist x groesser als 255', 'from here on x is above 255'), b('j_bo', 9, '1 = Lauftext unten', '1 = scroller at the bottom'), b('j_bs', 10, 'Tempo unten in Pixeln je Bild', 'bottom speed in pixels per frame'), b('j_bc', 11, 'Farbe unten', 'bottom colour'), b('j_no', 12, 'Eintraege in der Ablaufliste', 'entries in the sequence list'),
+    'j_font  !word ' + hx(j[13] | j[14] << 8), 'j_txt   !word ' + hx(j[15] | j[16] << 8), tab('j_top', 17, 24, 'oberer Text: Nummern der Zeichen', 'top text: character numbers'), tab('j_sw', 41, 250, 'Pendelbewegung: x je Bild', 'swing: x per frame'), tab('j_ord', 291, 64, 'Ablauf: welche Bewegung', 'sequence: which motion'), tab('j_rep', 355, 64, 'Ablauf: wie oft', 'sequence: how many times'),
+    ...[['j_plo', 'Startposen, unteres Byte', 'start poses, low byte'], ['j_phi', 'oberes Byte', 'high byte'], ['j_slo', 'gepackte Daten, unteres Byte', 'packed data, low byte'], ['j_shi', 'oberes Byte', 'high byte'], ['j_klo', 'Anzahl Schritte, unteres Byte', 'number of steps, low byte'], ['j_khi', 'oberes Byte', 'high byte']].map(([n, de, eng], i) => tab(n, 419 + i * 24, 24, de, eng))].join('\n');
 }
 function buildASM(src, e, name, lang) {
   const en = lang === 'en';
@@ -330,41 +379,43 @@ function buildASM(src, e, name, lang) {
         ...ppl.flatMap(p => [(en ? '; model of person ' + (p + 1) + ': rings' : '; Modell Person ' + (p + 1) + ': Ringe'), c(400 + p*840, 460 + p*840, 6), (en ? '; half widths' : '; halbe Breiten'), c(460 + p*840, 472 + p*840, 12), (en ? '; shading: 8 strips x 16 rotations x 6 sides' : '; Schattierung: 8 Streifen x 16 Drehungen x 6 Seiten'), c(472 + p*840, 1240 + p*840, 6)])]
       : [(en ? '; body rings: a1,a2,b0,b1,b2,b3 (64 = 1.0)' : '; Koerperringe: a1,a2,b0,b1,b2,b3 (64 = 1.0)'), c(152, 212, 6), (en ? '; half widths: arm 4, leg 5, neck 2, heel' : '; halbe Breiten: Arm 4, Bein 5, Hals 2, Ferse'), c(212, 256, 12), (en ? '; shading: 8 strips x 16 rotations x 6 sides' : '; Schattierung: 8 Streifen x 16 Drehungen x 6 Seiten'), c(256, 1024, 6), (en ? '; limb shading: 64 angles x 2 sides' : '; Schattierung der Glieder: 64 Winkel x 2 Seiten'), c(1024, 1152, 16), (en ? '; fill patterns even/odd line' : '; Fuellmuster gerade/ungerade Zeile'), c(1152, 1200, 8)]
       : [(en ? '; head sprite' : '; Kopf-Sprite'), c(152, 215, 3), c(215, 216, 1), ...(multi ? [(en ? '; people, addresses: start poses, motion' : '; Personen, Adressen: Startposen, Bewegung'), c(216, 224, 8)] : [])]),
-    (en ? '; start pose' + (multi ? 's' : '') : '; Startpose' + (multi ? 'n' : '')), c(L.fix, L.fix + L.nc, 2)];
+    (en ? '; start pose' + (multi ? 's' : '') : '; Startpose' + (multi ? 'n' : '')), c(L.fix, L.fix + L.nc, 2), ...(e.join ? joinData(e, L, en, c) : [])];
   const ascii = t => t.replace(/[^\x20-\x7e]/g, '_'), hx = v => '$' + v.toString(16).padStart(4, '0'), m = e.music, blocks = [[e.data0, [(en ? '; ---- motion, packed: ' + e.steps + ' steps of ' + e.k + ' frames' + (multi ? ' x ' + e.np + ' people' : '') : '; ---- Bewegung, gepackt: ' + e.steps + ' Schritte zu ' + e.k + ' Bildern' + (multi ? ' x ' + e.np + ' Personen' : '')), '* = ' + hx(e.data0), 'stream', by(e.bits, 16)]]];
   if (m) blocks.push([m.base, [(en ? '; ---- music: ' : '; ---- Musik: ') + ascii(m.name + ' / ' + m.author + ' / ' + m.released), ';      ' + (m.base === m.from ? (en ? 'at its original address ' : 'an der Originaladresse ') + hx(m.base) : (en ? 'moved from ' : 'verschoben von ') + hx(m.from) + (en ? ' to ' : ' nach ') + hx(m.base)), '* = ' + hx(m.base), 'music', by(m.bytes, 16)]]);
   blocks.sort((a, b) => a[0] - b[0]); for (const b of blocks) d.push(...b[1]); d.push('');
   const x = e.ext, xb = (a, b, w = 16) => by(x.subarray(a, b), w), ext = ['x_str   !word stream            ' + (en ? '; start of the packed motion' : '; Anfang der gepackten Bewegung'), 'x_rate  !byte ' + x[2] + '                 ' + (en ? '; music calls per interrupt * 256, 0 = no music' : '; Musikaufrufe je Interrupt * 256, 0 = keine Musik'), 'x_song  !byte ' + x[3], 'x_init  jmp ' + hx(x[5] | x[6] << 8), 'x_play  jmp ' + hx(x[8] | x[9] << 8), 'x_nzp   !byte ' + x[10],
     'x_nc    !byte ' + x[11] + '                ' + (en ? '; coordinates per step' : '; Koordinaten je Schritt'), 'x_nb    !byte ' + x[12] + '                 ' + (en ? '; control bytes per step' : '; Steuerbytes je Schritt'), 'x_zp                            ' + (en ? '; zero page used by the music' : '; benutzte Zeropage der Musik'), xb(13, 77), 'hch0                            ' + (en ? '; 16 Huffman trees of 15 nodes: target for bit 0' : '; 16 Huffman-Baeume zu 15 Knoten: Ziel bei Bit 0'), xb(77, 317, 15), 'hch1                            ' + (en ? '; target for bit 1, 240 and up = finished level' : '; Ziel bei Bit 1, ab 240 = fertige Stufe'), xb(317, 557, 15)].join('\n');
-  return src.replace(/;  C64-MOCAP/, () => ';  ' + ascii(name) + '\n;  C64-MOCAP').replace(/;@EXT@[^]*;@EXTEND@/, () => ext).replace(';@DATA@', () => d.join('\n'));
+  return src.replace(/;  C64-MOCAP/, () => ';  ' + ascii(name) + '\n;  C64-MOCAP').replace(/;@EXT@[^]*;@EXTEND@/, () => ext).replace(/;@JOIN@[^]*;@JOINEND@/, m => e.join ? joinHead(e, en, by) : m).replace(';@DATA@', () => d.join('\n'));
 }
 
 // ---------- Vorschau: dieselben Daten, dieselbe Rechnung wie auf dem C64 ----------
 class Sim {
   constructor(e) { this.e = e; const L = this.L = layout(e.kind, e.np); this.NC = L.nc; this.FB = L.fb; this.pos = [];
     const p = new Int16Array(this.NC), sg = v => v > 127 ? v - 256 : v; this.lv = Array.from(e.cfg.subarray(8, 24), sg); this.sg = sg;
-    for (let c = 0; c < this.NC; c++) p[c] = c % L.nc1 > 31 && e.kind === 'poly' ? sg(e.cfg[L.fix+c]) : e.cfg[L.fix+c];
-    this.pos.push(p.slice());
-    for (let i = 0; i < e.steps; i++) { for (let c = 0; c < this.NC; c++) p[c] += this.lv[this.code(i, c)]; this.pos.push(p.slice()); } }
+    e.parts.forEach(q => { for (let c = 0; c < this.NC; c++) { const b = e.cfg[q.pose + c]; p[c] = c % L.nc1 > 31 && e.kind === 'poly' ? sg(b) : b; } q.p0 = this.pos.length; this.pos.push(p.slice());
+      for (let i = 0; i < q.steps; i++) { for (let c = 0; c < this.NC; c++) p[c] += this.lv[this.code(q.s0 + i, c)]; this.pos.push(p.slice()); } }); }
   code(i, c) { const { nc1, fb1 } = this.L, q = (c / nc1) | 0, r = c % nc1, b = this.e.stream[i * this.FB + q * fb1 + (r >> 1)]; return r & 1 ? b & 15 : b >> 4; }
-  at(tick) { const k = this.e.k, tot = this.e.steps * k; tick = ((Math.floor(tick) % tot) + tot) % tot; const i = Math.floor(tick / k), ph = tick % k, v = [];
-    for (let c = 0; c < this.NC; c++) v.push(this.pos[i][c] + (ph ? this.sg(this.e.cfg[24 + ph*16 + this.code(i, c)]) : 0)); return { v, i }; }
+  // Join: welcher Eintrag der Ablaufliste läuft gerade?
+  entry(tick) { const { join, parts, k } = this.e; tick = ((Math.floor(tick) % join.ticks) + join.ticks) % join.ticks; let n = 0; for (const [c, r] of join.order) { const l = parts[c].steps * k; if (tick < l * r) return { n, clip: c, rep: Math.floor(tick / l), tick: tick % l }; tick -= l * r; n++; } }
+  at(tick) { const k = this.e.k; let q = this.e.parts[0]; if (this.e.join) { const a = this.entry(tick); q = this.e.parts[a.clip]; tick = a.tick; }
+    const tot = q.steps * k; tick = ((Math.floor(tick) % tot) + tot) % tot; const j = Math.floor(tick / k), i = q.s0 + j, ph = tick % k, v = [];
+    for (let c = 0; c < this.NC; c++) v.push(this.pos[q.p0 + j][c] + (ph ? this.sg(this.e.cfg[24 + ph*16 + this.code(i, c)]) : 0)); return { v, i }; }
   // Flächen je Person, hinterste zuerst
   figures(tick) { const { v, i } = this.at(tick), out = []; for (let p = this.e.np - 1; p >= 0; p--) { const at = i * this.FB + p * 23 + 20; out.push(Poly.faces(v.slice(p * 40, p * 40 + 40), this.e.stream.subarray(at, at + 3), this.e.data[p])); } return out; }
   // Videozeit <-> Tick
   tickOf(sec, t) { const m = this.e.map.find(q => q.sec === sec); if (!m) return -1; return Math.max(0, Math.min((m.n - 1) * this.e.k, (t - m.t0) * PAL)) + m.i0 * this.e.k; }
   // malt in Uint8Array 256x192: Bones 0/1, Low Poly Farbcode 0-3
   draw(buf, tick) {
-    if (this.e.kind === 'bones') { const { v } = this.at(tick); buf.fill(0); for (let p = 0; p < this.e.np; p++) { const pts = []; for (let j = 0; j < NJ; j++) pts.push([v[p*34 + j*2], v[p*34 + j*2+1]]); draw(buf, pts, this.e.cfg[4] ? this.e.headR : 0); } return; }
+    if (this.e.kind === 'bones') { const { v } = this.at(tick); buf.fill(0); for (let p = 0; p < this.e.np; p++) { const pts = []; for (let j = 0; j < NJ; j++) pts.push([v[p*34 + j*2], v[p*34 + j*2+1]]); draw(buf, pts, this.e.cfg[4] ? this.e.headR : 0, this.e.plus); } return; }
     this.pb = this.pb || new Uint8Array(128 * 96); this.figures(tick).forEach((F, n) => Poly.raster(F, this.pb, n > 0));
     const pt = patterns(this.e.theme); buf.fill(0);
     for (let y = 0; y < 192; y++) for (let x = 0; x < 128; x++) { const s = this.pb[(y >> 1) * 128 + x]; if (s) { const c = pt[s-1][y & 1] >> (6 - (x & 3) * 2) & 3; buf[y*256 + x*2] = buf[y*256 + x*2+1] = c; } }
   }
 }
 // zeichnet in Uint8Array 256x192
-function draw(buf, pts, big) {
+function draw(buf, pts, big, plus) {
   const px = (x, y) => { if (x >= 0 && x < 256 && y >= 0 && y < 192) buf[y*256+x] = 1; };
-  for (const [a, b] of BONES) {
+  for (const [a, b] of plus ? PLUS : BONES) {
     let [x0, y0] = pts[a], [x1, y1] = pts[b]; if (y1 < y0) { [x0, x1] = [x1, x0]; [y0, y1] = [y1, y0]; }
     let d = Math.abs(x1 - x0), h = y1 - y0;
     if (d <= 2*h || !d) { const w = d > h ? 5 : 3, sx = x1 < x0 ? -1 : 1; let e = d ? h >> 1 : h, x = x0 - (w >> 1);
@@ -373,9 +424,15 @@ function draw(buf, pts, big) {
       for (let x = x0; x <= x1; x++) { px(x, y-1); px(x, y); px(x, y+1); e -= h; if (e < 0) { e += d; y += sy; } } }
   }
   const dot = [0x38,0x7c,0xfe,0xfe,0xfe,0x7c,0x38];
-  for (let j = big ? 1 : 0; j < NJ; j++) { const [x, y] = pts[j]; for (let r = 0; r < 7; r++) for (let b = 0; b < 7; b++) if (dot[r] & (0x80 >> b)) px(x - 3 + b, y - 3 + r); }
+  for (let j = big ? 1 : 0; j < NJ; j++) { if (plus && j === 8) continue; const [x, y] = pts[j]; for (let r = 0; r < 7; r++) for (let b = 0; b < 7; b++) if (dot[r] & (0x80 >> b)) px(x - 3 + b, y - 3 + r); }
   if (big) for (let y = -big; y <= big; y++) for (let x = -big; x <= big; x++) if (x*x + y*y <= big*big + big) px(pts[0][0] + x, pts[0][1] + y);
 }
-const api = { tplName, layout, PAL, JOINTS, BONES, space, make, buildTrack, encode, buildPRG, buildASM, Sim, setLook, analyse, jumpLift, KIND };
+// Die beiden Sprite-Texte in Bild n (50 je Sekunde): put(x, y, Farbe) auf dem Bildschirm 320x200
+function drawTexts(e, n, put) {
+  if (!e.join) return; const { texts: x, top, bottom } = e.join, glyph = (g, x0, y0, w, col) => { for (let r = 0; r < 8; r++) { const b = x.font[g*8+r]; for (let q = 0; q < 8; q++) if (b & 128 >> q) for (let i = 0; i < w; i++) { const X = x0 + q*w + i; if (X >= 0 && X < 320) { put(X, y0 + r*2, col); put(X, y0 + r*2 + 1, col); } } } };
+  if (x.top) { const N = x.sw.length, i = n % (2 * N), at = x.sw[i < N ? i : 2 * N - 1 - i], w = x.wide ? 2 : 1; x.ti.forEach((g, q) => glyph(g, at + q * 8 * w, 0, w, top.color)); }
+  if (x.low) { const s = n * bottom.speed - 384; for (let c = Math.max(0, Math.floor(s / 16)); c * 16 - s < 320; c++) glyph(x.bi[c % x.bi.length], c * 16 - s, 183, 2, bottom.color); }
+}
+const api = { tplName, layout, PAL, JOINTS, BONES, space, topMax, plain, drawTexts, MAXCLIPS, MAXORDER, make, buildTrack, encode, buildPRG, buildASM, Sim, setLook, analyse, jumpLift, KIND };
 if (typeof module !== 'undefined') module.exports = api; else root.Core = api;
 })(typeof window !== 'undefined' ? window : globalThis);

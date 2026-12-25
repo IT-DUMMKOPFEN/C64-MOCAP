@@ -7,7 +7,7 @@ C64-MOCAP erkennt die Bewegung von Personen in einem Video und macht daraus eine
 1. **Video öffnen** anklicken oder ein Video ins Fenster ziehen.
 2. Bei **Personen** die Anzahl wählen (1 bis 3).
 3. **Bewegung erkennen** anklicken und warten, bis der Balken durch ist.
-4. Rechts läuft die Vorschau. Bei **Figur** zwischen Bones, Low Poly und 39 Polygonen wählen.
+4. Rechts läuft die Vorschau. Bei **Figur** zwischen Bones, Bones+, Low Poly und 39 Polygonen wählen.
 5. **PRG speichern** und die Datei in VICE, auf einem Ultimate 64 oder auf einem echten C64 starten.
 
 ## Das passende Video
@@ -50,6 +50,7 @@ Mit einem Rahmen legst du fest, wo im Bild gesucht wird. Ziehe ihn mit der Maus 
 | Figur | Aussehen | Tempo |
 |---|---|---|
 | **Bones** | Knochen und Gelenke, wie bei Motion Capture | am flüssigsten |
+| **Bones+** | wie Bones, aber ohne Wirbelsäule: Schultern direkt mit der Hüfte verbunden | wie Bones |
 | **Low Poly** | schattierter Körper, Mann oder Frau | ruhig, wenige Bilder je Sekunde |
 | **39 Polygone** | kantiger Körper aus 39 Flächen, Mann oder Frau | etwas flüssiger als Low Poly |
 
@@ -62,6 +63,7 @@ Mit einem Rahmen legst du fest, wo im Bild gesucht wird. Ziehe ihn mit der Maus 
 - **Kamerazoom ausgleichen** (Bones): hält die Figur gleich groß, wenn die Kamera zoomt.
 - **spiegeln**: vertauscht links und rechts.
 - **Größe**: Kleinere Figuren laufen flüssiger.
+- **Höhe**: schiebt die Figur nach oben. Ganz links steht sie unten, ganz rechts am oberen Rand. Bei voller Größe ist kaum Platz zum Schieben.
 - **Glättung**: mehr Glättung beruhigt zittrige Bewegungen, weniger lässt schnelle Bewegungen knackiger wirken.
 - **Flächen** (Low Poly): fein, oder einfacher und dafür flüssiger.
 - **Farben**: eine der C64-Farben für Bones, vier Farbstimmungen für Low Poly.
@@ -97,6 +99,7 @@ Nicht möglich sind SIDs mit eigener Interrupt-Steuerung (RSID), Stücke für zw
 acme -f cbm -o tanz.prg tanz.asm
 ```
 
+- **Daten speichern**: nur die erkannte Bewegung als `.mocap`-Datei für **Join**. Das Video steckt nicht darin, Figur und Größe bleiben offen.
 - **Im Emulator starten** erscheint nach dem Speichern und öffnet das PRG mit dem Programm, das auf deinem Rechner für PRG-Dateien eingestellt ist.
 
 ### Wie lang darf die Szene sein?
@@ -105,6 +108,34 @@ Die Bewegung wird gepackt. Unter **Speicher** steht, für wie viele Minuten der 
 
 - Bones mit einer Person: mehrere Minuten
 - Mehrere Personen, Low Poly und große SIDs: entsprechend weniger
+
+## Join: Bewegungen verbinden
+
+Mit **Join** oben rechts machst du aus mehreren gespeicherten Bewegungen ein einziges Programm, mit gemeinsamer Musik und Sprite-Texten.
+
+1. Im Hauptfenster eine Bewegung erkennen und **Daten speichern** anklicken. Das für jede gewünschte Bewegung wiederholen, auch aus verschiedenen Videos.
+2. **Join** öffnen und mit **Daten laden** die `.mocap`-Dateien holen, gern mehrere auf einmal.
+3. Unter **Ablauf** die Reihenfolge festlegen und die Texte eintragen.
+4. **PRG speichern** oder **ACME-Quelltext speichern**.
+
+### Ablauf
+
+- Jede geladene Datei kommt einmal in den Ablauf. **+ Ablauf** hängt sie noch einmal an, zum Beispiel für einen Refrain.
+- Mit den Pfeilen oder durch Ziehen änderst du die Reihenfolge.
+- Die Zahl vor dem **×** gibt an, wie oft die Bewegung hintereinander läuft.
+- Ein Klick auf einen Eintrag springt in der Vorschau dorthin.
+- Wiederholungen kosten fast keinen Speicher, denn jede Bewegung liegt nur einmal auf dem C64.
+- Alle Dateien müssen gleich viele Personen haben. Figur, Größe und Farben gelten für den ganzen Ablauf.
+
+### Texte
+
+- **Oben** pendelt ein kurzer Text zwischen rechts und links und wird an den Seiten langsamer. Mit **breit** passen bis zu 15 Zeichen, sonst bis zu 20. Bei drei Personen mit großen Bones-Köpfen sind es höchstens 15.
+- **Unten** läuft ein beliebig langer Text endlos von rechts nach links.
+- Tempo und Farbe lassen sich einzeln einstellen. Ein leeres Feld schaltet den Text aus.
+- Damit die Texte nichts verdecken, wird die Figur automatisch etwas kleiner.
+- Die Texte kosten bei Bones etwa 1 bis 2 Bilder je Sekunde, bei Low Poly fast nichts.
+
+Mit dem Haken bei **Musik** hörst du das SID in der Vorschau mit.
 
 ## Auf dem C64
 

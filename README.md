@@ -6,7 +6,7 @@
 
 C64-MOCAP erkennt die Bewegung von Personen in einem Video und macht daraus eine Animation für den Commodore 64, als Bones-Figur oder als Low-Poly-Figur, auf Wunsch mit SID-Musik. Die App läuft unter Windows, Linux und macOS (Apple Silicon und Intel), auf Deutsch und Englisch.
 
-Version 1.0 · Done by IT-DUMMKOPFEN · MIT-Lizenz
+Version 1.1 · Done by IT-DUMMKOPFEN · MIT-Lizenz
 
 ![Die App](docs/app-de.png)
 
@@ -24,9 +24,10 @@ Weitere Bilder: [docs/screenshots](docs/screenshots)
 - **Join:** mehrere gespeicherte Bewegungen mit Reihenfolge und Wiederholungen zu einem Programm verbinden, dazu ein pendelnder Text oben und ein Lauftext unten, die blinken oder Farbverläufe durchlaufen lassen
 - **Weiche Übergänge im Takt:** Die Figur gleitet von einer Bewegung in die nächste, und ihre Schläge fallen auf die Schläge der Musik
 - **Eigener Zeichensatz** als PNG, zum Beispiel aus C64 DPainter, und **Arbeitsdatei** zum Weitermachen
-- **Disco-Hintergrund:** Lichtorgel mit allen drei SID-Stimmen, Puls, Discokugel, Regenbogen-Figur und Farbstreifen im Takt des SIDs, für jeden Eintrag im Ablauf eigene Effekte möglich
+- **Hintergrund:** Farbtunnel, Moiré-Ringe, fliegende Sterne, Herzen und Disketten, Lichtorgel mit allen drei SID-Stimmen, Puls, Discokugel, Regenbogen-Figur und Farbstreifen, im Takt des SIDs und für jeden Eintrag im Ablauf eigene Effekte und Figurfarben
+- **Verdoppeln:** eine Person tanzt zweimal nebeneinander, gleich oder gespiegelt
 - **Gepackte Bewegung:** auch mehrere Minuten passen in ein PRG
-- **Ausgabe:** startfertiges `.prg` und kompletter ACME-Quelltext, kommentiert auf Deutsch oder Englisch
+- **Ausgabe:** startfertiges `.prg` und kompletter ACME-Quelltext, ausführlich dokumentiert auf Deutsch oder Englisch
 - **Oberfläche:** Deutsch/Englisch, Tag- und Nacht-Modus, Vorschau, Anleitung in der App (`F1`)
 - **Offline:** Videos und Musik bleiben auf deinem Rechner
 
@@ -34,7 +35,7 @@ Weitere Bilder: [docs/screenshots](docs/screenshots)
 [Komplette Anleitung](src/manual/de.md), auch in der App unter **Anleitung**.
 
 ## Auf dem C64
-Normaler C64, PAL oder NTSC, auch mit Turbo. Feuer am Joystick in Port 2 hält die Figur an, die Musik läuft weiter.
+Normaler C64, PAL oder NTSC, auch mit Turbo. Feuer am Joystick in Port 2 hält die Figur an, die Musik läuft weiter. Danach tanzt die Figur wieder im Takt.
 
 | Bilder je Sekunde (etwa) | 1 Person | 2 Personen | 3 Personen |
 |---|---|---|---|
@@ -49,26 +50,27 @@ Normaler C64, PAL oder NTSC, auch mit Turbo. Feuer am Joystick in Port 2 hält d
 ## Download
 Fertige Versionen gibt es unter **Releases**. Die Apps haben kein Entwicklerzertifikat:
 - **macOS:** nach dem Kopieren nach „Programme“ einmal `xattr -cr /Applications/C64-MOCAP.app` im Terminal ausführen
-- **Windows:** bei der SmartScreen-Meldung auf „Weitere Informationen“ und „Trotzdem ausführen“ klicken
+- **Windows:** bei der SmartScreen-Meldung auf „Weitere Informationen“ und „Trotzdem ausführen“ klicken. Version 1.0 bitte vorher deinstallieren
+- **Linux:** Die App nutzt WebKitGTK 4.1 (Ubuntu ab 22.04, Mint ab 21, Debian ab 12, aktuelles Fedora)
 
 ## Selbst bauen
-Voraussetzung: Node.js 22. Für die C64-Player zusätzlich Python 3 und ACME.
+Voraussetzung: Node.js 22, Rust und die [Pakete für Tauri](https://v2.tauri.app/start/prerequisites/). Für die C64-Player zusätzlich Python 3 und ACME.
 
 ```sh
 npm install
 npm start               # App starten
 npm test                # Kern testen (mit ACME auch den Quelltext)
-npm run test:app        # App durchspielen
 npm run dist            # Pakete für das eigene System bauen
 sh c64/build.sh         # C64-Player neu erzeugen
 ```
 
 ## Aufbau
-- `src/`: die Electron-App (`core.js` Umrechnung, `poly.js` Low-Poly-Modelle, `sid.js` SID-Verschieber, `ui.js` Oberfläche, `join.js` Join-Fenster, `data.js` Bewegungsdaten, `font.js` Schrift der Texte, `gradients.js` Farbverläufe, `i18n.js` Texte, `manual/` Anleitung)
+- `src/`: die Oberfläche (`core.js` Umrechnung, `poly.js` Low-Poly-Modelle, `sid.js` SID-Verschieber, `ui.js` Oberfläche, `join.js` Join-Fenster, `data.js` Bewegungsdaten, `font.js` Schrift der Texte, `gradients.js` Farbverläufe, `objects.js` fliegende Objekte und Tunnel, `i18n.js` Texte, `manual/` Anleitung)
+- `src-tauri/`: das Programm drumherum mit Tauri (Fenster, Speichern, Pakete)
 - `c64/`: die C64-Player in ACME-Assembler. Quelle ist `bones.asm`, die Skripte erzeugen daraus alle Fassungen in `src/c64/`
 - `examples/`: Demo-Video und Demo-SID
 - `test/`: Tests für Kern und App
-- `tools/`: Icons und Paketbau
+- `tools/`: Icons und Zusammenstellen der Oberfläche
 
 ---
 
@@ -77,7 +79,7 @@ sh c64/build.sh         # C64-Player neu erzeugen
 
 C64-MOCAP detects the motion of people in a video and turns it into an animation for the Commodore 64, as a bones figure or a low-poly figure, with SID music if you like. It runs on Windows, Linux and macOS (Apple Silicon and Intel), in German and English.
 
-Version 1.0 · Done by IT-DUMMKOPFEN · MIT License
+Version 1.1 · Done by IT-DUMMKOPFEN · MIT License
 
 ![The app](docs/app-en.png)
 
@@ -93,9 +95,10 @@ More pictures: [docs/screenshots](docs/screenshots). Short description as a text
 - **Join:** combine several saved motions with order and repeats into one program, plus a swinging text at the top and a scroller at the bottom that can blink or let colour gradients run through
 - **Smooth transitions to the beat:** the figure glides from one motion into the next, and its beats fall on the beats of the music
 - **Your own character set** as PNG, for example from C64 DPainter, and a **work file** to carry on later
-- **Disco background:** light organ with all three SID voices, pulse, mirror ball, rainbow figure and colour stripes to the beat of the SID, with its own effects for every entry if you like
+- **Background:** colour tunnel, moiré rings, flying stars, hearts and floppy disks, light organ with all three SID voices, pulse, mirror ball, rainbow figure and colour stripes, to the beat of the SID and with own effects and figure colours for every entry
+- **Doubling:** one person dances twice side by side, the same or mirrored
 - **Packed motion:** even several minutes fit into one PRG
-- **Output:** ready-to-run `.prg` and complete ACME source code, commented in German or English
+- **Output:** ready-to-run `.prg` and complete ACME source code, documented in detail in German or English
 - **Interface:** German/English, day and night mode, preview, built-in manual (`F1`)
 - **Offline:** videos and music stay on your computer
 
@@ -103,7 +106,7 @@ More pictures: [docs/screenshots](docs/screenshots). Short description as a text
 [Complete manual](src/manual/en.md), also in the app under **Manual**.
 
 ## On the C64
-Standard C64, PAL or NTSC, turbo works too. Fire on the joystick in port 2 pauses the figure, the music keeps playing. See the table above for the approximate frames per second.
+Standard C64, PAL or NTSC, turbo works too. Fire on the joystick in port 2 pauses the figure, the music keeps playing, and afterwards the figure is back in time. See the table above for the approximate frames per second.
 
 ## Limits
 - Only PSID music for one SID chip, no digi sounds and no SIDs with their own interrupts (RSID)
@@ -112,16 +115,16 @@ Standard C64, PAL or NTSC, turbo works too. Fire on the joystick in port 2 pause
 ## Download
 See **Releases**. The apps have no developer certificate:
 - **macOS:** after copying the app to Applications, run `xattr -cr /Applications/C64-MOCAP.app` once in the Terminal
-- **Windows:** if SmartScreen appears, click “More info” and “Run anyway”
+- **Windows:** if SmartScreen appears, click “More info” and “Run anyway”. Please uninstall version 1.0 first
+- **Linux:** the app uses WebKitGTK 4.1 (Ubuntu from 22.04, Mint from 21, Debian from 12, current Fedora)
 
 ## Build
-Requires Node.js 22. The C64 players also need Python 3 and ACME.
+Requires Node.js 22, Rust and the [packages for Tauri](https://v2.tauri.app/start/prerequisites/). The C64 players also need Python 3 and ACME.
 
 ```sh
 npm install
 npm start
 npm test
-npm run test:app
 npm run dist
 sh c64/build.sh
 ```

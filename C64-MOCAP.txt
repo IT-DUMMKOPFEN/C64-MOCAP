@@ -1,4 +1,4 @@
-C64-MOCAP 1.0
+C64-MOCAP 1.1
 =============
 Motion from videos on your Commodore 64
 Done by IT-DUMMKOPFEN - MIT License
@@ -21,6 +21,7 @@ What can it do?
 * Four figures: Bones, Bones+, shaded Low Poly body, 39-polygon model
 * Keeps the feet on the floor, only real jumps leave it
 * Plays a SID tune in the background and moves it in memory by itself
+* Doubles a single dancer, plain or mirrored like a partner dance
 * Packs the motion, so even several minutes fit into one PRG
 
 
@@ -33,9 +34,12 @@ Save several motions and combine them into one program:
 * A swinging text at the top and an endless scroller at the bottom,
   with blinking, pulsing or running colours
 * Your own character set as PNG, for example from C64 DPainter
-* Background effects: light organ with all three SID voices, disco pulse,
-  mirror ball, rainbow figure and colour stripes, with 117 gradients
-* Different effects for every part of the sequence
+* Colour tunnel and moire rings with the figure dancing in front
+* Flying stars, hearts and floppy disks in twelve directions, reacting to
+  the beat, or a mirror ball
+* Light organ with all three SID voices, disco pulse, rainbow figure and
+  colour stripes, with 117 gradients
+* Different effects and figure colours for every part of the sequence
 * Save everything as a project and carry on later
 
 
@@ -54,7 +58,8 @@ On the C64
 Standard C64, PAL or NTSC, no extra hardware needed. Turbo works too, for
 example on the Ultimate 64, and gives more frames per second.
 Load the PRG and type RUN. Fire on the joystick in port 2 pauses the figure,
-the music keeps playing. Use reset to leave.
+the music keeps playing, and after the break the figure is back in time.
+Use reset to leave.
 
 
 Good to know

@@ -29,7 +29,8 @@ const PATTERNS = {
 };
 function dither(g, n) { const l = []; let prev = 0; for (const c of g) { for (let k = 1; k <= n; k++) for (let j = 0; j < n; j++) l.push(j < k ? c : prev); prev = c; } while (!l[0]) l.shift(); return both(l); }
 // Ein ganzer Balken, dunkel - hell - dunkel
-const bar = (ramp, pattern) => { const i = Math.max(0, RAMPS.findIndex(r => r[0] === ramp)); return (PATTERNS[pattern] || both)(num(RAMPS[i][1]), i); };
+// map: Ersatzfarben, wenn nicht alle 16 möglich sind. Gleiche Nachbarn fallen vorher zusammen, sonst bliebe das Bild lange einfarbig
+const bar = (ramp, pattern, map) => { const i = Math.max(0, RAMPS.findIndex(r => r[0] === ramp)), to = c => map ? map[c] ?? c : c; return (PATTERNS[pattern] || both)(num(RAMPS[i][1]).map(to).filter((c, k, l) => c !== l[k-1]), i).map(to); };
 const api = { RAMPS: RAMPS.map(r => r[0]), PATTERNS: Object.keys(PATTERNS), bar };
 if (typeof module !== 'undefined') module.exports = api; else root.Gradients = api;
 })(typeof window !== 'undefined' ? window : globalThis);

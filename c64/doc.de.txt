@@ -106,7 +106,7 @@
 ;   Zeile 254  irq0  Puffer tauschen, neue Effekte (SZENE), Takt
 ;                    (TAKT), Zeit, Joystick, Musik
 ;   Zeile  36  irq3  Sprites fuer oberen Text und Koepfe (OBEN)
-;   Zeile  64  irqm  Hintergrund unter dem oberen Text, Sprites der
+;   Zeile  63  irqm  Hintergrund unter dem oberen Text, Sprites der
 ;                    fliegenden Objekte, oberer Text (PEND, TFARB),
 ;                    Moire (TTAKT)
 ;   Zeile 121  irq1  Zeichensatz des mittleren Drittels, Lauftext

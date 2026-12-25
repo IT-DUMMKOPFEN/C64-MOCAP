@@ -104,7 +104,7 @@
 ;   line 254  irq0  swap buffers, new effects (SZENE), beat (TAKT),
 ;                   time, joystick, music
 ;   line  36  irq3  sprites for the top text and the heads (OBEN)
-;   line  64  irqm  background colour below the top text, sprites of the
+;   line  63  irqm  background colour below the top text, sprites of the
 ;                   flying objects, top text (PEND, TFARB), moire (TTAKT)
 ;   line 121  irq1  character set of the middle third, scroller (LAUF),
 ;                   light organ (LEDS)

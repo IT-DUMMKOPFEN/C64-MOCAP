@@ -92,7 +92,7 @@
 ;   line 254  irq0  swap buffers, new effects (SZENE), beat (TAKT),
 ;                   time, joystick, music
 ;   line  36  irq3  sprites for the top text and the heads (OBEN)
-;   line  64  irqm  background colour below the top text, sprites of the
+;   line  63  irqm  background colour below the top text, sprites of the
 ;                   flying objects, top text (PEND, TFARB), moire (TTAKT)
 ;   line 121  irq1  character set of the middle third, scroller (LAUF),
 ;                   light organ (LEDS)
@@ -2666,7 +2666,7 @@ spl2    sta $d021
 }
 irq1    +splitr d018b, irq2, 185, 122
 irq2    +splitr d018c, irqt, 216, 186
-irq3    +split d018a, irqm, 64, 0          ; upper border: another chance
+irq3    +split d018a, irqm, 63, 0          ; upper border: another chance
 
 ; ============================================================
 ;  tables
@@ -5294,7 +5294,7 @@ bu4     lda $ffff,x
         sta tlauf
         rts
 
-; In interrupt 64: is it time for the next step? The tunnel is faster
+; In interrupt 63: is it time for the next step? The tunnel is faster
 ; than the beam and therefore only paints below the picture (tmalen in irqu),
 ; moire is slower and follows it right from here
 ttakt   lda tlauf
@@ -5707,7 +5707,7 @@ rg2     sta $d800,x
 rgx     rts
 rt1     lda $ffff,x
         rts
-; Line 64: the top text is finished. Set the light spots of the mirror ball,
+; Line 63: the top text is finished. Set the light spots of the mirror ball,
 ; then position and colours of the top text for the next frame
 irqm    pha
         txa

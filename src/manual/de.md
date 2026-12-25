@@ -62,11 +62,12 @@ Mit einem Rahmen legst du fest, wo im Bild gesucht wird. Ziehe ihn mit der Maus 
 - **Füße flach**: Stehende Füße liegen mit der ganzen Sohle auf. Ausschalten, wenn wirklich auf Zehenspitzen getanzt wird.
 - **Kamerazoom ausgleichen** (Bones): hält die Figur gleich groß, wenn die Kamera zoomt.
 - **spiegeln**: vertauscht links und rechts.
+- **Figur verdoppeln**: zeigt dieselbe Figur zweimal nebeneinander, **zweimal gleich** oder **gespiegelt** wie bei einem Partnertanz. Die Figur wird dafür schmal genug gemacht, dass beide passen. Das kostet fast keine Rechenzeit und keinen Speicher, geht aber nur mit einer Person.
 - **Größe**: Kleinere Figuren laufen flüssiger.
 - **Höhe**: schiebt die Figur nach oben. Ganz links steht sie unten, ganz rechts am oberen Rand. Bei voller Größe ist kaum Platz zum Schieben.
 - **Glättung**: mehr Glättung beruhigt zittrige Bewegungen, weniger lässt schnelle Bewegungen knackiger wirken.
 - **Flächen** (Low Poly): fein, oder einfacher und dafür flüssiger.
-- **Farben**: eine der C64-Farben für Bones, vier Farbstimmungen für Low Poly.
+- **Farben**: eine der C64-Farben für Bones, sieben Farbstimmungen für Low Poly. **Nacht**, **Dunkelrot** und **Schwarz** sind dunkel und für helle Hintergründe in Join gedacht.
 
 ### Bilder je Sekunde
 
@@ -93,7 +94,7 @@ Nicht möglich sind SIDs mit eigener Interrupt-Steuerung (RSID), Stücke für zw
 ## Speichern
 
 - **PRG speichern**: das fertige Programm für den C64.
-- **ACME-Quelltext speichern**: der komplette Player mit allen Daten, kommentiert in der Sprache der App. Er ergibt genau dasselbe PRG:
+- **ACME-Quelltext speichern**: der komplette Player mit allen Daten, ausführlich kommentiert in der Sprache der App: Aufbau, Speicherplan, Ablauf der Interrupts und Datenformate stehen am Anfang der Datei. Er ergibt genau dasselbe PRG:
 
 ```
 acme -f cbm -o tanz.prg tanz.asm
@@ -180,39 +181,75 @@ Figur, Größe, Höhe, Farben und alle anderen Einstellungen wirken wie im Haupt
 
 ### Hintergrund
 
-Alle Effekte lassen sich einzeln zuschalten und kombinieren. Ohne Haken bleibt der Hintergrund schwarz.
+Die Effekte lassen sich einzeln zuschalten und fast alle kombinieren. Was gerade nicht zusammenpasst, ist grau und lässt sich nicht anklicken, der Grund steht darunter. Ohne Auswahl bleibt der Hintergrund schwarz.
 
 | Effekt | Was passiert | Tempo |
 |---|---|---|
 | **Lichtorgel** | drei Balken links, einer je SID-Stimme, rechts gespiegelt | kostet etwa 7 % |
 | **Disco-Puls** | der Hintergrund leuchtet im Takt in dunklen Farben auf | etwa 2 % |
-| **Discokugel** | Lichtpunkte wandern hinter der Figur | etwa 10 % |
+| **Fliegende Objekte** | Sterne, Herzen, Disketten oder Discokugel fliegen um die Figur | etwa 10 bis 25 % |
 | **Regenbogen-Figur** | Farben laufen durch die Bones-Figur, bei Low Poly wechselt die Farbstimmung im Takt | etwa 7 % |
 | **Farbstreifen** | breite Balken wandern hinter der Figur | etwa 12 % |
+| **Farbtunnel** | Farben laufen durch einen runden Tunnel, die Figur tanzt davor | etwa 15 % |
+| **Moiré-Ringe** | zwei wandernde Ringmuster überlagern sich, die Figur tanzt davor | mehr als die Hälfte |
 
 - **Takt aus der Musik**: Der C64 hört auf die dritte Stimme des SIDs. Spielt sie zu selten oder zu dicht, nimmt die App das gemessene Tempo des Stücks. **fest** stellt das Tempo von Hand ein, von 60 bis 180 Schlägen je Minute. Der Takt gilt für den ganzen Ablauf.
 - **Lichtorgel**: Außen steht Stimme 1, dann Stimme 2 und Stimme 3. Jeder Balken folgt der Lautstärke seiner Stimme. Bei wenigen SIDs lassen sich die Stimmen nicht mitlesen, dann hüpfen die Balken zufällig im Takt. Welcher Fall gilt, steht unter dem Takt.
-- **Richtung** legt fest, wohin die Farbstreifen wandern: **Mitte → außen**, **außen → Mitte**, **nach oben** oder **nach unten**.
+- **Richtung** legt fest, wohin die Farbstreifen wandern: **Mitte → außen**, **außen → Mitte**, **nach oben** oder **nach unten**. Dazu gibt es vier halbe Richtungen, zum Beispiel **Mitte → unten**: Dann bleibt die andere Bildhälfte schwarz.
 - Bei Low Poly hat die Regenbogen-Figur feste Farbstimmungen, einen Verlauf wählst du nur bei Bones.
 - Vor Farbstreifen und Puls bekommt die Regenbogen-Figur nur helle Farben, damit sie sichtbar bleibt. Die Farbstreifen zeigen genau die Farben des gewählten Verlaufs. Hat ein Streifen dieselbe Farbe wie die Figur, verschwindet sie dort kurz: Dann hilft eine andere Figurfarbe oder ein dunklerer Verlauf.
 - Zu sehen sind immer zehn Streifen auf einmal, bei **Mitte → außen** und **außen → Mitte** also fünf Farben. Längere Verläufe wandern nach und nach durch.
-- Zusammen mit Farbstreifen sieht man den Disco-Puls nur noch hinter den Texten.
+- Der Disco-Puls färbt nur den Bereich der Figur, hinter den Texten bleibt es schwarz.
 - Alles zusammen kostet fast die Hälfte der Bilder je Sekunde. Zwei oder drei Effekte sehen meist am besten aus.
+
+#### Was sich kombinieren lässt
+
+| Effekt | geht zusammen mit | geht nicht zusammen mit |
+|---|---|---|
+| **Lichtorgel** | Puls, Regenbogen, Farbstreifen, Objekte | Tunnel und Moiré |
+| **Disco-Puls** | Lichtorgel, Regenbogen, Objekte | Farbstreifen, Tunnel und Moiré |
+| **Regenbogen-Figur** | Lichtorgel, Puls, Farbstreifen, Objekte | Tunnel und Moiré |
+| **Farbstreifen** | Lichtorgel, Regenbogen, Objekte | Puls, Tunnel und Moiré |
+| **Farbtunnel, Moiré-Ringe** | Objekte | alle anderen, auch nicht beide gleichzeitig |
+| **Fliegende Objekte** | allem, aber immer nur eine Sorte | – |
+
+Texte, Figurfarbe und Verdoppeln passen zu jedem Effekt. In verschiedenen Einträgen des Ablaufs darf alles vorkommen.
+
+#### Fliegende Objekte
+
+- **Was**: Discokugel, Pixelsterne (einzelne Punkte), gefüllte Sterne, Sterne als Umriss, Herzen oder Disketten. Es sind acht Objekte, bei großen Bones-Köpfen und breitem Text etwas weniger.
+- **Richtung**: waagerecht, senkrecht, schräg, als **Wirbel** um die Mitte oder **in den Hyperraum** und wieder heraus. Beim Wirbel bestimmst du auch die **Drehung**. Die Discokugel hat ihre eigene feste Bewegung.
+- **Tempo**: acht Stufen. Auf den höchsten Stufen springen Objekte in Wirbel und Hyperraum sichtbar.
+- **Im Takt**: Herzen werden auf dem Schlag größer und rosa, Sterne und Disketten blitzen weiß auf.
+- Die Objekte fliegen hinter der Figur, im Tunnel davor.
+
+#### Farbtunnel und Moiré-Ringe
+
+- Beide füllen den ganzen Bereich zwischen den Texten. **alle Verläufe nacheinander** lässt alle 13 Farbreihen durchlaufen, ohne Haken wählst du einen Verlauf.
+- **Richtung** und **Tempo** gelten für die Farben. Die Ringe selbst wandern in ihrem eigenen Tempo.
+- Beim Einschalten des Farbtunnels wird die Figur schwarz, damit sie sich abhebt. Du kannst danach jede andere Farbe wählen. Vor den Moiré-Ringen sieht man eine helle Figur meist besser.
+- Beide brauchen Platz im Speicher. Kommen bei Low Poly Farbtunnel, Moiré-Ringe und alle Verläufe in einem Ablauf vor, passen je nach Bewegung und SID nur noch etwa 25 bis 55 Sekunden Bewegung hinein. Bei Bones ist es ungefähr doppelt so viel.
+
+#### Farbe der Figur und Verdoppeln
+
+- **Farbe der Figur** (Bones) und **Farben** (Low Poly) gelten für den ganzen Ablauf oder nur für einen Eintrag, je nachdem, was bei **Gilt für** steht. So kann die Figur vor hellen Farbstreifen dunkel sein und danach wieder hell.
+- Schwarz sieht man nur vor einem hellen Hintergrund. Die App weist darauf hin.
+- **Figur verdoppeln** wirkt wie im Hauptfenster, hier aber auch für einzelne Einträge. Kommt das Verdoppeln irgendwo im Ablauf vor, hat die Figur überall dieselbe, passende Größe.
 
 ### Eigene Effekte je Eintrag
 
-Jeder Eintrag im Ablauf kann seinen eigenen Hintergrund haben, zum Beispiel erst nur die Discokugel, dann Farbstreifen, im Refrain alles.
+Jeder Eintrag im Ablauf kann seinen eigenen Hintergrund haben, zum Beispiel erst nur die Discokugel, dann Farbstreifen, im Refrain den Farbtunnel mit verdoppelter Figur.
 
 1. Einen Eintrag im Ablauf anklicken, oder ihn unter **Hintergrund** bei **Gilt für** auswählen.
-2. Effekte, Verläufe, Tempo und Richtung einstellen. Ab der ersten Änderung hat der Eintrag eigene Effekte und bekommt den Stern **★**.
+2. Effekte, Verläufe, Tempo, Richtung, Figurfarbe und Verdoppeln einstellen. Ab der ersten Änderung hat der Eintrag eigene Effekte und bekommt den Stern **★**.
 3. Mit **Gilt für: ganzer Ablauf** kommst du zurück zu den gemeinsamen Effekten.
 
 - Die gemeinsamen Effekte gelten für alle Einträge ohne Stern.
 - Umgeschaltet wird, sobald der Übergang zu diesem Eintrag beginnt.
 - **zurücksetzen** löscht die eigenen Effekte eines Eintrags.
 - Beim Verschieben im Ablauf wandern die Effekte mit.
-- Jede weitere Zusammenstellung kostet nur wenige Bytes.
-- Takt, Texte, Figur und Übergang gelten immer für den ganzen Ablauf.
+- Jede weitere Zusammenstellung kostet nur wenige Bytes. Tunnel und Moiré-Ringe brauchen mehr, aber nur einmal.
+- Takt, Texte, Art und Größe der Figur und Übergang gelten immer für den ganzen Ablauf.
 
 ### Musik und Vorschau
 
@@ -234,18 +271,22 @@ Jeder Eintrag im Ablauf kann seinen eigenen Hintergrund haben, zum Beispiel erst
 Das kann Join nicht:
 
 - Bewegungen kürzen oder schneiden. Lege im Hauptfenster einen kürzeren Abschnitt fest und speichere die Daten neu.
-- Figur, Größe, Figurfarbe, Texte oder Musik mitten im Ablauf wechseln. Pro Eintrag lassen sich nur die Effekte im Hintergrund ändern.
+- Art und Größe der Figur, Texte oder Musik mitten im Ablauf wechseln. Pro Eintrag ändern sich nur die Effekte im Hintergrund, die Farbe der Figur und das Verdoppeln.
+- Lichtorgel, Puls, Regenbogen oder Farbstreifen zusammen mit Tunnel oder Moiré-Ringen zeigen (Tabelle unter **Hintergrund**).
+- Zwei Sorten fliegender Objekte gleichzeitig zeigen oder eigene Formen dafür laden.
+- Zwei oder drei Personen verdoppeln.
 - Verschiedene Übergänge je Eintrag einstellen.
 - Dateien mit unterschiedlich vielen Personen mischen.
 - Kleinbuchstaben und Umlaute in den Texten zeigen.
 - Eigene Bilder als Hintergrund laden.
+- In Version 1.0 die neuen Effekte zeigen, wenn dort ein Projekt aus dieser Version geöffnet wird. Ältere Projekte lassen sich hier ganz normal öffnen.
 - Mehr als ein SID in ein Programm packen.
 - Das Ergebnis als Video speichern. Dafür eignet sich die Aufnahme eines Emulators.
 
 ## Auf dem C64
 
 - Laden und mit `RUN` starten.
-- Feuer am Joystick in Port 2 hält die Figur an und lässt sie weiterlaufen. Die Musik spielt weiter.
+- Feuer am Joystick in Port 2 hält die Figur an und lässt sie weiterlaufen. Die Musik spielt weiter. Tanzt die Figur im Takt, wartet sie nach dem zweiten Druck kurz auf den passenden Schlag und bleibt so auch nach der Pause im Takt.
 - Läuft auf PAL und NTSC, auch mit Turbo, zum Beispiel auf dem Ultimate 64.
 - Der Speicher von `$0200` bis `$FFFF` ist belegt. Beenden geht nur mit Reset.
 
@@ -259,6 +300,10 @@ Das kann Join nicht:
 | Figur steht auf Zehenspitzen | „Füße flach“ einschalten |
 | Figur schwebt oder rutscht | „Gleicher Level“ einschalten |
 | Ruckelt auf dem C64 | kleinere Größe, 39 Polygone oder Bones, weniger Personen |
+| Figur ist nicht zu sehen | andere Figurfarbe wählen, Schwarz braucht einen hellen Hintergrund |
+| Ein Effekt lässt sich nicht anklicken | er passt nicht zu einem anderen, siehe **Was sich kombinieren lässt** |
+| Bewegung wirkt im Emulator leicht unruhig | Der C64 zeigt 50 Bilder je Sekunde, viele Monitore 60. Auf einem Monitor mit 50 oder 100 Hz ist es ruhig |
+| Video lässt sich unter Linux nicht öffnen | die GStreamer-Pakete für H.264 installieren, z. B. `gstreamer1.0-libav` |
 | Kein Emulator gefunden | VICE installieren und PRG-Dateien damit verknüpfen |
 
 Stürzt die App ab, findest du unter **Info** den Knopf **Protokoll zeigen**. Die Datei hilft beim Melden des Fehlers.

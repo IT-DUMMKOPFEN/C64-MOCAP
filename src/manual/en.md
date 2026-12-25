@@ -62,11 +62,12 @@ A frame tells the app where in the picture to look. Drag it with the mouse right
 - **Flat feet**: standing feet rest on the whole sole. Switch it off if the dancer really is on tiptoe.
 - **Even out camera zoom** (Bones): keeps the figure the same size when the camera zooms.
 - **mirror**: swaps left and right.
+- **Double the figure**: shows the same figure twice side by side, **twice the same** or **mirrored** as in a partner dance. The figure is made narrow enough for both to fit. This costs almost no computing time and no memory, but only works with one person.
 - **Size**: smaller figures run more smoothly.
 - **Height**: moves the figure up. At the far left it stands at the bottom, at the far right it touches the top. At full size there is hardly any room to move.
 - **Smoothing**: more smoothing calms jittery motion, less makes fast moves look crisper.
 - **Faces** (Low Poly): fine, or simpler and therefore smoother.
-- **Colours**: one of the C64 colours for Bones, four colour schemes for Low Poly.
+- **Colours**: one of the C64 colours for Bones, seven colour schemes for Low Poly. **Night**, **Dark red** and **Black** are dark and meant for bright backgrounds in Join.
 
 ### Frames per second
 
@@ -93,7 +94,7 @@ SIDs with their own interrupts (RSID), tunes for two or three SID chips, digi so
 ## Saving
 
 - **Save PRG**: the finished program for the C64.
-- **Save ACME source**: the complete player with all data, commented in the language of the app. It produces exactly the same PRG:
+- **Save ACME source**: the complete player with all data, commented in detail in the language of the app: structure, memory map, order of the interrupts and data formats are explained at the beginning of the file. It produces exactly the same PRG:
 
 ```
 acme -f cbm -o dance.prg dance.asm
@@ -180,39 +181,75 @@ Figure, size, height, colours and all other settings work as in the main window 
 
 ### Background
 
-All effects can be switched on one by one and combined. Without a tick the background stays black.
+The effects can be switched on one by one, and almost all of them can be combined. Whatever does not go together at the moment is greyed out and cannot be clicked, and the reason is shown below. With nothing selected the background stays black.
 
 | Effect | What happens | Speed |
 |---|---|---|
 | **Light organ** | three bars on the left, one per SID voice, mirrored on the right | costs about 7 % |
 | **Disco pulse** | the background lights up in dark colours to the beat | about 2 % |
-| **Mirror ball** | spots of light move behind the figure | about 10 % |
+| **Flying objects** | stars, hearts, floppy disks or a mirror ball fly around the figure | about 10 to 25 % |
 | **Rainbow figure** | colours run through the bones figure; low poly changes its colour mood to the beat | about 7 % |
 | **Colour stripes** | wide bars move behind the figure | about 12 % |
+| **Colour tunnel** | colours run through a round tunnel, the figure dances in front of it | about 15 % |
+| **Moiré rings** | two moving ring patterns overlap, the figure dances in front of them | more than half |
 
 - **Beat from the music**: the C64 listens to the third voice of the SID. If it plays too rarely or too densely, the app uses the measured tempo of the tune. **fixed** sets the tempo by hand, from 60 to 180 beats per minute. The beat applies to the whole sequence.
 - **Light organ**: voice 1 is on the outside, followed by voice 2 and voice 3. Each bar follows the volume of its voice. With a few SIDs the voices cannot be read, and then the bars jump at random to the beat. The line below the beat tells you which case applies.
-- **Direction** sets where the colour stripes move: **middle → outside**, **outside → middle**, **upwards** or **downwards**.
+- **Direction** sets where the colour stripes move: **middle → outside**, **outside → middle**, **upwards** or **downwards**. There are also four half directions, for example **middle → bottom**: the other half of the picture then stays black.
 - With Low Poly the rainbow figure has fixed colour moods. You choose a gradient only with Bones.
 - In front of colour stripes and pulse the rainbow figure only gets bright colours so that it stays visible. The colour stripes show exactly the colours of the chosen gradient. If a stripe has the same colour as the figure, the figure briefly disappears there: choose another figure colour or a darker gradient.
 - Ten stripes are visible at a time, so with **middle → outside** and **outside → middle** that makes five colours. Longer gradients move through bit by bit.
-- Together with colour stripes the disco pulse is only visible behind the texts.
+- The disco pulse only colours the area of the figure, it stays black behind the texts.
 - Everything together costs almost half of the frames per second. Two or three effects usually look best.
+
+#### What can be combined
+
+| Effect | goes with | does not go with |
+|---|---|---|
+| **Light organ** | pulse, rainbow, colour stripes, objects | tunnel and moiré |
+| **Disco pulse** | light organ, rainbow, objects | colour stripes, tunnel and moiré |
+| **Rainbow figure** | light organ, pulse, colour stripes, objects | tunnel and moiré |
+| **Colour stripes** | light organ, rainbow, objects | pulse, tunnel and moiré |
+| **Colour tunnel, moiré rings** | objects | all others, and not both at once |
+| **Flying objects** | everything, but only one kind at a time | – |
+
+Texts, figure colour and doubling go with every effect. Different entries of the sequence may use anything.
+
+#### Flying objects
+
+- **What**: mirror ball, pixel stars (single dots), filled stars, outlined stars, hearts or floppy disks. There are eight objects, a few less with large Bones heads and wide text.
+- **Direction**: horizontal, vertical, diagonal, as a **whirl** around the middle or **into hyperspace** and back out. For the whirl you also set the **Rotation**. The mirror ball has its own fixed movement.
+- **Speed**: eight steps. On the highest steps objects in whirl and hyperspace visibly jump.
+- **To the beat**: hearts grow and turn pink on the beat, stars and floppy disks flash white.
+- The objects fly behind the figure, in the tunnel in front of it.
+
+#### Colour tunnel and moiré rings
+
+- Both fill the whole area between the texts. **all gradients in turn** runs through all 13 sets of colours, without the tick you choose one gradient.
+- **Direction** and **Speed** apply to the colours. The rings themselves move at their own speed.
+- When you switch on the colour tunnel the figure turns black so that it stands out. You can choose any other colour afterwards. In front of the moiré rings a bright figure is usually easier to see.
+- Both need room in memory. If a Low Poly sequence uses the colour tunnel, the moiré rings and all gradients, only about 25 to 55 seconds of motion still fit, depending on the motion and the SID. With Bones it is about twice as much.
+
+#### Figure colour and doubling
+
+- **Figure colour** (Bones) and **Colours** (Low Poly) apply to the whole sequence or to one entry only, depending on what is set at **Applies to**. So the figure can be dark in front of bright colour stripes and bright again afterwards.
+- Black is only visible in front of a bright background. The app points this out.
+- **Double the figure** works as in the main window, but here for single entries too. If doubling appears anywhere in the sequence, the figure has the same, fitting size everywhere.
 
 ### Own effects for each entry
 
-Every entry in the sequence can have its own background, for example only the mirror ball first, then colour stripes, and everything in the chorus.
+Every entry in the sequence can have its own background, for example only the mirror ball first, then colour stripes, and the colour tunnel with a doubled figure in the chorus.
 
 1. Click an entry in the sequence, or choose it under **Background** at **Applies to**.
-2. Set effects, gradients, speed and direction. From the first change on the entry has its own effects and gets the star **★**.
+2. Set effects, gradients, speed, direction, figure colour and doubling. From the first change on the entry has its own effects and gets the star **★**.
 3. **Applies to: whole sequence** takes you back to the shared effects.
 
 - The shared effects apply to all entries without a star.
 - The effects switch as soon as the transition to that entry begins.
 - **reset** deletes the effects of an entry.
 - When you move an entry in the sequence, its effects move with it.
-- Every further combination takes only a few bytes.
-- Beat, texts, figure and transition always apply to the whole sequence.
+- Every further combination takes only a few bytes. Tunnel and moiré rings need more, but only once.
+- Beat, texts, kind and size of the figure and transition always apply to the whole sequence.
 
 ### Music and preview
 
@@ -234,18 +271,22 @@ Every entry in the sequence can have its own background, for example only the mi
 What Join cannot do:
 
 - Shorten or cut motions. Set a shorter section in the main window and save the data again.
-- Change figure, size, figure colour, texts or music in the middle of the sequence. Only the background effects can be set per entry.
+- Change the kind and size of the figure, texts or music in the middle of the sequence. Only the background effects, the figure colour and the doubling can be set per entry.
+- Show light organ, pulse, rainbow or colour stripes together with tunnel or moiré rings (table under **Background**).
+- Show two kinds of flying objects at once or load your own shapes for them.
+- Double two or three people.
 - Set different transitions for each entry.
 - Mix files with different numbers of people.
 - Show lower-case letters and umlauts in the texts.
 - Load your own pictures as background.
+- Show the new effects in version 1.0 when a project from this version is opened there. Older projects open here as usual.
 - Put more than one SID into a program.
 - Save the result as a video. Use the recording function of an emulator for that.
 
 ## On the C64
 
 - Load it and start it with `RUN`.
-- Fire on the joystick in port 2 pauses the figure and lets it continue. The music keeps playing.
+- Fire on the joystick in port 2 pauses the figure and lets it continue. The music keeps playing. If the figure dances to the beat, it waits a moment for the right beat after the second press, so it is still in time after the pause.
 - It runs on PAL and NTSC, and with turbo, for example on the Ultimate 64.
 - The memory from `$0200` to `$FFFF` is in use. The only way out is a reset.
 
@@ -259,6 +300,10 @@ What Join cannot do:
 | Figure stands on tiptoe | switch on “Flat feet” |
 | Figure floats or slides | switch on “Keep on floor” |
 | Jerky on the C64 | smaller size, 39 polygons or Bones, fewer people |
+| Figure cannot be seen | choose another figure colour, black needs a bright background |
+| An effect cannot be clicked | it does not go with another one, see **What can be combined** |
+| Movement looks slightly uneven in the emulator | The C64 shows 50 frames per second, many monitors 60. On a monitor with 50 or 100 Hz it is steady |
+| Video does not open on Linux | install the GStreamer packages for H.264, e.g. `gstreamer1.0-libav` |
 | No emulator found | install VICE and link PRG files to it |
 
 If the app crashes, you will find the button **Show log file** under **About**. The file helps when you report the bug.

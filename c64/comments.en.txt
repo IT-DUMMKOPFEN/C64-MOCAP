@@ -391,7 +391,7 @@ Takt: fester Takt oder Anschlag der dritten Stimme, dann der Hintergrund => beat
 Unterer Text: blinken (Farbe der Sprites) oder Farben laufen lassen => bottom text: blink (sprite colour) or let the colours run
 Y = 1: neu malen => Y = 1: repaint
 Zeichen A in Sprite t_jb, Spalte t_jc zeichnen, jede Zeile doppelt => draw character A into sprite t_jb, column t_jc, every row twice
-Zeile 64: oberer Text ist fertig. Lichtpunkte der Discokugel einstellen, => Line 64: the top text is finished. Set the light spots of the mirror ball,
+Zeile 63: oberer Text ist fertig. Lichtpunkte der Discokugel einstellen, => Line 63: the top text is finished. Set the light spots of the mirror ball,
 danach Stelle und Farben des oberen Texts fuer das naechste Bild => then position and colours of the top text for the next frame
 Zeile = 23 - Stufe => row = 23 - level
 ab jetzt zeichnet nur noch der Lauftext => from now on only the scroller draws
@@ -734,7 +734,7 @@ je Bild nur jedes zweite Sprite => only every other sprite per frame
 7 oder 6 => 7 or 6
 Zeile 234/235: Hintergrund unter der Figur wieder schwarz => line 234/235: background below the figure black again
 noch nicht zu sehen => not visible yet
-Im Interrupt 64: Ist es Zeit fuer den naechsten Schritt? Der Tunnel ist => In interrupt 64: is it time for the next step? The tunnel is faster
+Im Interrupt 63: Ist es Zeit fuer den naechsten Schritt? Der Tunnel ist => In interrupt 63: is it time for the next step? The tunnel is faster
 schneller als der Strahl und malt darum erst unter dem Bild (tmalen in irqu), => than the beam and therefore only paints below the picture (tmalen in irqu),
 Moire ist langsamer und laeuft gleich ab hier hinter ihm her => moire is slower and follows it right from here
 ohne Lauftext reicht das Bild bis Zeile 250 => without a scroller the picture reaches down to line 250

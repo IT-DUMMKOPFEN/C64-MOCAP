@@ -2214,7 +2214,7 @@ bu4     lda $ffff,x
         sta tlauf
         rts
 
-; Im Interrupt 64: Ist es Zeit fuer den naechsten Schritt? Der Tunnel ist
+; Im Interrupt 63: Ist es Zeit fuer den naechsten Schritt? Der Tunnel ist
 ; schneller als der Strahl und malt darum erst unter dem Bild (tmalen in irqu),
 ; Moire ist langsamer und laeuft gleich ab hier hinter ihm her
 ttakt   lda tlauf
@@ -2577,7 +2577,7 @@ lz3     sta $cc00,x
 lz4     sta $cc00
         rts
 ;@REGEN@
-; Zeile 64: oberer Text ist fertig. Lichtpunkte der Discokugel einstellen,
+; Zeile 63: oberer Text ist fertig. Lichtpunkte der Discokugel einstellen,
 ; danach Stelle und Farben des oberen Texts fuer das naechste Bild
 irqm    pha
         txa
@@ -3504,7 +3504,7 @@ clpage  lda tmp2
         beq clfirst
         lda tmp2
 ''')
-    r('irq3    +split d018a, irq1, 122, 0 ','irq3    +split d018a, irqm, 64, 0 ')
+    r('irq3    +split d018a, irq1, 122, 0 ','irq3    +split d018a, irqm, 63, 0 ')
     i=t.index('irq0    pha');k='        lda shown\n';j=t.index(k,i);t=t[:j]+'''        lda umreq               ; Bild, Farben und Effekte zugleich umschalten
         beq +
         lda swnext

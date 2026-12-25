@@ -91,7 +91,7 @@
 ;   Zeile 254  irq0  Puffer tauschen, neue Effekte (SZENE), Takt
 ;                    (TAKT), Zeit, Joystick, Musik
 ;   Zeile  36  irq3  Sprites fuer oberen Text und Koepfe (OBEN)
-;   Zeile  64  irqm  Hintergrund unter dem oberen Text, Sprites der
+;   Zeile  63  irqm  Hintergrund unter dem oberen Text, Sprites der
 ;                    fliegenden Objekte, oberer Text (PEND, TFARB),
 ;                    Moire (TTAKT)
 ;   Zeile 121  irq1  Zeichensatz des mittleren Drittels, Lauftext
@@ -1953,7 +1953,7 @@ spl2    sta $d021
 }
 irq1    +split d018b, irq2, 185, 122
 irq2    +split d018c, irqt, 216, 186
-irq3    +split d018a, irqm, 64, 0          ; oberer Rand: weitere Gelegenheit
+irq3    +split d018a, irqm, 63, 0          ; oberer Rand: weitere Gelegenheit
 
 ; ============================================================
 ;  Tabellen
@@ -4447,7 +4447,7 @@ bu4     lda $ffff,x
         sta tlauf
         rts
 
-; Im Interrupt 64: Ist es Zeit fuer den naechsten Schritt? Der Tunnel ist
+; Im Interrupt 63: Ist es Zeit fuer den naechsten Schritt? Der Tunnel ist
 ; schneller als der Strahl und malt darum erst unter dem Bild (tmalen in irqu),
 ; Moire ist langsamer und laeuft gleich ab hier hinter ihm her
 ttakt   lda tlauf
@@ -4854,7 +4854,7 @@ rg2     sta $d800,x
         dec t_jn
         bne rg1
 rgx     rts
-; Zeile 64: oberer Text ist fertig. Lichtpunkte der Discokugel einstellen,
+; Zeile 63: oberer Text ist fertig. Lichtpunkte der Discokugel einstellen,
 ; danach Stelle und Farben des oberen Texts fuer das naechste Bild
 irqm    pha
         txa

@@ -240,7 +240,6 @@
 :fbeweg     ein Schritt des Flugs
 :fort       Ort, Groesse, Form und Farbe eines Objekts
 :fcos       Entfernung * Cosinus, mit addierten Logarithmen
-:flugs      Sprites auf das zweite Objekt umschalten
 ;  Tunnel und Moire
 :vorher     vor dem Zeichnen: braucht ein Eintrag eine andere Art?
 :umsch      nach dem Zeichnen: Bild zeigen
@@ -296,17 +295,19 @@
 ;    1 = Moire, 14 1 = rueckwaerts, 15-16 Tempo der beiden
 ;    Mittelpunkte, 17 Anzahl Tiefen - 1
 ;
-;  FLIEGENDE OBJEKTE: Ein Flugplan hat 104 Bytes, erst 8 allgemeine,
-;  dann 12 Listen mit einem Byte je Sprite:
+;  FLIEGENDE OBJEKTE: 8 Sprites mit je einem Objekt. Ein Flugplan hat
+;  80 Bytes, erst 8 allgemeine, dann 9 Listen mit einem Byte je Sprite:
 ;    0  0 = Discokugel, 1 = geradeaus, 2 = Kreisbahn
 ;    1  0 = drehen, 1 = Herzschlag im Takt, 2 = feste Form
-;    2  Schalter: 1 am Rand klein, 2 zweites Objekt, 4 Schub auf dem
-;       Schlag, 8 nach innen
+;    2  Schalter: 1 am Rand klein, 8 nach innen
 ;    3  Anzahl Formen, 4-5 ihre Adresse, 6 Zeile der Mitte
 ;    8  Farbe, dann Ort x (2 Bytes), y, Tempo x (3 Bytes),
-;       Tempo y (2 Bytes), Abstand zum zweiten Objekt (3 Bytes)
-;  Jedes Sprite zeigt zwei Objekte je Bild, wenn dazwischen genug Platz
-;  ist. Das zweite wird in Zeile 121 oder 185 eingetragen.
+;       Tempo y (2 Bytes). Die Tempi gelten fuer vier Bilder.
+;  Je Bild bekommen zwei der Sprites ein neues Ziel, vier Bilder weit
+;  (fort). Dorthin gleiten alle mit Bruchteilen von Pixeln, so bewegt
+;  sich jedes Objekt in jedem Bild gleichmaessig. Geradeaus gibt
+;  es nur ganze Pixel je Bild, alles andere wuerde ruckeln. Auf dem
+;  Schlag werden Herzen gross und rosa, alles andere blitzt weiss auf.
 ;
 ;  TUNNEL: Jede Zelle hat eine Tiefe von 0 bis 12. Ihre Farbe ist
 ;        Verlauf[Zeiger + Tiefe]

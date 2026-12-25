@@ -46,6 +46,27 @@ for (const [name, np, o, top, bottom, tfx, bfx, bg, more = {}] of [['join1', 1, 
   // Posen für den Vergleich mit dem 6502-Kern (test/players.sh)
   { const poly = enc.kind === 'poly', n = Math.min(1800, J.ticks - J.rest), rec = s.NC + (poly ? 3 * np : 0), b = new Uint8Array(4 + n * rec); b.set([s.NC, rec, enc.k]); for (let i = 0; i < n; i++) { const w = s.at(i); w.v.forEach((v, c) => b[4 + i * rec + c] = v & 255); if (poly) for (let p = 0; p < np; p++) b.set(enc.stream.subarray(w.i * s.FB + p * 23 + 20, w.i * s.FB + p * 23 + 23), 4 + i * rec + s.NC + 3 * p); } fs.writeFileSync(out + '/' + name + '.pose', b); }
   const [a, b] = feet(enc); ok((!top || a >= 8) && (!bottom || b < 175), name + ': Figur lässt Platz für die Texte, Zeilen ' + a + ' bis ' + b); if (np === 3) ok(enc.join.texts.top.length === (tfx ? 13 : 15), 'oberer Text auf ' + enc.join.texts.top.length + ' Zeichen begrenzt'); }
+// Version 1.1: jeder neue Effekt in beiden Playern. Der 6502-Kern muss die Objekte genau dort zeigen, wo die Vorschau sie zeigt
+const Obj = require(A + '/objects.js');
+for (const kind of ['bones', 'poly']) {
+  const c1 = Motion.unpack(Motion.pack(clip('n', 5, 0, 1))), sc = [{ start: 0, end: c1.sections[0].end, aspect: c1.aspect, clip: 0 }], S = c1.sections[0].people.flatMap((P, per) => P.map(q => ({ ...q, sec: 0, per })));
+  const L = Core.tplName(kind, 1, true), lf = R + '/c64/build/' + L + '.txt', labs = fs.existsSync(lf) && fs.readFileSync(lf, 'utf8'), lab = n => parseInt(labs.match(new RegExp('\\t' + n + '\\s+= \\$([0-9a-f]+)'))[1], 16);
+  const build = (name, bg, more = {}) => check(name, S, { ...base(1), kind, sections: sc, sid, join: { n: 1, order: [[0, 1]], bg, bottom: { text: 'TEXT', color: 1, speed: 1 }, ...more } }).enc;
+  const load = name => { const prg = fs.readFileSync(out + '/' + name + '.prg').subarray(2), c = new Sid.Cpu(0x801, 0x801 + prg.length); c.m.set(prg, 0x801); return c; };
+  const dark = kind === 'poly' ? { theme: 'schwarz' } : { color: 0 };
+  build('neu-tunnel-' + kind, { tunnel: { ...g('mblue', 'dither4'), dir: 'out' }, dbl: 'mirror', ...dark }); build('neu-moire-' + kind, { tunnel: { ...g('mred', 'plain'), kind: 'moire', dir: 'in' } });
+  build('neu-streifen-' + kind, { stripes: { ...g('mpurple', 'plain'), dir: 'cup' }, pulse: true, dbl: 'plain' });
+  let bad = 0, n = 0, jerk = 0; for (const [k, dir] of [['dots', 'left'], ['stars', 'right'], ['rings', 'ne'], ['hearts', 'down'], ['discs', 'whirlin'], ['dots', 'hyperout']]) {
+    if (!Obj.KINDS.includes(k)) { ok(false, 'Objekt ' + k + ' fehlt'); continue; } const enc = build('neu-' + k + '-' + kind, { fly: { kind: k, dir, speed: 4, spin: 'left' } }); if (!labs) continue; n++;
+    const c = load('neu-' + k + '-' + kind), m = c.m, st = enc.join.scene, F = new Obj.Flight(st.list[0].plan, st.first, true); c.call(lab('einr'), 0, 1e6); m[lab('swreq')] = 1; c.call(lab('szene'), 0, 1e5); let last = null, was = 0;
+    for (let i = 0; i < 300; i++) { const hit = i % 23 === 7; m[lab('trig')] = hit ? 1 : 0; c.cyc = 0; if (!c.call(lab('fliegen'), 0, 1e5)) { bad = 999; break; } const w = F.load; F.step(hit); if (w) continue;
+      for (let x = st.first; x < 8; x++) { const q = F.show[x], v = a => m[lab(a) + x]; if (q.x === undefined) continue; if (q.y === 255 ? v('spy') !== 255 : v('spx') !== (q.x & 255) || v('spy') !== q.y || v('spp') !== m[lab('fpv') + q.f] || v('spc') !== q.c) bad++; }
+if (dir === 'left') { const q = F.show[7]; if (was && q.y !== 255) jerk = Math.max(jerk, Math.abs(q.x - was - (last === null ? q.x - was : last))); last = was && q.y !== 255 ? q.x - was : null; was = q.y === 255 ? 0 : q.x; } } }
+  if (n) { ok(!bad, kind + ': ' + n + ' fliegende Objekte auf dem C64 wie in der Vorschau' + (bad ? ', falsch ' + bad : '')); ok(jerk === 0, kind + ': seitlicher Flug ohne Ruckeln'); }
+  // Pause: die Figur wartet immer ein ganzes Vielfaches des Taktes
+  if (labs) { const c = load('neu-dots-' + kind), m = c.m; c.call(lab('einr'), 0, 1e6); const at = m[lab('e_bl')] | m[lab('e_bl') + 1] << 8, P = at / 256; let worst = 0; for (const len of [1, 10, 37, 100, 333]) { m[lab('pzl')] = m[lab('pzh')] = 0; m[lab('paused')] = 1; let i = 0; for (; i < 2000 && m[lab('paused')]; i++) { if (i === len) m[lab('paused')] = 2; c.call(lab('pausz'), 0, 1e4); } worst = Math.max(worst, i < 2000 ? Math.abs(i / P - Math.round(i / P)) * P : 999); }
+    ok(at && worst < 1.01, kind + ': Pause endet auf dem Takt (' + P.toFixed(2) + ' Bilder), größte Abweichung ' + worst.toFixed(2)); }
+}
 try { Core.make(person(900, 0).slice(0, 25 * 900), { np: 1, kind: 'poly', fast: 0, sections: [{ start: 0, end: 900 }], aspect: 16 / 9, smooth: .045, level: true, flat: true, sexes: ['m'], sex: 'm', theme: 'grau', size: 1, tpl: T.poly.length }); ok(false, 'zu lange Szene wird abgelehnt'); } catch (e) { ok(e.key === 'long', 'zu lange Szene wird abgelehnt: ' + I.make('de')('e_' + e.key, e.vars)); }
 // Texte: jeder benutzte Schlüssel ist vorhanden, jede Fassung vollständig
 const used = new Set(), src = ['ui.js', 'main.js', 'index.html', 'core.js', 'sid.js', 'join.js', 'join.html', 'data.js', 'rhythm.js', 'project.js', 'charset.js'].map(f => fs.readFileSync(A + '/' + f, 'utf8')).join('\n');

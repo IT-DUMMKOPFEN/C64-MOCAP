@@ -123,7 +123,7 @@ const HALF = [4, 3, 2, 1, 0, 0, 1, 2, 3, 4], FLOW = { up: f => f, down: f => 9 -
 const GLIDE = Array.from({ length: 64 }, (_, n) => n ? Math.min(255, Math.floor(256 * 1.7 / (n + .7) + .5)) : 0);
 const wrap = (a, n) => a.concat(Array.from({ length: n }, (_, i) => a[i % a.length]));
 // gemessen in VICE: was Texte und Effekte an Tempo kosten
-const sceneCost = j => (j.texts.any ? .86 : .93) * [1, 2, 4, 8, 16, 32].reduce((a, f, i) => a * (1 - (1 - [.93, .98, .91, .93, .9, .91][i]) * j.scene.map.filter(q => j.scene.list[q].fl & f).length / j.scene.map.length), 1) * j.scene.map.reduce((a, q) => { const l = j.scene.list[q]; return a + (l.moire ? .55 : 1) * (l.plan && l.plan[0] ? .66 : 1); }, 0) / j.scene.map.length * (j.texts.top && j.texts.tf.m === 2 ? .97 : 1) * (j.texts.low && j.texts.bf.m === 2 ? .98 : 1);
+const sceneCost = j => (j.texts.any ? .86 : .93) * [1, 2, 4, 8, 16, 32].reduce((a, f, i) => a * (1 - (1 - [.93, .98, .91, .93, .9, .91][i]) * j.scene.map.filter(q => j.scene.list[q].fl & f).length / j.scene.map.length), 1) * j.scene.map.reduce((a, q) => { const l = j.scene.list[q]; return a + (l.moire ? .55 : 1) * (l.plan && l.plan[0] ? .8 : 1); }, 0) / j.scene.map.length * (j.texts.top && j.texts.tf.m === 2 ? .97 : 1) * (j.texts.low && j.texts.bf.m === 2 ? .98 : 1);
 function textFx(x, color) { const f = x && x.fx || {}, m = MODE[f.mode] || 0, s = Math.max(1, Math.min(8, f.speed || 4)); if (!m) return { m, inc: 0, n: 1, tab: [] };
   if (f.mode === 'blink') return { m, inc: Math.min(255, Math.round(256 / BLINK[s])), n: 2, tab: [color, 0] };
   let g = Gradients.bar(f.ramp, f.pattern); if (m === 2) g = g.map(c => c || g[0]); return { m, inc: STEP[s], n: g.length, tab: m === 2 ? wrap(g, 39) : g }; }

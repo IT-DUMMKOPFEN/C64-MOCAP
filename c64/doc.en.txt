@@ -236,7 +236,6 @@
 :fbeweg     one step of flight
 :fort       position, size, shape and colour of one object
 :fcos       distance * cosine, by adding logarithms
-:flugs      switch the sprites over to the second object
 ;  tunnel and moire
 :vorher     before drawing: does a new entry need another way to draw?
 :umsch      after drawing: show the picture
@@ -291,17 +290,19 @@
 ;    11 colours per step, 12 frames per step, 13 0 = tunnel 1 = moire,
 ;    14 1 = backwards, 15-16 speed of the two centres, 17 depths - 1
 ;
-;  FLYING OBJECTS: a flight plan has 104 bytes, 8 general ones and
-;  then 12 lists with one byte for each sprite:
+;  FLYING OBJECTS: 8 sprites, one object each. A flight plan has 80
+;  bytes, 8 general ones and then 9 lists with one byte per sprite:
 ;    0  0 = mirror ball, 1 = straight on, 2 = circle
 ;    1  0 = rotate, 1 = pulse on the beat, 2 = fixed shape
-;    2  switches: 1 small at the edges, 2 second object, 4 push on the
-;       beat, 8 inwards
+;    2  switches: 1 small at the edges, 8 inwards
 ;    3  number of shapes, 4-5 their address, 6 centre line
 ;    8  colour, then position x (2 bytes), y, speed x (3 bytes),
-;       speed y (2 bytes), distance to the second object (3 bytes)
-;  Each sprite shows two objects per frame if there is enough room
-;  between them. The second one is entered at line 121 or 185.
+;       speed y (2 bytes). The speeds are meant for four frames.
+;  In each frame two of the sprites get a new target, four frames
+;  ahead (fort). All of them glide there with fractions of a pixel, so
+;  each object moves evenly in every frame. Straight flight only uses
+;  whole pixels per frame, anything else would judder. On the beat hearts
+;  turn pink and large, everything else flashes white.
 ;
 ;  TUNNEL: each of the cells has a depth 0-12. The colour of a cell is
 ;        gradient[pointer + depth]

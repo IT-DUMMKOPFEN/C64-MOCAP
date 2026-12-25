@@ -2,7 +2,7 @@
 (function (root) {
 'use strict';
 const KINDS = ['ball', 'dots', 'stars', 'rings', 'hearts', 'discs'], ROUTES = ['down', 'up', 'right', 'left', 'whirlout', 'whirlin', 'hyperout', 'hyperin', 'ne', 'nw', 'se', 'sw'];
-const PXF = [0, .3, .5, .8, 1.2, 1.7, 2.3, 3.1, 4.2], TURN = [0, 520, 400, 300, 220, 160, 115, 80, 56]; // Pixel je Bild, Bilder für einen Weg aus der Mitte
+const LANES = [0, [.5], [.5, 1], [1], [1, 2], [2, 1, 3], [2, 3], [3, 4, 2], [4, 5, 3]], TURN = [0, 520, 400, 300, 220, 160, 115, 80, 56]; // Pixel je Bild, Bilder für einen Weg aus der Mitte
 // ---------- Formen: 8 Sprites, 0-3 groß, 4-5 mittel, 6 klein, 7 winzig ----------
 const sprite = f => { const b = new Uint8Array(64); for (let y = 0; y < 21; y++) for (let x = 0; x < 24; x++) if (f(x, y)) b[y*3 + (x >> 3)] |= 128 >> (x & 7); return b; };
 // Fläche: Pixel ist gesetzt, wenn mehr als die Hälfte von 16 Proben innen liegt
@@ -21,45 +21,44 @@ const deg = Math.PI / 180, SHAPES = {
   discs: [...[-14, 0, 14, 0].map(a => area(disc(1.08, a * deg))), area(disc(.76, -10 * deg)), area(disc(.76, 10 * deg)), area(disc(.5, 0)), (x, y) => x > 8 && x < 15 && y > 6 && y < 13 && !(x === 11 && y === 9)]
 }, made = {};
 const shapes = kind => made[kind] || (made[kind] = Uint8Array.from(SHAPES[kind].flatMap(f => Array.from(sprite(f)))));
-// ---------- Flugplan: 144 Bytes, siehe fplan im Player ----------
+// ---------- Flugplan: 80 Bytes, siehe fplan im Player ----------
 const COL = { dots: [1, 15, 12, 1, 15, 11, 1, 12], stars: [7, 1, 7, 15, 7, 8, 13, 7], rings: [7, 14, 1, 13, 7, 3, 15, 10], hearts: [2, 2, 2, 2, 2, 2, 2, 2], discs: [14, 15, 12, 3, 14, 13, 15, 10] };
 const YTOP = 78, bottom = low => low ? 195 : 230; // Bereich für die obere linke Ecke der Sprites
 function plan(o, low) {
-  const kind = KINDS.includes(o.kind) ? o.kind : 'ball', p = new Uint8Array(144); if (kind === 'ball') { p[3] = 3; return p; }
-  const slow = () => { for (let i = 0; i < 8; i++) { const w = (a, b) => (p[a + i] | p[b + i] << 8) << 16 >> 16, x = w(40, 48) >> 1, y = w(64, 72) >> 1; set(80, i, x); set(88, i, x >> 8); set(96, i, x < 0 ? 255 : 0); set(104, i, y); set(112, i, y >> 8); } return p; }; // halbes Tempo für den Schub im Takt
+  const kind = KINDS.includes(o.kind) ? o.kind : 'ball', p = new Uint8Array(80); if (kind === 'ball') { p[3] = 3; return p; }
   const set = (at, i, v) => { p[at + i] = v & 255; }, s = Math.max(1, Math.min(8, o.speed || 4)), yb = bottom(low), dots = kind === 'dots', way = ROUTES.includes(o.dir) ? o.dir : 'right'; p[1] = kind === 'hearts' ? 1 : dots ? 2 : 0; p[3] = 8; COL[kind].forEach((c, i) => p[8 + i] = c);
-  if (/^(whirl|hyper)/.test(way)) { const inward = way.endsWith('in'), T = TURN[s], vl = Math.round(131072 / T) * (inward ? -1 : 1), va = way.startsWith('whirl') ? Math.round(131072 * 1.2 / T) * (o.spin === 'left' ? -1 : 1) : 0; p[0] = 2; p[2] = (dots ? 2 : 0) | 4 | (inward ? 8 : 0); p[6] = Math.round((YTOP + yb) / 2) - 1;
-    for (let i = 0; i < 8; i++) { set(16, i, inward ? 40 + i * 27 : i * 32); set(32, i, i * 97 + 20); set(40, i, vl); set(48, i, vl >> 8); set(64, i, va); set(72, i, va >> 8); } return slow(); }
-  const F = dots ? [1, .72, 1.3, .85, 1.15, .64, 1.45, .93] : [1, .85, 1.15, .92, 1.1, .8, 1.2, .97], [dx, dy] = { down: [0, .8], up: [0, -.8], right: [1, 0], left: [-1, 0], ne: [.85, -.55], nw: [-.85, -.55], se: [.85, .55], sw: [-.85, .55] }[way]; p[0] = 1; p[2] = 2 | (dy ? 1 : 0) | (kind === 'hearts' ? 0 : 4);
-  for (let i = 0; i < 8; i++) { const vx = Math.round(PXF[s] * F[i] * dx * 512), vy = Math.round(PXF[s] * F[i] * dy * 512), k = i * 3 % 8, q = i * 5 % 8, x = dy ? 30 + k * 37 : i * 46 + 9, a = dy ? 48 + i * 23 : 79 + Math.floor(k * 2.9), b = dy ? 0 : 145 + Math.floor(q * (yb - 147) / 7), ox = dy ? 111 + q * 19 : 184 + (i & 1 ? 31 : -23);
-    set(16, i, x); set(24, i, x >> 8); set(32, i, a); set(40, i, vx); set(48, i, vx >> 8); set(56, i, vx < 0 ? 255 : 0); set(64, i, vy); set(72, i, vy >> 8); set(120, i, ox); set(128, i, ox >> 8); set(136, i, dy ? 98 : b - a); }
-  return slow();
+  if (/^(whirl|hyper)/.test(way)) { const inward = way.endsWith('in'), T = TURN[s], vl = Math.round(262144 / T) * (inward ? -1 : 1), va = way.startsWith('whirl') ? Math.round(262144 * 1.2 / T) * (o.spin === 'left' ? -1 : 1) : 0; p[0] = 2; p[2] = inward ? 8 : 0; p[6] = Math.round((YTOP + yb) / 2) - 1;
+    for (let i = 0; i < 8; i++) { set(16, i, inward ? 40 + i * 27 : i * 32); set(32, i, i * 97 + 20); set(40, i, vl); set(48, i, vl >> 8); set(64, i, va); set(72, i, va >> 8); } return p; }
+  // Geradeaus nur ganze Pixel je Bild (oder ein Pixel in zwei Bildern), sonst ruckelt es
+  const [dx, dy] = { down: [0, 1], up: [0, -1], right: [1, 0], left: [-1, 0], ne: [1, -1], nw: [-1, -1], se: [1, 1], sw: [-1, 1] }[way]; p[0] = 1; p[2] = dy ? 1 : 0;
+  for (let i = 0; i < 8; i++) { const v = LANES[s][i % LANES[s].length], w = dx && v > 1 ? Math.round(v * .65) : v, vx = dx * v * 1024, vy = dy * w * 1024, k = i * 3 % 8, x = dy ? 30 + k * 37 : i * 46 + 9, y = dy ? 48 + i * 23 : 80 + Math.floor(k * (yb - 102) / 7);
+    set(16, i, x); set(24, i, x >> 8); set(32, i, y); set(40, i, vx); set(48, i, vx >> 8); set(56, i, vx < 0 ? 255 : 0); set(64, i, vy); set(72, i, vy >> 8); }
+  return p;
 }
 // Entfernung und Winkel mit Logarithmen: r * |cos w| = EXP[log r - LOG[w]]
 const EXP = Uint8Array.from({ length: 256 }, (_, i) => i ? Math.round(3 * 2 ** (i / 42)) : 0), LOG = Uint8Array.from({ length: 256 }, (_, i) => Math.min(255, Math.round(-42 * Math.log2(Math.max(1e-9, Math.abs(Math.cos(i * Math.PI / 128)))))));
 const GREY = [11, 12, 15, 1];
 // Dieselbe Rechnung wie flieg im Player, für die Vorschau
 class Flight {
-  constructor(p, first, low) { this.p = p; this.first = first; this.yb = bottom(low); this.fx = new Array(8).fill(0); this.fy = new Array(8).fill(0); this.xm = [...p.subarray(16, 24)]; this.xh = [...p.subarray(24, 32)]; this.ym = [...p.subarray(32, 40)]; this.time = this.hb = this.hc = this.bo = 0; this.go = 7; this.show = Array.from({ length: 8 }, () => ({ y: 255, sw: 0 })); this.last = Array.from({ length: 8 }, () => [0, 0]); this.load = p[3]; this.list = []; }
+  constructor(p, first, low) { this.p = p; this.first = first; this.yb = bottom(low); this.fx = new Array(8).fill(0); this.fy = new Array(8).fill(0); this.xm = [...p.subarray(16, 24)]; this.xh = [...p.subarray(24, 32)]; this.ym = [...p.subarray(32, 40)]; this.time = this.hb = this.hc = 0; this.go = 3; this.show = Array.from({ length: 8 }, () => ({ y: 255 })); this.last = Array.from({ length: 8 }, () => [0, 255]); this.load = p[3]; this.list = []; }
   fresh(x) { this.xm[x] = this.p[2] & 8 ? 255 : 0; this.ym[x] = this.ym[x] + 97 & 255; }
-  move(o = 0) { const p = this.p; for (let x = this.go; x >= this.first; x -= 2) { const s16 = (a, b) => (p[a + x] | p[b + x] << 8) << 16 >> 16;
-      if (p[0] === 1) { let v = (this.xh[x] << 16 | this.xm[x] << 8 | this.fx[x]) + s16(40 + o, 48 + o); if (v < 0) v += 368 * 256; else if (v >= 368 * 256) v -= 368 * 256; this.fx[x] = v & 255; this.xm[x] = v >> 8 & 255; this.xh[x] = v >> 16; let y = (this.ym[x] << 8 | this.fy[x]) + s16(64 + o, 72 + o); this.fy[x] = y & 255; y >>= 8; if (y < 46) y += 188; else if (y >= 234) y -= 188; this.ym[x] = y; }
-      else { const a = (this.ym[x] << 8 | this.fy[x]) + s16(64 + o, 72 + o) & 65535; this.fy[x] = a & 255; this.ym[x] = a >> 8; const l = (this.xm[x] << 8 | this.fx[x]) + s16(40 + o, 48 + o); this.fx[x] = l & 255; this.xm[x] = l >> 8 & 255; if (p[2] & 8 ? this.xm[x] < 24 : l > 65535) this.fresh(x); } } }
+  move(x) { const p = this.p, s16 = (a, b) => (p[a + x] | p[b + x] << 8) << 16 >> 16;
+    if (p[0] === 1) { let v = (this.xh[x] << 16 | this.xm[x] << 8 | this.fx[x]) + s16(40, 48); if (v < 0) v += 368 * 256; else if (v >= 368 * 256) v -= 368 * 256; this.fx[x] = v & 255; this.xm[x] = v >> 8 & 255; this.xh[x] = v >> 16; if (!(p[2] & 1)) return; let y = (this.ym[x] << 8 | this.fy[x]) + s16(64, 72); this.fy[x] = y & 255; y >>= 8; if (y < 46) y += 188; else if (y >= 234) y -= 188; this.ym[x] = y; }
+    else { const a = (this.ym[x] << 8 | this.fy[x]) + s16(64, 72) & 65535; this.fy[x] = a & 255; this.ym[x] = a >> 8; const l = (this.xm[x] << 8 | this.fx[x]) + s16(40, 48); this.fx[x] = l & 255; this.xm[x] = l >> 8 & 255; if (p[2] & 8 ? this.xm[x] < 24 : l > 65535) this.fresh(x); } }
   cos(x, w) { const d = this.xm[x] - LOG[w]; return EXP[d < 0 ? 0 : d] * (w + 64 & 128 ? -1 : 1); }
   size(x, y) { const p = this.p, b = this.yb; if (p[0] === 2) return this.xm[x] >> 6; if (!(p[2] & 1)) return 3; return y < 82 || y >= b - 5 ? 0 : y < 87 || y >= b - 10 ? 1 : y < 94 || y >= b - 17 ? 2 : 3; }
   form(x, y) { const g = this.gr = this.size(x, y), a = this.p[1]; if (g < 2) return g ? 6 : 7; const f = a === 1 ? g === 3 ? this.hb : this.hb >> 1 : a === 2 ? x : (this.time >> 2) + x; return g === 3 ? f & 3 : 4 + (f & 1); }
-  // Liste der sichtbaren Objekte: { x, y, f: Form, c: Farbe } in Sprite-Koordinaten
-  step(trig) { const p = this.p; this.hit = this.hit || trig; if (this.load) { this.load--; return; } this.time = this.time + 1 & 255; if (this.hit) { this.hit = false; this.hb = this.hc = 3; this.bo = 8; } else if (this.hb && !--this.hc) { this.hc = 3; this.hb--; } this.move(); if (p[2] & 4 && this.bo) { this.bo--; this.move(40); }
-    const half = d => { d = d << 24 >> 24; return d > 15 || d < -15 ? 0 : d >> 1; }; const lim = y => y < YTOP || y >= this.yb ? 255 : y;
-    for (let x = this.go; x >= this.first; x -= 2) { let ax, ay, bx = 0, by = 255;
-      if (p[0] === 1) { ax = this.xh[x] << 8 | this.xm[x]; ay = this.ym[x]; if (p[2] & 2) { bx = (ax + (p[120 + x] | p[128 + x] << 8)) % 368; by = ay + p[136 + x]; if (by >= 234) by -= 188; } }
-      else { ax = 172 + this.cos(x, this.ym[x]); ay = p[6] + this.cos(x, this.ym[x] - 64 & 255); if (ax < 0 || ax >= 344 || ay < YTOP || ay >= this.yb) { ay = 255; if (!(p[2] & 8)) this.fresh(x); } else if (p[2] & 2) { bx = 344 - ax; by = 2 * p[6] - ay; } }
-      let dx = half(ax - this.last[x][0]), dy = half(ay - this.last[x][1]), ex = p[0] === 2 ? -dx : dx, ey = p[0] === 2 ? -dy : dy; this.last[x] = [ax, ay];
-      ay = lim(ay); by = lim(by); if (by < ay) { [ax, bx] = [bx, ax]; [ay, by] = [by, ay]; [dx, ex] = [ex, dx]; [dy, ey] = [ey, dy]; } const sw = by === 255 ? 0 : ay < 100 && by >= 144 ? 1 : ay >= 100 && ay < 162 && by >= 204 ? 2 : 0, f = this.form(x, ay), g = sw ? this.form(x, by) : 0, c = p[1] === 1 && this.hb >= 2 ? 10 : p[1] === 2 && p[0] === 2 ? GREY[this.gr] : p[8 + x];
-      this.show[x] = { x: ax, y: ay, f, sw, X: bx, Y: by, g, c, dx, dy, ex, ey }; }
-    // die anderen Sprites rücken den halben Weg nach
-    this.go ^= 1; for (let x = this.go; x >= this.first; x -= 2) { const q = this.show[x]; if (q.y === 255) continue; q.x += q.dx; q.y += q.dy; if (q.sw) { q.X += q.ex; q.Y += q.ey; } }
-    this.list = this.show.flatMap(q => q.y === 255 ? [] : q.sw ? [{ x: q.x, y: q.y, f: q.f, c: q.c }, { x: q.X, y: q.Y, f: q.g, c: q.c }] : [{ x: q.x, y: q.y, f: q.f, c: q.c }]); }
+  // list: sichtbare Objekte { x, y, f: Form, c: Farbe } in Sprite-Koordinaten. Je Bild bekommen zwei Sprites ein neues Ziel, vier Bilder weit; dorthin gleiten alle mit Nachkommastellen
+  step(trig) { const p = this.p; this.hit = this.hit || trig; if (this.load) { this.load--; return; } this.time = this.time + 1 & 255; if (this.hit) { this.hit = false; this.hb = 3; this.hc = 4; for (const q of this.show) q.c = p[1] === 1 ? 10 : 1; } else if (this.hb && !--this.hc) { this.hc = 4; this.hb--; }
+    for (const x of [this.go, this.go + 4]) { if (x < this.first) continue; this.move(x); let ax, ay;
+      if (p[0] === 1) { ax = this.xh[x] << 8 | this.xm[x]; ay = this.ym[x]; }
+      else { ax = 172 + this.cos(x, this.ym[x]); ay = p[6] + this.cos(x, this.ym[x] - 64 & 255); if (ax < 0 || ax >= 344 || ay < YTOP || ay >= this.yb) { ay = 255; if (!(p[2] & 8)) this.fresh(x); } }
+      if (ay < YTOP || ay >= this.yb) ay = 255; const [lx, ly] = this.last[x]; this.last[x] = [ax, ay];
+      const f = this.form(x, ay), c = this.hb >= 2 ? p[1] === 1 ? 10 : 1 : p[1] === 2 && p[0] === 2 ? GREY[this.gr] : p[8 + x];
+      const dx = ax - lx << 24 >> 24, dy = ay - ly << 24 >> 24, on = ly !== 255 && ay !== 255 && (p[0] === 2 || dx < 64 && dx > -64);
+      this.show[x] = { X: lx * 256, Y: ly * 256, dx: dx * 64, dy: dy * 64, x: lx, y: on ? ly : 255, f, c }; }
+    this.go = this.go + 3 & 3; for (const q of this.show) if (q.y !== 255) { q.X += q.dx; q.Y += q.dy; q.x = q.X >> 8; q.y = q.Y >> 8; }
+    this.list = this.show.filter(q => q.y !== 255); }
 }
 // ---------- Farbtunnel und Moiré-Ringe (nach TUNNEL.ASM) ----------
 // Tiefe je Zeichen aus dem Abstand zur Mitte: Tunnel 12 = innen bis 0 = außen, Moiré 0 = innen, nach außen mehr

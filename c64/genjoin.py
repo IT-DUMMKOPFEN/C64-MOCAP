@@ -1489,44 +1489,6 @@ gver    !byte 0
 gmax    !byte 0
 gmin    !byte 0
 
-; Zweites Objekt einschalten, A = Zone 1 oder 2
-flugy   sta fwz
-        tya
-        pha
-        jsr flugs
-        pla
-        tay
-        rts
-flugs
-        lda e_sm
-        beq fl9
-        lda fplan+2
-        and #2
-        beq fl9
-        ldx #7
-fl1     lda fsw,x
-        cmp fwz
-        bne fl2
-        txa
-        asl
-        tay
-        lda sbx,x
-        sta $d000,y
-        lda sby,x
-        sta $d001,y
-        lda sbp,x
-        sta SCREEN+$3f8,x
-fl2     dex
-        bmi fl3
-        cpx j_first
-        bcs fl1
-fl3     ldx fwz
-        lda fmsb,x
-        sta zmsb
-        ora t_km
-        sta $d010
-fl9     rts
-
 ; Nie zweimal zugleich
 fliegen lda trig                ; Schlag merken
         beq +
@@ -1546,115 +1508,78 @@ flieg   lda e_fl
         beq fg1
         jmp flade
 fg1     lda fplan
-        beq fl9                 ; Discokugel: siehe irqm
-        inc ftime
-        lda ftrig               ; Schlag: Herzen gross, Sterne mit Schub
-        beq +
+        bne +
+fl9     rts                     ; Discokugel: siehe irqm
++       inc ftime
+        lda ftrig               ; Schlag: Herzen gross, alles andere blitzt auf
+        beq ++
         lda #3
         sta fhb
+        lda #4
         sta fhc
-        lda #8
-        sta fbo
         lda #0
         sta ftrig
-        beq ++
-+       lda fhb
-        beq ++
+        ldx #7
+        ldy fplan+1             ; die Farbe gleich bei allen
+        lda #1
+        dey
+        bne +
+        lda #10
++
+-       sta spc,x
+        dex
+        bpl -
+        bmi fg3
+++      lda fhb
+        beq fg3
         dec fhc
-        bne ++
-        lda #3
+        bne fg3
+        lda #4
         sta fhc
         dec fhb
-++      lda #0
-        jsr fbeweg
-        lda fplan+2
-        and #4
-        beq fg2
-        lda fbo
-        beq fg2
-        dec fbo
-        lda #40                 ; sanfter Schub: noch einen halben Schritt
-        jsr fbeweg
-; Genau gerechnet wird je Bild nur jedes zweite Sprite, zwei Schritte weit.
-; Die anderen ruecken den halben Weg nach, so bewegt sich jedes in jedem Bild
-fg2     ldx fstart2
-fg3     jsr fort
-        dex
-        dex
-        bmi fg4
+; Je Bild bekommen zwei der acht Sprites ein neues Ziel, vier Bilder weit.
+; Dorthin gleiten alle mit Nachkommastellen, in jedem Bild ein Stueck
+fg3     ldx fstart2
         cpx j_first
-        bcs fg3
-fg4     lda fstart2
-        eor #1
-        sta fstart2
+        bcc +
+        jsr fbeweg
+        jsr fort
++       lda fstart2
+        clc
+        adc #4
         tax
+        jsr fbeweg
+        jsr fort
+        dec fstart2
+        bpl +
+        lda #3
+        sta fstart2
++       ldx #7
 fg6     lda spy,x
         cmp #255
         beq fg7
+        lda sfx,x
         clc
-        adc fdy,x
-        sta spy,x
-        ldy #0
-        lda fdx,x
-        bpl +
-        dey
-+       clc
-        adc spx,x
+        adc fdxl,x
+        sta sfx,x
+        lda spx,x
+        adc fdxh,x
         sta spx,x
-        tya
-        adc fua,x
-        and #1
+        lda fua,x
+        adc fdxs,x
         sta fua,x
-        lda fsw,x
-        beq fg7
-        lda sby,x
+        lda sfy,x
         clc
-        adc gdy,x
-        sta sby,x
-        ldy #0
-        lda gdx,x
-        bpl +
-        dey
-+       clc
-        adc sbx,x
-        sta sbx,x
-        tya
-        adc fub,x
-        and #1
-        sta fub,x
-fg7     dex
+        adc fdyl,x
+        sta sfy,x
+        lda spy,x
+        adc fdyh,x
+        sta spy,x
+fg7     lda fua,x               ; obere x-Bits sammeln
+        lsr
+        rol smsb
         dex
-        bmi fg8
-        cpx j_first
-        bcs fg6
-fg8
-        ldx #7                  ; obere x-Bits der drei Zonen
-fg5     lda fua,x               ; oberes Objekt
-        lsr
-        rol fmsb
-        ldy fsw,x
-        beq fg10                ; nur ein Objekt: alle Zonen gleich
-        lda fub,x
-        dey
-        beq +
-        lda fua,x
-+       lsr
-        rol fmsb+1
-        lda fub,x
-        lsr
-fg9     rol fmsb+2
-        dex
-        bpl fg5
-        bmi fg11
-fg10    lda fua,x
-        lsr
-        rol fmsb+1
-        lda fua,x
-        lsr
-        jmp fg9
-fg11
-        lda fmsb
-        sta smsb
+        bpl fg6
         lda fsn                 ; kam gerade ein neuer Flugplan?
         bne +
         lda e_fl                ; oder ein Eintrag ohne Objekte?
@@ -1664,26 +1589,19 @@ fg11
         sta e_sm
 +       rts
 
-; Alle Objekte einen Schritt weiter
-; A = 0 Tempo aus dem Flugplan, 40 = das halbe
-fbeweg  sta foff
-        ldx fstart2
-fb1     txa
-        clc
-        adc foff
-        tay
-        lda fplan
+; Objekt X einen Schritt weiter (das Tempo gilt fuer vier Bilder)
+fbeweg  lda fplan
         cmp #2
         beq fb5
         lda fxl,x               ; geradeaus: x = 0-367, 24 Bit
         clc
-        adc fvxl,y
+        adc fvxl,x
         sta fxl,x
         lda fxm,x
-        adc fvxm,y
+        adc fvxm,x
         sta fxm,x
         lda fxh,x
-        adc fvxh,y
+        adc fvxh,x
         sta fxh,x
         bpl fb2
         lda fxm,x               ; links hinaus: + 368
@@ -1707,10 +1625,10 @@ fb3     lda fplan+2
         bcc fb4                 ; seitlich: Hoehe bleibt
         lda fyl,x               ; y = 46-233
         clc
-        adc fvyl,y
+        adc fvyl,x
         sta fyl,x
         lda fym,x
-        adc fvym,y
+        adc fvym,x
         cmp #46
         bcs +
         adc #188
@@ -1719,38 +1637,29 @@ fb3     lda fplan+2
         bcc ++
         sbc #188
 ++      sta fym,x
-fb4     dex
-        dex
-        bmi fb9
-        cpx j_first
-        bcc fb9
-        jmp fb1
-fb9     rts
+fb4     rts
 fb5     lda fyl,x               ; aus der Mitte oder in die Mitte: fym = Winkel
         clc
-        adc fvyl,y
+        adc fvyl,x
         sta fyl,x
         lda fym,x
-        adc fvym,y
+        adc fvym,x
         sta fym,x
         lda fxl,x               ; fxm = Logarithmus der Entfernung
         clc
-        adc fvxl,y
+        adc fvxl,x
         sta fxl,x
         lda fxm,x
-        adc fvxm,y
+        adc fvxm,x
         sta fxm,x
         lda fplan+2
         and #8
         bne fb6
         bcc fb4                 ; nach aussen: ganz draussen, neu in der Mitte
-        jsr fneu
-        jmp fb4
+        jmp fneu
 fb6     lda fxm,x               ; nach innen: angekommen, neu am Rand
         cmp #24
         bcs fb4
-        jsr fneu
-        jmp fb4
 ; neuer Anfang, 137 Grad weiter
 fneu    ldy #0
         lda fplan+2
@@ -1766,9 +1675,7 @@ fneu    ldy #0
         rts
 
 ; Objekt X: Ort, Groesse, Form und Farbe
-fort    lda #255
-        sta fby
-        lda fplan
+fort    lda fplan
         cmp #2
         bne +
         jmp fo5
@@ -1779,80 +1686,7 @@ fort    lda #255
         sta fah
         lda fym,x
         sta fay
-        lda fplan+2
-        lsr
-        bcs +
-        lda fsw,x
-        bne foq
-+       lda fplan+2
-        and #2
-        bne +
         jmp fo9
-+       lda fax                 ; zweites Objekt: fester Abstand
-        clc
-        adc foxl,x
-        sta fbx
-        lda fah
-        adc foxh,x
-        sta fbh
-        beq +
-        cmp #2
-        bcs ++
-        lda fbx
-        cmp #112
-        bcc +
-++      lda fbx
-        sec
-        sbc #112
-        sta fbx
-        lda fbh
-        sbc #1
-        sta fbh
-+       lda fay
-        clc
-        adc foy,x
-        bcs +
-        cmp #234
-        bcc ++
-+       sec
-        sbc #188
-++      sta fby
-        jmp fo9
-; Kurzer Weg fuer den seitlichen Flug: Hoehe und Zonen stehen schon fest
-foq     lda fax
-        sta spx,x
-        sec
-        sbc fox1,x
-        jsr fhalb
-        sta fdx,x
-        sta gdx,x
-        lda fax
-        sta fox1,x
-        clc
-        adc foxl,x
-        sta sbx,x
-        lda fah
-        sta fua,x
-        adc foxh,x
-        beq +
-        cmp #2
-        bcs ++
-        ldy sbx,x
-        cpy #112
-        bcc +
-++      tay
-        lda sbx,x
-        sec
-        sbc #112
-        sta sbx,x
-        tya
-        sbc #1
-+       sta fub,x
-        lda #255                ; Hoehe egal: immer die volle Groesse
-        jsr fform
-        sta spp,x
-        sta sbp,x
-        jmp fo12
 ; Kreisbahn: x = Mitte + r * cos, gerechnet mit Logarithmen
 fo5     lda fym,x
         jsr fcos
@@ -1907,159 +1741,97 @@ fo7     lda #255                ; nicht zu sehen
         bne fo9
         jsr fneu
         jmp fo9
-fo8     lda fplan+2
-        and #2
-        beq fo9
-        lda #88                 ; zweites Objekt: gegenueber
+; Neues Ziel. Los geht es am alten, je Bild ein Viertel des Weges
+fo8
+fo9     lda fay
+        cmp #78
+        bcc +
+        cmp e_yb
+        bcc ++
++       lda #255
+        sta fay
+++      ldy foy1,x              ; Start oder Ziel nicht zu sehen: noch warten
+        sta foy1,x
+        cpy #255
+        beq fo10
+        cmp #255
+        beq fo10
+        sty fby
         sec
-        sbc fax
-        sta fbx
-        lda #1
-        sbc fah
-        sta fbh
-        lda fplan+6
-        asl
-        sec
-        sbc fay
-        sta fby
-; Grenzen, dann nach oben und unten sortieren
-fo9     lda fax                 ; halber Weg seit dem letzten Mal
+        sbc fby
+        cmp #128                ; Weg * 64 = Tempo mit Nachkommastellen
+        ror
+        ror fdyl,x
+        cmp #128
+        ror
+        sta fdyh,x
+        lda fdyl,x
+        ror
+        and #192
+        sta fdyl,x
+        lda fax
         sec
         sbc fox1,x
-        jsr fhalb
-        sta fda
-        lda fax
-        sta fox1,x
-        lda fay
-        sec
-        sbc foy1,x
-        jsr fhalb
-        sta fda+1
-        lda fay
-        sta foy1,x
         ldy fplan
-        lda fda
-        cpy #2                  ; gegenueber laeuft es andersherum
-        bne +
-        eor #255
-        clc
-        adc #1
-+       sta fdb
-        lda fda+1
         cpy #2
-        bne +
-        eor #255
-        clc
-        adc #1
-+       sta fdb+1
-        lda fay
-        jsr fgrenz
-        sta fay
-        lda fby
-        jsr fgrenz
-        sta fby
-        cmp fay
-        bcs +
-        ldy fay                 ; tauschen
-        sta fay
-        sty fby
-        lda fax
-        ldy fbx
-        sty fax
-        sta fbx
-        lda fah
-        ldy fbh
-        sty fah
-        sta fbh
-        lda fda
-        ldy fdb
-        sty fda
-        sta fdb
-        lda fda+1
-        ldy fdb+1
-        sty fda+1
-        sta fdb+1
-+       ldy #0
-        lda fby
-        cmp #255
-        beq fo11
-        lda fay
-        cmp #100
-        bcs +
-        lda fby
-        cmp #144
+        beq +
+        cmp #64                 ; geradeaus: am Rand herum, nicht zeigen
         bcc +
-        iny
-        bne fo11
-+       lda fay
-        cmp #162
-        bcs fo11
+        cmp #193
+        bcc fo10
++       cmp #128
+        ror
+        ror fdxl,x
+        cmp #128
+        ror
+        sta fdxh,x
+        lda fdxl,x
+        ror
+        and #192
+        sta fdxl,x
+        lda fdxh,x
+        asl
+        lda #0
+        sta sfx,x
+        sta sfy,x
+        adc #255
+        eor #255
+        sta fdxs,x
         lda fby
-        cmp #204
-        bcc fo11
-        ldy #2
-fo11    tya
-        sta fsw,x
-        lda fda
-        sta fdx,x
-        lda fda+1
-        sta fdy,x
-        lda fdb
-        sta gdx,x
-        lda fdb+1
-        sta gdy,x
-        lda fax
-        sta spx,x
-        lda fah
-        sta fua,x
-        lda fay
         sta spy,x
+        lda fox1,x
+        sta spx,x
+        lda foh1,x
+        sta fua,x
+        jmp +
+fo10    lda #255
+        sta spy,x
++       lda fax
+        sta fox1,x
+        lda fah
+        sta foh1,x
+        lda fay
         jsr fform
         sta spp,x
-        lda fsw,x
-        beq fo12
-        lda fbx
-        sta sbx,x
-        lda fbh
-        sta fub,x
-        lda fby
-        sta sby,x
-        jsr fform
-        sta sbp,x
-fo12    lda fcol,x              ; Farbe
         ldy fplan+1
-        beq fo14
+        lda fhb                 ; auf dem Schlag blitzt es auf
+        cmp #2
+        bcc +
+        lda #1
         dey
-        bne +
-        ldy fhb                 ; Herzen leuchten auf dem Schlag
-        cpy #2
-        bcc fo14
-        lda #10
         bne fo14
-+       ldy fplan
+        lda #10                 ; Herzen in Rosa
+        bne fo14
++       lda fcol,x              ; Farbe
+        cpy #2
+        bne fo14
+        ldy fplan
         cpy #2
         bne fo14
         ldy fgr                 ; Pixelsterne: in der Mitte dunkler
         lda fgrau,y
 fo14    sta spc,x
         rts
-; A halbieren (mit Vorzeichen), Spruenge ab 16 zaehlen nicht
-fhalb   cmp #16
-        bcc +
-        cmp #241
-        bcs ++
-        lda #0
-+       lsr
-        rts
-++      sec
-        ror
-        rts
-fgrenz  cmp #78
-        bcc +
-        cmp e_yb
-        bcc ++
-+       lda #255
-++      rts
 ; Form fuer Hoehe A: Groesse 0-3, dann das passende Bild
 fform   tay
         lda fplan
@@ -2193,23 +1965,20 @@ fstart  cmp fpalt
         sty fpalt+1
         sta fs1+1
         sty fs1+2
-        ldy #143
+        ldy #79
 fs1     lda $ffff,y
         sta fplan,y
         dey
-        cpy #255
-        bne fs1
+        bpl fs1
         lda #0
         sta e_sm
         ldx #7
 -       lda #255                ; noch nicht zu sehen
         sta spy,x
+        sta foy1,x
         lda #0
         sta fxl,x
         sta fyl,x
-        sta fsw,x
-        sta fox1,x
-        sta foy1,x
         dex
         bpl -
         lda fplan+3
@@ -3092,31 +2861,21 @@ fpv     !byte @F0@,@F1@,@F2@,@F3@,@F4@,@F5@,@F6@,@F7@
 fslo    !byte @L0@,@L1@,@L2@,@L3@,@L4@,@L5@,@L6@,@L7@
 fshi    !byte @H0@,@H1@,@H2@,@H3@,@H4@,@H5@,@H6@,@H7@
 fgrau   !byte 11,12,15,1
-fwz     !byte 0
 fsn     !byte 0                 ; Formen, die noch geladen werden
 fpalt   !word 0
 ftime   !byte 0
 fhb     !byte 0                 ; Herzschlag 3-0
 fhc     !byte 0
-fbo     !byte 0                 ; Schub
 fgr     !byte 0
 fby2    !byte 0
 fax     !byte 0
 fah     !byte 0
 fay     !byte 0
-fbx     !byte 0
-fbh     !byte 0
 fby     !byte 0
 fyb1    !byte 0
 fyb2    !byte 0
 fyb3    !byte 0
-fmsb    !fill 3,0
 fua     !fill 8,0
-fub     !fill 8,0
-fsw     !fill 8,0
-sbx     !fill 8,0
-sby     !fill 8,0
-sbp     !fill 8,0
 fxl     !fill 8,0
 fyl     !fill 8,0
 fplan   !fill 8,0               ; Flugplan: Art, Form, Schalter, Formen, Adresse, Mitte
@@ -3129,10 +2888,6 @@ fvxm    !fill 8,0
 fvxh    !fill 8,0
 fvyl    !fill 8,0
 fvym    !fill 8,0
-fvhalb  !fill 40,0              ; die fuenf Listen noch einmal mit halbem Tempo
-foxl    !fill 8,0
-foxh    !fill 8,0
-foy     !fill 8,0
 bax     !byte 40,130,220,10,170,90,240,66
 bay     !byte 160,86,150,190,144,128,96,75
 bac     !byte 1,7,3,13,15,14,10,15
@@ -3151,16 +2906,17 @@ tlauf   !byte 0                 ; 1 = Tunnel oder Moire laeuft
 tbusy   !byte 0
 tfaell  !byte 0
 fbusy   !byte 0
-foff    !byte 0
-fda     !word 0
-fdb     !word 0
-fdx     !fill 8,0
-fdy     !fill 8,0
-gdx     !fill 8,0
-gdy     !fill 8,0
+fdxl    !fill 8,0
+fdxh    !fill 8,0
+fdxs    !fill 8,0
+fdyl    !fill 8,0
+fdyh    !fill 8,0
+sfx     !fill 8,0
+sfy     !fill 8,0
+foh1    !fill 8,0
 fox1    !fill 8,0
 foy1    !fill 8,0
-fstart2 !byte 7                 ; 7 oder 6
+fstart2 !byte 3                 ; diese Sprites sind dran: X und X + 4
 ftrig   !byte 0
 tzeit   !byte 0
 tz      !byte 0
@@ -3724,7 +3480,7 @@ for n in BASE:
 ++
 ''')
     k='        lsr $d019\n        jsr sidslot\n';assert t.count(k)==(2 if poly else 1)
-    t=t.replace(k,'        lsr $d019\n!if .wait = 122 {\n        jsr str4\n        lda #1\n        jsr flugy\n        cli\n        jsr lauf\n        jsr leds\n        sei\n}\n!if .wait = 186 {\n        jsr str8\n        lda #2\n        jsr flugy\n        cli\n        jsr bfarb\n        tya\n        pha\n        jsr fliegen\n        pla\n        tay\n        sei\n}\n!if .wait = 0 { jsr oben }\n        jsr sidslot\n')
+    t=t.replace(k,'        lsr $d019\n!if .wait = 122 {\n        jsr str4\n        cli\n        jsr lauf\n        jsr leds\n        sei\n}\n!if .wait = 186 {\n        jsr str8\n        cli\n        jsr bfarb\n        tya\n        pha\n        jsr fliegen\n        pla\n        tay\n        sei\n}\n!if .wait = 0 { jsr oben }\n        jsr sidslot\n')
     m='        sta $d018\n++\n        lda #.line\n' if poly else '        sta $d018\n++\n        jsr flipdone\n        lda #.line\n'
     assert m in t;t=t.replace(m,m.replace('sta $d018\n++\n','sta $d018\n++\n!if .wait = 122 {\n        lda sc3\nspl1    sta $d021\n}\n!if .wait = 186 {\n        lda sc7\nspl2    sta $d021\n}\n'))
     if not poly:

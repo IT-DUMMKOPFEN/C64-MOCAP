@@ -111,48 +111,72 @@ Die Bewegung wird gepackt. Unter **Speicher** steht, für wie viele Minuten der 
 
 ## Join: Bewegungen verbinden
 
-Mit **Join** oben rechts machst du aus mehreren gespeicherten Bewegungen ein einziges Programm, mit gemeinsamer Musik und Sprite-Texten.
+Mit **Join** oben rechts machst du aus mehreren gespeicherten Bewegungen ein einziges Programm, mit gemeinsamer Musik, Sprite-Texten und Disco-Effekten.
 
 1. Im Hauptfenster eine Bewegung erkennen und **Daten speichern** anklicken. Das für jede gewünschte Bewegung wiederholen, auch aus verschiedenen Videos.
 2. **Join** öffnen und mit **Daten laden** die `.mocap`-Dateien holen, gern mehrere auf einmal.
-3. Unter **Ablauf** die Reihenfolge festlegen und die Texte eintragen.
-4. **PRG speichern** oder **ACME-Quelltext speichern**.
+3. Unter **Ablauf** die Reihenfolge festlegen, dann Texte, Figur, Hintergrund und Musik einstellen. Die Vorschau zeigt jede Änderung sofort.
+4. Mit **Projekt speichern** den Stand sichern.
+5. **PRG speichern** oder **ACME-Quelltext speichern**.
+
+### Dateien laden
+
+| Datei | Wozu | Laden mit |
+|---|---|---|
+| `.mocap` | eine Bewegung aus dem Hauptfenster | **Daten laden** |
+| `.mocapjoin` | ein ganzes Join-Projekt | **Projekt öffnen** |
+| `.sid` | die Musik | **SID laden** |
+| `.png` | ein eigener Zeichensatz | **Zeichensatz (PNG)** |
+
+Alle vier kannst du auch einfach ins Fenster ziehen.
 
 ### Projekt speichern und öffnen
 
-- **Projekt speichern** oben rechts legt alles in eine Arbeitsdatei (`.mocapjoin`): die Bewegungen, den Ablauf, alle Einstellungen, das SID und den Zeichensatz.
-- **Projekt öffnen** holt den ganzen Stand zurück, um weiterzuarbeiten oder Teile zu ändern. Du kannst die Datei auch ins Fenster ziehen.
+- **Projekt speichern** oben rechts legt alles in eine Arbeitsdatei: die Bewegungen, den Ablauf, alle Einstellungen, die Effekte jedes Eintrags, das SID und den Zeichensatz.
+- **Projekt öffnen** holt den ganzen Stand zurück, um weiterzuarbeiten oder Teile zu ändern. Ist der jetzige Ablauf nicht gespeichert, fragt die App vorher nach.
 - Die ursprünglichen Daten, das SID und das Bild mit dem Zeichensatz werden dafür nicht mehr gebraucht.
+- Aus einem fertigen PRG oder dem ACME-Quelltext lässt sich kein Projekt zurückholen. Speichere deshalb immer auch das Projekt.
 
 ### Ablauf
 
-- Jede geladene Datei kommt einmal in den Ablauf. **+ Ablauf** hängt sie noch einmal an, zum Beispiel für einen Refrain.
+- Jede geladene Datei kommt einmal in den Ablauf. **+ Ablauf** hängt sie noch einmal an, zum Beispiel für einen Refrain. **✕** bei den geladenen Daten entfernt die Bewegung ganz, **✕** im Ablauf nur diesen Eintrag.
 - Mit den Pfeilen oder durch Ziehen änderst du die Reihenfolge.
-- Die Zahl vor dem **×** gibt an, wie oft die Bewegung hintereinander läuft.
-- Ein Klick auf einen Eintrag springt in der Vorschau dorthin.
+- Die Zahl vor dem **×** gibt an, wie oft die Bewegung hintereinander läuft, höchstens 255-mal.
+- Ein Klick auf einen Eintrag springt in der Vorschau dorthin und wählt ihn für eigene Effekte aus. Der Stern **★** zeigt, dass er eigene Effekte hat.
+- Am Ende beginnt der Ablauf von vorn. Die Musik läuft dabei durch.
 - Wiederholungen kosten fast keinen Speicher, denn jede Bewegung liegt nur einmal auf dem C64.
-- Alle Dateien müssen gleich viele Personen haben. Figur, Größe und Farben gelten für den ganzen Ablauf.
 
 ### Übergänge und Takt
 
-- **Übergang** stellt ein, wie lange die Figur von einer Bewegung in die nächste gleitet. Das gilt auch für Wiederholungen und für den Sprung vom Ende zurück zum Anfang. Ganz links schaltet die Bewegung hart um. Übergänge kosten fast keinen Speicher.
+- **Übergang** stellt ein, wie lange die Figur von einer Bewegung in die nächste gleitet, bis 1,5 Sekunden. Das gilt auch für Wiederholungen und für den Sprung vom Ende zurück zum Anfang. Ganz links schaltet die Bewegung hart um. Übergänge kosten fast keinen Speicher.
 - Liegen die Posen weit auseinander, wird der Übergang automatisch etwas länger.
-- **Bewegung im Takt** sucht in jeder Bewegung die Schläge, meist die tiefsten Punkte beim Wippen, und legt sie auf die Schläge der Musik. Dafür läuft die Bewegung etwas schneller oder langsamer, und die Übergänge werden so lang, dass jede Bewegung auf dem Schlag einsetzt.
+- **Bewegung im Takt** sucht in jeder Bewegung die Schläge, meist die tiefsten Punkte beim Wippen, und legt sie auf die Schläge der Musik. Dafür läuft die Bewegung etwas schneller oder langsamer, und die Übergänge werden so lang, dass jede Bewegung passend zum Schlag einsetzt.
 - **automatisch** bleibt so nah wie möglich am Tempo des Videos. **eher schneller** und **eher ruhiger** nehmen das nächste passende Tempo darüber oder darunter, **aus** lässt die Bewegung, wie sie ist.
 - Die Zeile darunter zeigt das Tempo der Musik und wie schnell jede Bewegung jetzt läuft. „Kein klarer Takt“ heißt: Diese Bewegung behält ihr Tempo und beginnt nur auf dem Schlag.
 - Ohne SID gilt der feste Takt aus **Hintergrund**, wenn dort **fest** gewählt ist.
 
 ### Texte
 
-- **Oben** pendelt ein kurzer Text zwischen rechts und links und wird an den Seiten langsamer. Mit **breit** passen bis zu 15 Zeichen, sonst bis zu 20. Bei drei Personen mit großen Bones-Köpfen sind es höchstens 15, mit laufenden Farben 13.
-- **Unten** läuft ein beliebig langer Text endlos von rechts nach links.
+- **Oben** pendelt ein kurzer Text zwischen rechts und links und wird an den Seiten langsamer. Mit **breit** passen bis zu 15 Zeichen, sonst bis zu 20. Große Bones-Köpfe und laufende Farben brauchen auch Platz, dann sind es bei drei Personen nur 13 bis 15. Wie viele gerade passen, steht neben dem Feld.
+- **Unten** läuft ein Text mit bis zu 3900 Zeichen endlos von rechts nach links.
 - Beide Texte erscheinen in Großschrift, schon beim Tippen. Aus ä, ö, ü und ß wird AE, OE, UE und SS.
 - Unter **Farbe** wählst du **fest**, **blinken**, **pulsieren** (der Text leuchtet durch einen Verlauf auf und ab) oder **Farben laufen** (der Verlauf wandert von rechts nach links durch die Buchstaben). **Tempo** regelt, wie schnell das geht, **Lauftempo** bewegt den Text selbst.
 - Ein Klick auf den Farbbalken öffnet die Auswahl: 13 Farbreihen in 9 Mustern.
-- Ein leeres Feld schaltet den Text aus.
-- **Zeichensatz (PNG)** lädt einen eigenen Zeichensatz für beide Texte, zum Beispiel aus C64 DPainter: 8 × 8 Pixel je Zeichen ab der linken oberen Ecke, in der Reihenfolge des C64: `@ A–Z [ £ ] ↑ ←`, Leerzeichen, `! " # …`, Ziffern bis `?`. Fehlt ein Zeichen, springt der eingebaute Zeichensatz ein. **✕** nimmt ihn wieder heraus.
+- Ein leeres Feld schaltet den Text aus. Beide Texte gelten für den ganzen Ablauf.
 - Damit die Texte nichts verdecken, wird die Figur automatisch etwas kleiner.
 - Die Texte kosten bei Bones etwa 1 bis 2 Bilder je Sekunde, bei Low Poly fast nichts.
+
+### Eigener Zeichensatz
+
+- **Zeichensatz (PNG)** lädt einen eigenen Zeichensatz für beide Texte, zum Beispiel aus C64 DPainter. Neben dem Knopf siehst du ihn in klein.
+- Das Bild braucht 8 × 8 Pixel je Zeichen, ohne Abstand, ab der linken oberen Ecke, zum Beispiel 320 × 200 Pixel mit 40 Zeichen je Reihe.
+- Die Reihenfolge ist die des C64: `@ A–Z [ £ ] ↑ ←`, dann Leerzeichen, `! " # …`, Ziffern bis `?`. Das sind 64 Zeichen, weitere werden nicht benutzt.
+- Die häufigste Farbe im Bild gilt als Hintergrund, alles andere als Schrift. Mehrfarbige Zeichen werden also einfarbig.
+- Fehlt ein Zeichen, springt der eingebaute Zeichensatz ein. **✕** nimmt den eigenen wieder heraus.
+
+### Figur
+
+Figur, Größe, Höhe, Farben und alle anderen Einstellungen wirken wie im Hauptfenster (siehe **Figur** weiter oben) und gelten für den ganzen Ablauf. Du kannst also dieselben Daten als Bones, Bones+, Low Poly oder 39 Polygone ausgeben.
 
 ### Hintergrund
 
@@ -160,18 +184,62 @@ Alle Effekte lassen sich einzeln zuschalten und kombinieren. Ohne Haken bleibt d
 
 | Effekt | Was passiert | Tempo |
 |---|---|---|
-| **Lichtorgel** | bunte Balken links und rechts hüpfen im Takt | kostet etwa 5 % |
-| **Disco-Puls** | der Hintergrund leuchtet in dunklen Farben auf | etwa 2 % |
+| **Lichtorgel** | drei Balken links, einer je SID-Stimme, rechts gespiegelt | kostet etwa 7 % |
+| **Disco-Puls** | der Hintergrund leuchtet im Takt in dunklen Farben auf | etwa 2 % |
 | **Discokugel** | Lichtpunkte wandern hinter der Figur | etwa 10 % |
-| **Regenbogen-Figur** | Farben laufen durch die Bones-Figur, bei Low Poly wechselt die Farbstimmung | etwa 7 % |
+| **Regenbogen-Figur** | Farben laufen durch die Bones-Figur, bei Low Poly wechselt die Farbstimmung im Takt | etwa 7 % |
 | **Farbstreifen** | breite Balken wandern hinter der Figur | etwa 12 % |
 
-- **Takt aus der Musik**: Der C64 hört auf die dritte Stimme des SIDs. Spielt sie zu selten oder zu dicht, nimmt die App das gemessene Tempo des Stücks. **fest** stellt das Tempo von Hand ein.
-- Alles zusammen kostet fast die Hälfte der Bilder je Sekunde. Zwei oder drei Effekte sehen meist am besten aus.
+- **Takt aus der Musik**: Der C64 hört auf die dritte Stimme des SIDs. Spielt sie zu selten oder zu dicht, nimmt die App das gemessene Tempo des Stücks. **fest** stellt das Tempo von Hand ein, von 60 bis 180 Schlägen je Minute. Der Takt gilt für den ganzen Ablauf.
+- **Lichtorgel**: Außen steht Stimme 1, dann Stimme 2 und Stimme 3. Jeder Balken folgt der Lautstärke seiner Stimme. Bei wenigen SIDs lassen sich die Stimmen nicht mitlesen, dann hüpfen die Balken zufällig im Takt. Welcher Fall gilt, steht unter dem Takt.
 - **Richtung** legt fest, wohin die Farbstreifen wandern: **Mitte → außen**, **außen → Mitte**, **nach oben** oder **nach unten**.
-- Vor Farbstreifen und Puls bekommt die Regenbogen-Figur nur helle Farben, damit sie sichtbar bleibt.
+- Bei Low Poly hat die Regenbogen-Figur feste Farbstimmungen, einen Verlauf wählst du nur bei Bones.
+- Vor Farbstreifen und Puls bekommt die Regenbogen-Figur nur helle Farben, damit sie sichtbar bleibt. Die Farbstreifen selbst bleiben dunkel.
+- Zusammen mit Farbstreifen sieht man den Disco-Puls nur noch hinter den Texten.
+- Alles zusammen kostet fast die Hälfte der Bilder je Sekunde. Zwei oder drei Effekte sehen meist am besten aus.
 
-Mit dem Haken bei **Musik** hörst du das SID in der Vorschau mit.
+### Eigene Effekte je Eintrag
+
+Jeder Eintrag im Ablauf kann seinen eigenen Hintergrund haben, zum Beispiel erst nur die Discokugel, dann Farbstreifen, im Refrain alles.
+
+1. Einen Eintrag im Ablauf anklicken, oder ihn unter **Hintergrund** bei **Gilt für** auswählen.
+2. Effekte, Verläufe, Tempo und Richtung einstellen. Ab der ersten Änderung hat der Eintrag eigene Effekte und bekommt den Stern **★**.
+3. Mit **Gilt für: ganzer Ablauf** kommst du zurück zu den gemeinsamen Effekten.
+
+- Die gemeinsamen Effekte gelten für alle Einträge ohne Stern.
+- Umgeschaltet wird, sobald der Übergang zu diesem Eintrag beginnt.
+- **zurücksetzen** löscht die eigenen Effekte eines Eintrags.
+- Beim Verschieben im Ablauf wandern die Effekte mit.
+- Jede weitere Zusammenstellung kostet nur wenige Bytes.
+- Takt, Texte, Figur und Übergang gelten immer für den ganzen Ablauf.
+
+### Musik und Vorschau
+
+- **SID laden** holt die Musik, bei mehreren Stücken wählst du bei **Song** das richtige. **✕** entfernt sie. Welche SIDs gehen, steht unter **Musik**.
+- Mit dem Haken bei **Musik** unter der Vorschau hörst du das SID mit. Es klingt dort vereinfacht und beginnt nach zwei Minuten von vorn, auf dem C64 läuft es ganz normal weiter.
+- Der Balken unter der Vorschau springt an jede Stelle des Ablaufs, der Knopf daneben hält an.
+- Rechts unten stehen die Dauer, die Bilder je Sekunde und wie viel Platz noch ist.
+
+### Grenzen
+
+| Was | Wie viel |
+|---|---|
+| geladene Bewegungen | höchstens 24 |
+| Einträge im Ablauf | höchstens 64 |
+| Wiederholungen je Eintrag | höchstens 255 |
+| Personen | 1 bis 3, in allen Dateien gleich viele |
+| Bewegung im Speicher | je nach Figur, SID und Effekten einige Minuten, steht unter **Speicher** |
+
+Das kann Join nicht:
+
+- Bewegungen kürzen oder schneiden. Lege im Hauptfenster einen kürzeren Abschnitt fest und speichere die Daten neu.
+- Figur, Größe, Figurfarbe, Texte oder Musik mitten im Ablauf wechseln. Pro Eintrag lassen sich nur die Effekte im Hintergrund ändern.
+- Verschiedene Übergänge je Eintrag einstellen.
+- Dateien mit unterschiedlich vielen Personen mischen.
+- Kleinbuchstaben und Umlaute in den Texten zeigen.
+- Eigene Bilder als Hintergrund laden.
+- Mehr als ein SID in ein Programm packen.
+- Das Ergebnis als Video speichern. Dafür eignet sich die Aufnahme eines Emulators.
 
 ## Auf dem C64
 

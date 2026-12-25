@@ -47,7 +47,7 @@ class Cpu {
       if (pc === HOME) { this.x = x; this.y = y; this.spent = this.cyc - c0; this.depth = 0xff - low; return true; }
       if (this.cyc - c0 > limit) { this.why = 'lang'; return false; }
       if (pc < 0x200 && pc >= 0x100 || pc >= 0xd000 || !this.loaded(pc)) { this.why = 'rom'; this.at = pc; return false; }
-      const o = m[pc], md = MODE[o], u = this.use; u[pc] |= EX; let ea = 0, v = 0, pv = 0, hp = 0; this.cyc += CYC[o]; const b1 = m[pc+1 & 0xffff], b2 = m[pc+2 & 0xffff], pc0 = pc; pc += LEN[md];
+      const o = m[pc], md = MODE[o], u = this.use; u[pc] |= EX; let ea = 0, v = 0, pv = 0, hp = 0; this.cur = pc; this.cyc += CYC[o]; const b1 = m[pc+1 & 0xffff], b2 = m[pc+2 & 0xffff], pc0 = pc; pc += LEN[md];
       switch (md) {
         case 1: v = b1; pv = P[pc0+1]; break; case 2: ea = b1; break; case 3: ea = b1 + x & 255; break; case 4: ea = b1 + y & 255; break;
         case 5: ea = b1 | b2 << 8; this.addr(P[pc0+2], ea); break; case 6: ea = (b1 | b2 << 8) + x & 0xffff; this.addr(P[pc0+2], ea); break; case 7: ea = (b1 | b2 << 8) + y & 0xffff; this.addr(P[pc0+2], ea); break;
@@ -169,9 +169,32 @@ function render(s, seconds, rate) {
     const x = (dry + fo) * (R[24] & 15) / 15 * .17; dc = .996 * (dc + x - prev); prev = x; out[i] = Math.max(-1, Math.min(1, dc)); }
   return out;
 }
+// ---------- Lichtorgel: alle drei Stimmen mitlesen ----------
+// Die Register des SIDs lassen sich nicht lesen. Darum bekommt jeder Befehl der Musik, der Steuerung oder Hüllkurve (Register 4-6 je Stimme) schreibt,
+// ein JSR auf eine kleine Zwischenroutine: Sie schreibt in den SID und in eine Kopie im RAM. Die Probe: Beide Fassungen müssen genau dasselbe in den SID schreiben.
+const WATCH = r => r < 21 && r % 7 > 3, STORE = { 0x8d: 'sta', 0x9d: 'sta', 0x99: 'sta', 0x8e: 'stx', 0x8c: 'sty' };
+function tap(h, to) { const g = new Uint8Array(32 + 7 * h.subs.length); h.subs.forEach(([o, a], i) => { const q = 32 + i * 7, b = to + a - 0xd400; g.set([o, a & 255, a >> 8, o, b & 255, b >> 8 & 255, 0x60], q); }); return g; }
+function wire(img, h, to) { const g = img.slice(); for (const [at, i] of h.at) { const q = to + 32 + 7 * i; g[at] = 0x20; g[at+1] = q & 255; g[at+2] = q >> 8; } return g; }
+const hooks = (s, calls) => trace(s, calls, false) || trace(s, calls, true);
+function trace(s, calls = 9000, first) {
+  const start = img => { const c = new Cpu(s.base, s.base + img.length); c.m.set(img, s.base); return c; }, a = start(s.image), pcs = new Set(), ok = c => c.call(s.play, 0, 60000); a.log = r => { if (WATCH(r)) pcs.add(a.cur); };
+  if (!a.call(s.init, s.song - 1, 20e6)) return null; if (!first) pcs.clear(); for (let i = 0; i < calls; i++) { a.cyc = 0; if (!ok(a)) return null; } // das Löschen am Anfang braucht keine Kopie
+  const h = { subs: [], at: [] }, idx = new Map(); for (const pc of pcs) { const at = pc - s.base, o = s.image[at], ad = s.image[at+1] | s.image[at+2] << 8; if (at < 0 || at + 2 >= s.image.length || !STORE[o] || ad < 0xd3f0 || ad > 0xd41f) return null; const k = o << 16 | ad; if (!idx.has(k)) { idx.set(k, h.subs.length); h.subs.push([o, ad]); } h.at.push([at, idx.get(k)]); }
+  if (!h.at.length || h.subs.length > 24) return null;
+  const to = s.base > 0x900 ? 0x400 : 0xc800, T = tap(h, to), x = start(wire(s.image, h, to)), y = start(s.image); x.m.set(T, to); for (let i = 0; i < T.length; i++) x.use[to + i] |= WR; let hx = 7, hy = 7; const mix = (v, r, w) => Math.imul(v ^ (r << 8 | w), 16777619) + (v >>> 15) | 0; x.log = (r, v) => { hx = mix(hx, r, v); }; y.log = (r, v) => { hy = mix(hy, r, v); };
+  if (!x.call(s.init, s.song - 1, 20e6) || !y.call(s.init, s.song - 1, 20e6)) return null;
+  for (let i = 0; i < calls; i++) { x.cyc = y.cyc = 0; if (!ok(x) || !ok(y) || hx !== hy) return null; for (let r = 0; r < 21; r++) if (WATCH(r) && x.m[to + r] !== y.sid[r]) return null; }
+  for (let i = 32; i < T.length; i++) if (x.m[to + i] !== T[i]) return null; return h;
+}
+// Hüllkurve je Stimme, ein Schritt je Bild, gerechnet wie im Player (16 Bit): Anstieg, Abfall und Ausklang je Bild
+const STEPUP = ATT.map(t => Math.min(65535, Math.round(65280 / Math.max(1, t / 1000 * FRAME)))), STEPDOWN = ATT.map(t => Math.min(65535, Math.round(65280 / Math.max(1, t * 3 / 1000 * FRAME * .6))));
+class Voices { constructor() { this.env = [0, 0, 0]; this.on = [0, 0, 0]; this.up = [0, 0, 0]; }
+  step(R) { for (let k = 0; k < 3; k++) { const c = R[k*7+4], ad = R[k*7+5], sr = R[k*7+6], g = c & 1 && c & 0xf0 ? 1 : 0; let e = this.env[k]; if (g && !this.on[k]) this.up[k] = 1; if (!g) this.up[k] = 0; this.on[k] = g;
+      if (this.up[k]) { e += STEPUP[ad >> 4]; if (e > 65535) { e = 65535; this.up[k] = 0; } } else { const low = g ? (sr >> 4) * 17 << 8 : 0; if (e >= low) { e -= STEPDOWN[g ? ad & 15 : sr & 15]; if (e < low) e = low; } } this.env[k] = e; } return this.env; } }
+const height = e => { const a = e >> 12; return a + (a >> 2) + (a >> 3); }; // 0-19 Segmente
 // ---------- Takt: Anschläge der dritten Stimme (so liest sie der C64) und gemessenes Tempo ----------
 function beats(s, seconds = 120) {
-  const c = new Cpu(s.base, s.base + s.image.length), N = Math.floor(seconds * FRAME), on = new Float32Array(N), v3 = new Uint8Array(N); c.m.set(s.image, s.base); if (!c.call(s.init, s.song - 1, 20e6)) throw fail('nostart');
+  const c = new Cpu(s.base, s.base + s.image.length), N = Math.floor(seconds * FRAME), on = new Float32Array(N), v3 = new Uint8Array(N), lv = new Uint8Array(N * 3), V = new Voices(); c.m.set(s.image, s.base); if (!c.call(s.init, s.song - 1, 20e6)) throw fail('nostart');
   const R = c.sid, gate = [0, 0, 0], ev = []; c.log = (r, x) => { if (r === 4 || r === 11 || r === 18) ev.push([(r - 4) / 7, x]); };
   let env = 0, st = 3, old = 0, pause = 0, calls = 0;
   for (let f = 0; f < N; f++) {
@@ -179,6 +202,7 @@ function beats(s, seconds = 120) {
     const now = Math.floor(env), d = now - old; old = now; if (pause) pause--; if (d >= 20 && !pause) { v3[f] = 1; pause = 16; } // gleiche Regel wie im Player
     while (calls < (f + 1) * s.hz / FRAME) { calls++; ev.length = 0; c.cyc = 0; if (!c.call(s.play, 0, 60000)) return { v3, hits: 0, bpm: 120, phase: 0 };
       for (const [k, x] of ev) { const g = x & 1; if (g && !gate[k]) { on[f] += x & 128 ? 2 : 1; if (k === 2) st = 0; } if (!g && gate[k] && k === 2) st = 2; gate[k] = g; } }
+    V.step(R).forEach((e, k) => { lv[f*3+k] = height(e); });
   }
   // Musik auf dem C64 läuft in Zeilen: erst die Zeilenlänge aus allen Anschlägen, daraus der Schlag (2, 4, 8 ... Zeilen, nächstes an 120)
   const F = [], all = on.reduce((a, x) => a + x, 0) || 1; for (let f = 0; f < N; f++) if (on[f]) F.push([f, on[f]]);
@@ -188,8 +212,8 @@ function beats(s, seconds = 120) {
   let best = { score: -1, P: FRAME / 2, at: 0 };
   for (let m = 1; m <= 32; m *= 2) { const P = row * m; if (P < 16 || P > 50) continue; const n = Math.ceil(P), H = new Float32Array(n + 2); for (const [f, w] of F) H[Math.floor(f % P)] += w;
     for (let i = 0; i < n; i++) { const q = (H[i] + .5 * H[(i + 1) % n] + .5 * H[(i + n - 1) % n]) / all * Math.exp(-.5 * (Math.log2(P / 25) / .45) ** 2); if (q > best.score) best = { score: q, P, at: i }; } }
-  return { v3, hits: v3.reduce((a, x) => a + x, 0) / seconds * 60, bpm: 60 * FRAME / best.P, phase: best.at, P: best.P };
+  return { v3, lv, hits: v3.reduce((a, x) => a + x, 0) / seconds * 60, bpm: 60 * FRAME / best.P, phase: best.at, P: best.P };
 }
-const api = { beats, fail, parse, analyse, moved, place, render, hex };
+const api = { Cpu, beats, hooks, tap, wire, Voices, height, STEPUP, STEPDOWN, fail, parse, analyse, moved, place, render, hex };
 if (typeof module !== 'undefined') module.exports = api; else root.Sid = api;
 })(typeof window !== 'undefined' ? window : globalThis);

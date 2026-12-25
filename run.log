@@ -1,0 +1,50 @@
+Error - failed to open log file '/root/.local/state/c64-emudis/vice.log' for writing.
+ 
+*** VICE Version 3.11 ***
+ 
+This is the condensed log, for the full log use --verbose or --debug.
+ 
+Main: random seed was: 0x6b2e5c0a
+Main: command line was: /home/claude/t/emu/b/src/x64sc -default -directory /home/claude/t/emu/C64-EmuDis/data -emudisturbo -emudisturbospeed 8 -sounddev dummy -warp -autostartprgmode 1 -limitcycles 16000000 -exitscreenshot /tmp/d8/z8.png /tmp/d8/bones.prg
+Main: VICE system file directory: '/usr/local/share/vice'.
+Main: VICE system file search path: '/home/claude/t/emu/C64-EmuDis/data'.
+Sysfile: Loading `/home/claude/t/emu/C64-EmuDis/data/C64/kernal-901227-03.bin'.
+C64MEM: Kernal rev #3 ($03) Sum: 50954 ($C70A) SHA1: 1d503e56df85a62fee696e7618dc5b4e781df1bb.
+Sysfile: Loading `/home/claude/t/emu/C64-EmuDis/data/C64/basic-901226-01.bin'.
+Sysfile: Loading `/home/claude/t/emu/C64-EmuDis/data/C64/chargen-901225-01.bin'.
+DriveROM: Error - 2000 ROM image not found. Hardware-level 2000 emulation is not available.
+DriveROM: Error - 4000 ROM image not found. Hardware-level 4000 emulation is not available.
+DriveROM: Error - CMDHD ROM image not found. Hardware-level CMDHD emulation is not available.
+Sysfile: Loading `/home/claude/t/emu/C64-EmuDis/data/DRIVES/dos1541ii-251968-03.bin'.
+VIC-II: Initializing chip model "MOS8565" (63 cycles per line, 312 raster lines).
+Sound: Available sound devices: dummy dump fs wav voc iff aiff soundmovie
+Joystick: Warning - Failed to open `/root/.config/c64-emudis/headless-joymap-C64SC.vjm'.
+Joystick: Warning - using minimal default mapping.
+
+Main CPU: starting at ($FFFC).
+Main CPU: RESET.
+VIC-II: VSP Bug: Emulation of memory corruption is disabled.
+VIC-II: VSP Bug: safe channels are: 1234.
+Autostart: Autodetecting image type of `/tmp/d8/bones.prg'.
+Autostart: Loading PRG file `/tmp/d8/bones.prg' with direct RAM injection.
+Autostart: Resetting the machine to autostart '*'
+VIC-II: VSP Bug: safe channels are: 23567.
+Autostart: `/tmp/d8/bones.prg' recognized as program/p00 file.
+Main CPU: RESET.
+Unit 8: RESET.
+Sound: Opened device `dummy', speed 48000Hz, fragment size 2.67ms, buffer size 32.00ms
+Sound: reSIDfp: MOS8580, filter on, sampling rate 48000Hz - SINC resampling
+C64-EmuDis: CPU turbo paused while loading
+Sound: Opened device `dummy', speed 48000Hz, fragment size 2.67ms, buffer size 32.00ms
+Sound: reSIDfp: MOS8580, filter on, sampling rate 48000Hz - SINC resampling
+C64-EmuDis: CPU turbo 8 MHz on again
+C64-EmuDis: CPU turbo paused while loading
+C64-EmuDis: CPU turbo 8 MHz on again
+Autostart: Injecting program data at $0801 (size $69e2)
+Autostart: Ready
+Autostart: Starting program.
+Autostart: Done.
+Main CPU: Error - cycle limit reached.
+
+Exiting...
+VIC-II: VSP Bug: safe channels are: 27.

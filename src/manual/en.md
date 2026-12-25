@@ -111,48 +111,72 @@ The motion is packed. **Memory** shows roughly how many minutes fit with these s
 
 ## Join: combining motions
 
-**Join** at the top right turns several saved motions into one single program, with shared music and sprite texts.
+**Join** at the top right turns several saved motions into one single program, with shared music, sprite texts and disco effects.
 
 1. Detect a motion in the main window and click **Save data**. Repeat this for every motion you want, from different videos if you like.
 2. Open **Join** and fetch the `.mocap` files with **Load data**, several at once if you like.
-3. Set the order under **Sequence** and enter the texts.
-4. **Save PRG** or **Save ACME source**.
+3. Set the order under **Sequence**, then set texts, figure, background and music. The preview shows every change at once.
+4. Keep your work with **Save project**.
+5. **Save PRG** or **Save ACME source**.
+
+### Loading files
+
+| File | What for | Load it with |
+|---|---|---|
+| `.mocap` | one motion from the main window | **Load data** |
+| `.mocapjoin` | a whole Join project | **Open project** |
+| `.sid` | the music | **Load SID** |
+| `.png` | your own character set | **Character set (PNG)** |
+
+You can also simply drag any of the four into the window.
 
 ### Saving and opening a project
 
-- **Save project** at the top right puts everything into one work file (`.mocapjoin`): the motions, the sequence, all settings, the SID and the character set.
-- **Open project** brings everything back so that you can carry on or change parts. You can also drag the file into the window.
+- **Save project** at the top right puts everything into one work file: the motions, the sequence, all settings, the effects of every entry, the SID and the character set.
+- **Open project** brings everything back so that you can carry on or change parts. If the current sequence is not saved, the app asks first.
 - The original data, the SID and the picture with the character set are no longer needed for this.
+- A project cannot be recovered from a finished PRG or from the ACME source. So always save the project as well.
 
 ### Sequence
 
-- Every loaded file enters the sequence once. **+ Sequence** appends it again, for a chorus for example.
+- Every loaded file enters the sequence once. **+ Sequence** appends it again, for a chorus for example. **✕** in the loaded data removes the motion completely, **✕** in the sequence only removes that entry.
 - Change the order with the arrows or by dragging.
-- The number before the **×** says how many times in a row the motion runs.
-- Clicking an entry jumps there in the preview.
+- The number before the **×** says how many times in a row the motion runs, up to 255 times.
+- Clicking an entry jumps there in the preview and selects it for its own effects. The star **★** shows that it has its own effects.
+- At the end the sequence starts again. The music keeps playing.
 - Repeats take almost no memory, because every motion is stored only once on the C64.
-- All files must have the same number of people. Figure, size and colours apply to the whole sequence.
 
 ### Transitions and beat
 
-- **Transition** sets how long the figure glides from one motion into the next. This also applies to repeats and to the step from the end back to the start. On the far left the motion switches with a hard cut. Transitions take almost no memory.
+- **Transition** sets how long the figure glides from one motion into the next, up to 1.5 seconds. This also applies to repeats and to the step from the end back to the start. On the far left the motion switches with a hard cut. Transitions take almost no memory.
 - If the poses are far apart, the transition automatically becomes a little longer.
-- **Motion to the beat** finds the beats in each motion, usually the lowest points while bouncing, and puts them on the beats of the music. For this the motion runs a little faster or slower, and the transitions are timed so that every motion starts on the beat.
+- **Motion to the beat** finds the beats in each motion, usually the lowest points while bouncing, and puts them on the beats of the music. For this the motion runs a little faster or slower, and the transitions are timed so that every motion starts in time with the beat.
 - **automatic** stays as close as possible to the speed of the video. **rather faster** and **rather calmer** take the next matching speed above or below it, **off** leaves the motion as it is.
 - The line below shows the tempo of the music and how fast each motion now runs. “No clear beat” means that this motion keeps its speed and only starts on the beat.
 - Without a SID the fixed beat from **Background** is used if **fixed** is chosen there.
 
 ### Texts
 
-- At the **top** a short text swings between right and left and slows down at the sides. With **wide** up to 15 characters fit, otherwise up to 20. With three people and large Bones heads the limit is 15, or 13 with running colours.
-- At the **bottom** a text of any length runs endlessly from right to left.
+- At the **top** a short text swings between right and left and slows down at the sides. With **wide** up to 15 characters fit, otherwise up to 20. Large Bones heads and running colours need room too, so with three people only 13 to 15 fit. The number that fits right now is shown next to the field.
+- At the **bottom** a text of up to 3900 characters runs endlessly from right to left.
 - Both texts appear in capitals, already while typing. The German ä, ö, ü and ß become AE, OE, UE and SS.
 - Under **Colour** choose **solid**, **blink**, **pulse** (the text glows up and down through a gradient) or **running colours** (the gradient moves through the letters from right to left). **Speed** sets how fast this happens, **Movement** moves the text itself.
 - Clicking the colour bar opens the selection: 13 sets of colours in 9 patterns.
-- An empty field switches the text off.
-- **Character set (PNG)** loads your own character set for both texts, for example from C64 DPainter: 8 × 8 pixels per character from the top left corner, in the order of the C64: `@ A–Z [ £ ] ↑ ←`, space, `! " # …`, digits up to `?`. If a character is missing, the built-in set steps in. **✕** removes it again.
+- An empty field switches the text off. Both texts apply to the whole sequence.
 - The figure automatically becomes a little smaller so that the texts cover nothing.
 - The texts cost about 1 to 2 frames per second with Bones, and almost nothing with Low Poly.
+
+### Your own character set
+
+- **Character set (PNG)** loads your own character set for both texts, for example from C64 DPainter. A small view of it appears next to the button.
+- The picture needs 8 × 8 pixels per character, without gaps, from the top left corner, for example 320 × 200 pixels with 40 characters per row.
+- The order is that of the C64: `@ A–Z [ £ ] ↑ ←`, then space, `! " # …`, digits up to `?`. That makes 64 characters, any others are not used.
+- The most common colour in the picture counts as background, everything else as lettering. Multicolour characters therefore become single-coloured.
+- If a character is missing, the built-in set steps in. **✕** removes your own set again.
+
+### Figure
+
+Figure, size, height, colours and all other settings work as in the main window (see **Figure** above) and apply to the whole sequence. So you can output the same data as Bones, Bones+, Low Poly or 39 polygons.
 
 ### Background
 
@@ -160,18 +184,62 @@ All effects can be switched on one by one and combined. Without a tick the backg
 
 | Effect | What happens | Speed |
 |---|---|---|
-| **Light organ** | coloured bars left and right jump to the beat | costs about 5 % |
-| **Disco pulse** | the background lights up in dark colours | about 2 % |
+| **Light organ** | three bars on the left, one per SID voice, mirrored on the right | costs about 7 % |
+| **Disco pulse** | the background lights up in dark colours to the beat | about 2 % |
 | **Mirror ball** | spots of light move behind the figure | about 10 % |
-| **Rainbow figure** | colours run through the bones figure; low poly changes its colour mood | about 7 % |
+| **Rainbow figure** | colours run through the bones figure; low poly changes its colour mood to the beat | about 7 % |
 | **Colour stripes** | wide bars move behind the figure | about 12 % |
 
-- **Beat from the music**: the C64 listens to the third voice of the SID. If it plays too rarely or too densely, the app uses the measured tempo of the tune. **fixed** sets the tempo by hand.
-- Everything together costs almost half of the frames per second. Two or three effects usually look best.
+- **Beat from the music**: the C64 listens to the third voice of the SID. If it plays too rarely or too densely, the app uses the measured tempo of the tune. **fixed** sets the tempo by hand, from 60 to 180 beats per minute. The beat applies to the whole sequence.
+- **Light organ**: voice 1 is on the outside, followed by voice 2 and voice 3. Each bar follows the volume of its voice. With a few SIDs the voices cannot be read, and then the bars jump at random to the beat. The line below the beat tells you which case applies.
 - **Direction** sets where the colour stripes move: **middle → outside**, **outside → middle**, **upwards** or **downwards**.
-- In front of colour stripes and pulse the rainbow figure only gets bright colours so that it stays visible.
+- With Low Poly the rainbow figure has fixed colour moods. You choose a gradient only with Bones.
+- In front of colour stripes and pulse the rainbow figure only gets bright colours so that it stays visible. The colour stripes themselves stay dark.
+- Together with colour stripes the disco pulse is only visible behind the texts.
+- Everything together costs almost half of the frames per second. Two or three effects usually look best.
 
-Tick **Music** to hear the SID along with the preview.
+### Own effects for each entry
+
+Every entry in the sequence can have its own background, for example only the mirror ball first, then colour stripes, and everything in the chorus.
+
+1. Click an entry in the sequence, or choose it under **Background** at **Applies to**.
+2. Set effects, gradients, speed and direction. From the first change on the entry has its own effects and gets the star **★**.
+3. **Applies to: whole sequence** takes you back to the shared effects.
+
+- The shared effects apply to all entries without a star.
+- The effects switch as soon as the transition to that entry begins.
+- **reset** deletes the effects of an entry.
+- When you move an entry in the sequence, its effects move with it.
+- Every further combination takes only a few bytes.
+- Beat, texts, figure and transition always apply to the whole sequence.
+
+### Music and preview
+
+- **Load SID** fetches the music. If the file holds several tunes, choose the right one at **Song**. **✕** removes it. See **Music** for which SIDs work.
+- Tick **Music** below the preview to hear the SID along with it. It sounds simplified there and starts again after two minutes, while on the C64 it simply plays on.
+- The bar below the preview jumps to any point of the sequence, the button next to it pauses.
+- At the bottom right you see the length, the frames per second and how much room is left.
+
+### Limits
+
+| What | How much |
+|---|---|
+| loaded motions | up to 24 |
+| entries in the sequence | up to 64 |
+| repeats per entry | up to 255 |
+| people | 1 to 3, the same number in all files |
+| motion in memory | a few minutes depending on figure, SID and effects, shown under **Memory** |
+
+What Join cannot do:
+
+- Shorten or cut motions. Set a shorter section in the main window and save the data again.
+- Change figure, size, figure colour, texts or music in the middle of the sequence. Only the background effects can be set per entry.
+- Set different transitions for each entry.
+- Mix files with different numbers of people.
+- Show lower-case letters and umlauts in the texts.
+- Load your own pictures as background.
+- Put more than one SID into a program.
+- Save the result as a video. Use the recording function of an emulator for that.
 
 ## On the C64
 

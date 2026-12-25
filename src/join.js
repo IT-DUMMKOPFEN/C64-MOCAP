@@ -17,7 +17,7 @@ const btn = (text, title, f, off) => { const b = el('button', 'sm', text); b.tit
   for (const k in Poly.THEMES) $('th').add(new Option('', k));
   for (const id in colors) for (let i = 1; i < 16; i++) { const b = el('button'); b.style.background = PAL16[i]; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', i === colors[id]); b.onclick = () => { colors[id] = i; [...$(id).children].forEach((q, k) => q.setAttribute('aria-checked', k + 1 === i)); rebuild(); }; $(id).append(b); }
   for (const id in grads) $(id).onclick = () => choose(id);
-  ready = true; applyLang(); requestAnimationFrame(tick);
+  base = grab(); ready = true; applyLang(); requestAnimationFrame(tick);
 })();
 
 // ---- Daten und Ablauf ----
@@ -39,9 +39,9 @@ function lists() {
     btn(t('j_add'), t('j_add_t'), () => { order.push({ id: c.id, n: 1 }); lists(); rebuild(); }, full), btn('✕', t('j_del'), () => { clips = clips.filter(q => q !== c); order = order.filter(q => q.id !== c.id); lists(); rebuild(); })); return l; }));
   $('order').replaceChildren(...order.map((o, i) => { const c = clip(o.id), l = el('li'), n = el('input'); l.draggable = true; n.type = 'number'; n.min = 1; n.max = 255; n.value = o.n; n.setAttribute('aria-label', t('j_rep')); n.title = t('j_rep');
     n.onchange = () => { o.n = Math.max(1, Math.min(255, Math.round(+n.value) || 1)); n.value = o.n; total(); rebuild(); };
-    l.append(el('span', 'num', i + 1 + '.'), el('b', '', c.name), el('span', 'grow'), n, el('span', 'mut', '×'), btn('↑', t('j_up'), () => move(i, i - 1), !i), btn('↓', t('j_down'), () => move(i, i + 1), i === order.length - 1), btn('✕', t('j_out'), () => { order.splice(i, 1); lists(); rebuild(); }));
-    l.onclick = e => { if (e.target !== n) jump(i); }; l.ondragstart = e => { drag = i; e.dataTransfer.effectAllowed = 'move'; }; l.ondragover = e => { if (drag >= 0) { e.preventDefault(); l.classList.add('over'); } }; l.ondragleave = () => l.classList.remove('over'); l.ondragend = () => { drag = -1; }; l.ondrop = e => { if (drag < 0) return; e.preventDefault(); e.stopPropagation(); const a = drag; drag = -1; move(a, i); }; return l; }));
-  total(); sexRow(); $('hint').hidden = clips.length > 0; mode();
+    const star = el('span', 'fxm', '★'); star.title = t('j_own'); star.hidden = !o.own; l.append(el('span', 'num', i + 1 + '.'), el('b', '', c.name), star, el('span', 'grow'), n, el('span', 'mut', '×'), btn('↑', t('j_up'), () => move(i, i - 1), !i), btn('↓', t('j_down'), () => move(i, i + 1), i === order.length - 1), btn('✕', t('j_out'), () => { order.splice(i, 1); lists(); rebuild(); }));
+    l.onclick = e => { if (e.target === n) return; jump(i); if (edit !== o) forWhom(o); }; l.ondragstart = e => { drag = i; e.dataTransfer.effectAllowed = 'move'; }; l.ondragover = e => { if (drag >= 0) { e.preventDefault(); l.classList.add('over'); } }; l.ondragleave = () => l.classList.remove('over'); l.ondragend = () => { drag = -1; }; l.ondrop = e => { if (drag < 0) return; e.preventDefault(); e.stopPropagation(); const a = drag; drag = -1; move(a, i); }; return l; }));
+  total(); sexRow(); fxList(); $('hint').hidden = clips.length > 0; mode();
 }
 function total() { $('total').textContent = order.length ? '– ' + short(order.reduce((a, o) => a + o.n * clip(o.id).m.seconds, 0)) : ''; }
 function sexRow() { $('sexes').replaceChildren(...Array.from({ length: np() }, (_, p) => { const l = el('label'), s = el('select'); s.add(new Option(t('man'), 'm')); s.add(new Option(t('woman'), 'w')); s.value = sexes[p]; s.onchange = () => { sexes[p] = s.value; rebuild(); }; l.append(el('span', '', np() > 1 ? t('person', { n: p + 1 }) : t('model')), s); return l; })); }
@@ -55,7 +55,7 @@ function mode() { const p = kind() === 'poly'; document.querySelectorAll('.p').f
 // ---- Verläufe: 13 Farbreihen in 9 Mustern ----
 function strip(cv, g) { const list = Gradients.bar(...g), n = Math.max(24, list.length); cv.width = n; cv.height = 1; const x = cv.getContext('2d'); for (let i = 0; i < n; i++) { x.fillStyle = PAL16[list[i % list.length]]; x.fillRect(i, 0, 1, 1); } }
 function gradient(id) { const b = $(id); if (!b.firstChild) b.append(document.createElement('canvas')); strip(b.firstChild, grads[id]); b.setAttribute('aria-label', t('j_grad') + ': ' + t('gr_' + grads[id][0]) + ', ' + t('gp_' + grads[id][1])); }
-function choose(id) { $('gpg').replaceChildren(...Gradients.PATTERNS.map(p => el('b', '', t('gp_' + p))), ...Gradients.RAMPS.flatMap(q => Gradients.PATTERNS.map(p => { const b = el('button'), cv = document.createElement('canvas'); b.title = t('gr_' + q) + ', ' + t('gp_' + p); b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', q === grads[id][0] && p === grads[id][1]); strip(cv, [q, p]); b.append(cv); b.onclick = () => { grads[id] = [q, p]; $('gp').close(); gradient(id); rebuild(); }; return b; }))); $('gp').showModal(); }
+function choose(id) { $('gpg').replaceChildren(...Gradients.PATTERNS.map(p => el('b', '', t('gp_' + p))), ...Gradients.RAMPS.flatMap(q => Gradients.PATTERNS.map(p => { const b = el('button'), cv = document.createElement('canvas'); b.title = t('gr_' + q) + ', ' + t('gp_' + p); b.setAttribute('aria-label', b.title); b.setAttribute('aria-pressed', q === grads[id][0] && p === grads[id][1]); strip(cv, [q, p]); b.append(cv); b.onclick = () => { grads[id] = [q, p]; $('gp').close(); gradient(id); if (id === 'rg' || id === 'sg') fxChanged(); rebuild(); }; return b; }))); $('gp').showModal(); }
 $('gp').querySelector('.x').onclick = () => $('gp').close(); $('gp').onclick = e => { if (e.target === $('gp')) $('gp').close(); };
 // ---- Zeichensatz ----
 function fontInfo() { $('chp').hidden = $('chx').hidden = !font; $('chn').textContent = font ? font.name : ''; if (!font) return; const g = $('chp').getContext('2d'); g.clearRect(0, 0, 160, 16); g.fillStyle = PAL16[1];
@@ -64,14 +64,16 @@ async function loadFont(f) { try { const b = await createImageBitmap(f), cv = do
 $('chl').onclick = () => $('chf').click(); $('chf').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadFont(f); }; $('chx').onclick = () => { font = null; fontInfo(); rebuild(); };
 // ---- Arbeitsdatei ----
 const FIELDS = ['tt', 'bt', 'tw', 'ts', 'tm', 'tv', 'bs', 'bm', 'bv', 'hd', 'lv', 'ff', 'fo', 'mi', 'sz', 'up', 'sm', 'fa', 'th', 'bk', 'bp', 'g_organ', 'g_pulse', 'g_ball', 'g_rainbow', 'rv', 'g_stripes', 'sv', 'sd', 'mo', 'fit'];
-const project = () => Project.pack({ clips, order: order.map(o => [clips.findIndex(c => c.id === o.id), o.n]), set: Object.fromEntries([['d', pick()], ...FIELDS.map(i => [i, $(i).type === 'checkbox' ? $(i).checked : $(i).value])]), colors, grads, sexes, sid: sidRaw ? { name: sidName, bytes: sidRaw, song: +$('song').value } : null, font });
+const project = () => Project.pack({ clips, order: order.map(o => [clips.findIndex(c => c.id === o.id), o.n, o.own ? { set: o.own.set, rg: o.own.rg, sg: o.own.sg } : null]), set: { ...Object.fromEntries([['d', pick()], ...FIELDS.map(i => [i, val(i)])]), ...(edit ? base.set : {}) }, colors, grads: edit ? { ...grads, rg: base.rg, sg: base.sg } : grads, sexes, sid: sidRaw ? { name: sidName, bytes: sidRaw, song: +$('song').value } : null, font });
 async function openProject(f) {
   let p; try { p = Project.unpack(await f.text()); } catch (e) { return oops('lmsg', e); } if (dirty && clips.length && !confirm(t('j_replace'))) return;
-  clips = p.clips.map(c => ({ id: ++uid, name: c.name, m: c.m })); order = p.order.slice(0, Core.MAXORDER).map(([c, n]) => ({ id: clips[c].id, n }));
+  clips = p.clips.map(c => ({ id: ++uid, name: c.name, m: c.m })); order = p.order.slice(0, Core.MAXORDER).map(([c, n, own]) => ({ id: clips[c].id, n, raw: own })); edit = null;
   for (const i of FIELDS) { const v = p.set[i], x = $(i); if (v === undefined) continue; if (x.type === 'checkbox') x.checked = !!v; else if (x.tagName === 'SELECT') { if ([...x.options].some(o => o.value === v)) x.value = v; } else x.value = String(v); }
   const d = [...document.querySelectorAll('[name=d]')].find(e => e.value === p.set.d); if (d) d.checked = true;
   for (const k in colors) if (p.colors[k] >= 1 && p.colors[k] <= 15) { colors[k] = p.colors[k] | 0; [...$(k).children].forEach((q, i) => q.setAttribute('aria-checked', i + 1 === colors[k])); }
   for (const k in grads) { const q = p.grads[k]; if (Array.isArray(q) && Gradients.RAMPS.includes(q[0]) && Gradients.PATTERNS.includes(q[1])) grads[k] = [q[0], q[1]]; } p.sexes.slice(0, 3).forEach((s, i) => { if (s === 'm' || s === 'w') sexes[i] = s; });
+  // eigene Effekte: durch die Felder schicken, damit nur gültige Werte ankommen
+  mode(); base = grab(); for (const o of order) { const w = o.raw; delete o.raw; if (!w) continue; const good = q => Array.isArray(q) && Gradients.RAMPS.includes(q[0]) && Gradients.PATTERNS.includes(q[1]); showFx({ set: w.set && typeof w.set === 'object' ? w.set : {}, rg: good(w.rg) ? w.rg : base.rg, sg: good(w.sg) ? w.sg : base.sg }); if (!$('sd').value) $('sd').value = 'out'; o.own = grab(); showFx(base); }
   font = p.font && Charset.clean(p.font.chars) ? { name: p.font.name, chars: Charset.clean(p.font.chars) } : null; clock = 0; fontInfo(); lists(); morphInfo(); if (p.sid) await loadSid({ name: p.sid.name, arrayBuffer: async () => p.sid.bytes }, p.sid.song); else noSid(); rebuild(); dirty = false; projName = f.name.replace(/\.mocapjoin$/i, ''); say('lmsg', 'j_opened', { f: f.name });
 }
 let projName = '';
@@ -80,13 +82,24 @@ $('psave').onclick = async () => { try { const p = await host.save((projName || 
 // ---- Übergänge und Takt der Bewegung ----
 function morphInfo() { $('mos').textContent = +$('mo').value ? de(+$('mo').value, 1) + ' s' : t('j_cut'); const f = enc && enc.join.scene.fit, r = enc && enc.join.rhythm; $('fiti').hidden = $('fit').value === 'off' || !clips.length; $('fiti').textContent = f && r ? t('j_fit_v', { b: de(60 * Core.PAL / f.P, 0), r: r.map(q => used[q.clip] ? used[q.clip].name + ' ' + (q.beats ? Math.round(100 / q.rate) + ' %' : t('j_free')) : '').join(', ') }) : t('j_fit_no'); }
 $('mo').oninput = morphInfo; $('mo').onchange = () => { morphInfo(); rebuild(); };
-function beatInfo() { morphInfo();  const m = $('bk').value === 'music', b = sid && sid.beat, s = enc && enc.join.scene; $('bpl').hidden = m && !!b; $('beati').textContent = m ? b ? s && s.live ? t('j_beat_v3') : t('j_beat_bpm', { n: de(b.bpm, 0) }) : t('j_beat_no', { n: $('bp').value }) : t('j_beat_n', { n: $('bp').value }); }
+function beatInfo() { morphInfo();  const m = $('bk').value === 'music', b = sid && sid.beat, s = enc && enc.join.scene; $('bpl').hidden = m && !!b; $('beati').textContent = m ? b ? (s && s.live ? t('j_beat_v3') : t('j_beat_bpm', { n: de(b.bpm, 0) })) + (s && s.all & 1 ? ' ' + t(s.voices ? 'j_voices' : 'j_voices_no') : '') : t('j_beat_no', { n: $('bp').value }) : t('j_beat_n', { n: $('bp').value }); }
 const fx = k => ({ mode: $(k + 'm').value, speed: +$(k + 'v').value, ramp: grads[k + 'g'][0], pattern: grads[k + 'g'][1] }), part = (id, v, g) => $(id).checked && { speed: +$(v).value, ramp: grads[g][0], pattern: grads[g][1] };
-const back = () => ({ organ: $('g_organ').checked, pulse: $('g_pulse').checked, ball: $('g_ball').checked, rainbow: part('g_rainbow', 'rv', 'rg'), stripes: $('g_stripes').checked && { ...part('g_stripes', 'sv', 'sg'), dir: $('sd').value }, beat: $('bk').value, bpm: +$('bp').value });
+const back = () => ({ organ: $('g_organ').checked, pulse: $('g_pulse').checked, ball: $('g_ball').checked, rainbow: part('g_rainbow', 'rv', 'rg'), stripes: $('g_stripes').checked && { ...part('g_stripes', 'sv', 'sg'), dir: $('sd').value } });
+// ---- Effekte je Eintrag: Der Kasten zeigt entweder die des ganzen Ablaufs (base) oder die eigenen eines Eintrags (order[i].own) ----
+const FXF = ['g_organ', 'g_pulse', 'g_ball', 'g_rainbow', 'rv', 'g_stripes', 'sv', 'sd'], val = i => $(i).type === 'checkbox' ? $(i).checked : $(i).value;
+const grab = () => ({ set: Object.fromEntries(FXF.map(i => [i, val(i)])), rg: grads.rg.slice(), sg: grads.sg.slice(), bg: back() });
+let base = null, edit = null; // edit: Eintrag, dessen Effekte gerade im Kasten stehen, null = ganzer Ablauf
+function showFx(f) { for (const i of FXF) if (f.set[i] !== undefined) { if ($(i).type === 'checkbox') $(i).checked = !!f.set[i]; else $(i).value = String(f.set[i]); } grads.rg = f.rg.slice(); grads.sg = f.sg.slice(); mode(); }
+function forWhom(o) { if (!edit) base = grab(); edit = o; showFx(o && o.own || base); fxList(); }
+function fxChanged() { if (edit) edit.own = grab(); else base = grab(); fxList(); marks(); }
+function fxList() { if (edit && !order.includes(edit)) { edit = null; showFx(base); } $('fxe').replaceChildren(new Option(t('j_forall'), ''), ...order.map((o, i) => new Option(i + 1 + '. ' + clip(o.id).name + (o.own ? ' ★' : ''), i))); $('fxe').value = edit ? order.indexOf(edit) : ''; $('fxe').disabled = !order.length; $('fxx').hidden = !(edit && edit.own); }
+function marks() { [...$('order').children].forEach((l, i) => { l.querySelector('.fxm').hidden = !order[i].own; }); }
+$('fxe').onchange = () => { const v = $('fxe').value; forWhom(v === '' ? null : order[+v]); if (v !== '') jump(+v); }; $('fxx').onclick = () => { if (edit) { edit.own = null; showFx(base); fxList(); marks(); rebuild(); } };
 const opts = () => ({ kind: kind(), plus: pick() === 'bonesp', np: np(), sexes: sexes.slice(), sex: sexes[0], fast: pick() === 'box' ? 2 : +$('fa').value, theme: $('th').value, color: colors.cols, bigHead: $('hd').value === '1', level: $('lv').checked, flat: $('ff').checked, follow: $('fo').checked, mirror: $('mi').checked, size: +$('sz').value, up: +$('up').value, smooth: +$('sm').value });
 for (const e of document.querySelectorAll('[name=d]')) e.onchange = () => { mode(); rebuild(); };
-for (const i of ['sm', 'sz', 'up', 'fo', 'mi', 'lv', 'ff', 'fa', 'th', 'ts', 'bs', 'tv', 'bv', 'rv', 'sv', 'g_organ', 'g_pulse', 'g_ball', 'sd', 'fit']) $(i).onchange = () => rebuild();
-for (const i of ['hd', 'tw', 'tm', 'bm', 'bk', 'bp', 'g_rainbow', 'g_stripes']) $(i).onchange = () => { mode(); rebuild(); }; $('bp').oninput = beatInfo;
+for (const i of ['sm', 'sz', 'up', 'fo', 'mi', 'lv', 'ff', 'fa', 'th', 'ts', 'bs', 'tv', 'bv', 'fit']) $(i).onchange = () => rebuild();
+for (const i of ['rv', 'sv', 'g_organ', 'g_pulse', 'g_ball', 'sd', 'g_rainbow', 'g_stripes']) $(i).onchange = () => { mode(); fxChanged(); rebuild(); };
+for (const i of ['hd', 'tw', 'tm', 'bm', 'bk', 'bp']) $(i).onchange = () => { mode(); rebuild(); }; $('bp').oninput = beatInfo;
 // Großschrift und AE OE UE SS schon beim Tippen, der Schreibzeiger bleibt an seiner Stelle
 for (const i of ['tt', 'bt']) $(i).oninput = e => { const x = $(i); if (e && e.isComposing) return; const at = x.selectionStart, lead = x.value.slice(0, at), v = Core.plain(x.value).slice(0, x.maxLength > 0 ? x.maxLength : 3900); if (v !== x.value) { x.value = v; const p = Math.min(v.length, Core.plain(lead).length); x.setSelectionRange(p, p); } rebuild(400); };
 for (const i of ['tt', 'bt']) $(i).addEventListener('compositionend', () => $(i).oninput());
@@ -123,7 +136,7 @@ async function convert() {
     if (!used.length) { enc = sim = null; say('out', ''); beatInfo(); }
     else { calc = true; buttons(); say('out', 'calc'); const o = opts(), sections = [], sig = JSON.stringify([used.map(c => c.id)]);
       used.forEach((c, k) => c.m.sections.forEach(s => sections.push({ start: s.start, end: s.end, aspect: c.m.aspect, clip: k })));
-      Object.assign(o, { sections, aspect: 1, sid: sid ? { ...sid, pcm: undefined } : null, join: { n: used.length, morph: +$('mo').value, fit: $('fit').value, font: font && font.chars, order: order.map(q => [used.findIndex(c => c.id === q.id), q.n]), top: { text: $('tt').value, color: colors.tc, wide: $('tw').checked, speed: +$('ts').value, fx: fx('t') }, bottom: { text: $('bt').value, color: colors.bc, speed: +$('bs').value, fx: fx('b') }, bg: back() } });
+      Object.assign(o, { sections, aspect: 1, sid: sid ? { ...sid, pcm: undefined } : null, join: { n: used.length, morph: +$('mo').value, fit: $('fit').value, font: font && font.chars, order: order.map(q => [used.findIndex(c => c.id === q.id), q.n, q.own ? q.own.bg : null]), top: { text: $('tt').value, color: colors.tc, wide: $('tw').checked, speed: +$('ts').value, fx: fx('t') }, bottom: { text: $('bt').value, color: colors.bc, speed: +$('bs').value, fx: fx('b') }, bg: { ...(edit ? base : grab()).bg, beat: $('bk').value, bpm: +$('bp').value } } });
       o.tpl = tpl[Core.tplName(o.kind, o.np, o.join)].length; const S = sig === sent ? null : used.flatMap(c => c.m.sections).flatMap((s, sec) => s.people.flatMap((P, per) => P.map(q => ({ ...q, sec, per })))); sent = sig;
       try { const r = await ask({ job: 'convert', o, S }, 120000); if (v === version) { const f = place(); enc = r.enc; sim = new Core.Sim(enc); const n = stage ? stage.n : 0; stage = new Core.Stage(enc); stage.n = n; clock = f(); beatInfo(); $('total').textContent = '– ' + short(enc.join.ticks / Core.PAL); say('out', ''); } }
       catch (e) { if (v === version) { enc = sim = null; if (e && e.key === 'shortclip') e.vars = { n: used[e.vars.n - 1].name }; oops('out', e); } } }
@@ -158,7 +171,7 @@ function lock(now) { const f = enc && enc.join.scene.fit; if (!f || !playing) re
 function tick(now) {
   requestAnimationFrame(tick); const dt = Math.min(200, now - lastT) / 1000 * Core.PAL; lastT = now; if (playing && !held) { clock += dt; frame += dt; lock(); }
   id.data.fill(0); for (let i = 3; i < id.data.length; i += 4) id.data[i] = 255; const put = (x, y, c) => { const q = ((y + 12) * 352 + x + 16) * 4, k = RGB[c]; id.data[q] = k[0]; id.data[q+1] = k[1]; id.data[q+2] = k[2]; };
-  if (sim) { const T = enc.join.ticks; clock %= T; sim.draw(buf, clock); for (let k = Math.min(20, Math.floor(frame) - shown); k > 0; k--) { const s = enc.join.scene; if (!s.tk) stage.tk = (s.ph + s.inc * Math.max(0, Math.floor(heard()) - k)) % 65536; stage.step(hit(k)); } shown = Math.floor(frame); stage.paint(buf, put);
+  if (sim) { const T = enc.join.ticks; clock %= T; sim.draw(buf, clock); for (let k = Math.min(20, Math.floor(frame) - shown); k > 0; k--) { const s = enc.join.scene; if (!s.tk) stage.tk = (s.ph + s.inc * Math.max(0, Math.floor(heard()) - k)) % 65536; const f = Math.floor(heard()) - k + 1, L = sid && sid.beat && sid.beat.lv, N = L ? L.length / 3 : 1, q = ((f % N) + N) % N; stage.step(hit(k), L ? [L[q*3], L[q*3+1], L[q*3+2]] : null, sim.entry(clock).n); } shown = Math.floor(frame); stage.paint(buf, put);
     if (!held) $('pos').value = clock / T; $('time').textContent = short(clock / Core.PAL) + ' / ' + short(T / Core.PAL); const a = sim.entry(clock); [...$('order').children].forEach((l, i) => l.classList.toggle('now', i === a.n)); }
   else $('time').textContent = '';
   cg.putImageData(id, 0, 0);

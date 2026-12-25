@@ -6,7 +6,7 @@
 
 C64-MOCAP erkennt die Bewegung von Personen in einem Video und macht daraus eine Animation für den Commodore 64, als Bones-Figur oder als Low-Poly-Figur, auf Wunsch mit SID-Musik. Die App läuft unter Windows, Linux und macOS (Apple Silicon und Intel), auf Deutsch und Englisch.
 
-Version 0.8 · Done by IT-DUMMKOPFEN · MIT-Lizenz
+Version 0.9 · Done by IT-DUMMKOPFEN · MIT-Lizenz
 
 ![Die App](docs/app-de.png)
 
@@ -22,7 +22,7 @@ Version 0.8 · Done by IT-DUMMKOPFEN · MIT-Lizenz
 - **Join:** mehrere gespeicherte Bewegungen mit Reihenfolge und Wiederholungen zu einem Programm verbinden, dazu ein pendelnder Text oben und ein Lauftext unten, die blinken oder Farbverläufe durchlaufen lassen
 - **Weiche Übergänge im Takt:** Die Figur gleitet von einer Bewegung in die nächste, und ihre Schläge fallen auf die Schläge der Musik
 - **Eigener Zeichensatz** als PNG, zum Beispiel aus C64 DPainter, und **Arbeitsdatei** zum Weitermachen
-- **Disco-Hintergrund:** Lichtorgel, Puls, Discokugel, Regenbogen-Figur und Farbstreifen im Takt des SIDs
+- **Disco-Hintergrund:** Lichtorgel mit allen drei SID-Stimmen, Puls, Discokugel, Regenbogen-Figur und Farbstreifen im Takt des SIDs, für jeden Eintrag im Ablauf eigene Effekte möglich
 - **Gepackte Bewegung:** auch mehrere Minuten passen in ein PRG
 - **Ausgabe:** startfertiges `.prg` und kompletter ACME-Quelltext, kommentiert auf Deutsch oder Englisch
 - **Oberfläche:** Deutsch/Englisch, Tag- und Nacht-Modus, Vorschau, Anleitung in der App (`F1`)
@@ -75,7 +75,7 @@ sh c64/build.sh         # C64-Player neu erzeugen
 
 C64-MOCAP detects the motion of people in a video and turns it into an animation for the Commodore 64, as a bones figure or a low-poly figure, with SID music if you like. It runs on Windows, Linux and macOS (Apple Silicon and Intel), in German and English.
 
-Version 0.8 · Done by IT-DUMMKOPFEN · MIT License
+Version 0.9 · Done by IT-DUMMKOPFEN · MIT License
 
 ![The app](docs/app-en.png)
 
@@ -89,7 +89,7 @@ Version 0.8 · Done by IT-DUMMKOPFEN · MIT License
 - **Join:** combine several saved motions with order and repeats into one program, plus a swinging text at the top and a scroller at the bottom that can blink or let colour gradients run through
 - **Smooth transitions to the beat:** the figure glides from one motion into the next, and its beats fall on the beats of the music
 - **Your own character set** as PNG, for example from C64 DPainter, and a **work file** to carry on later
-- **Disco background:** light organ, pulse, mirror ball, rainbow figure and colour stripes to the beat of the SID
+- **Disco background:** light organ with all three SID voices, pulse, mirror ball, rainbow figure and colour stripes to the beat of the SID, with its own effects for every entry if you like
 - **Packed motion:** even several minutes fit into one PRG
 - **Output:** ready-to-run `.prg` and complete ACME source code, commented in German or English
 - **Interface:** German/English, day and night mode, preview, built-in manual (`F1`)

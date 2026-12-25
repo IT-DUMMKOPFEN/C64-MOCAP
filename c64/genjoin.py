@@ -21,6 +21,8 @@ rewind  dec jrep                ; diese Bewegung noch einmal?
         sta jrep
         lda j_ord,x
         sta jclip
+        inx                     ; Effekte dieses Eintrags beim naechsten Bild
+        stx swreq
 jagain  ldx jinst               ; Laenge des Uebergangs aus der Tabelle
         inx
         cpx e_mn
@@ -588,7 +590,7 @@ irqt    pha
         and #16
         beq irqt2
 -       lda $d012               ; hinter dem Lauftext wieder dunkel
-        cmp #234
+        cmp #235
         bcc -
         lda hgf
         sta $d021
@@ -625,13 +627,13 @@ unten   txa
 ;  ausgestanzt. Dahinter stehen volle Zeichen, deren Farben im
 ;  Farb-RAM nach links wandern.
 ; ============================================================
-; Einmal am Anfang: Zeichen 0 leer, 1 voll, 2 Leuchtsegment
+; Einmal am Anfang: Zeichen 0 leer, 1 voll, 2 Leuchtsegment, 3 und 4 Linie
 einr    ldx #5
 -       lda zsatz,x
         sta p0+1
         lda #0
         sta p0
-        ldy #23
+        ldy #39
 --      lda zform,y
         sta (p0),y
         dey
@@ -659,11 +661,26 @@ er2     lda e_tm                ; laufende Farben: Textzeilen voll
         bcc er3
 +       lda e_bm
         cmp #2
-        bne er4
+        bne er5
         cpx #23
-        bcc er4
+        bcs er3
+er5     lda e_al                ; Farbstreifen: je eine schwarze Linie neben den
+        and #16                 ; Texten deckt den Farbwechsel mitten in der Zeile ab
+        beq er4
+        cpx #1
+        bne +
+        lda j_tn
+        beq er4
+        lda #3
+        bne er6
++       cpx #23
+        bne er4
+        lda j_bo
+        beq er4
+        lda #4
+        bne er6
 er3     lda #1
-        ldy #39
+er6     ldy #39
 -       sta (p0),y
         dey
         bpl -
@@ -706,6 +723,41 @@ er4     lda cfg_color
         sta tcol
         lda j_bc
         sta bcol
+        lda e_sm
+        sta smax
+        lda e_xl
+        sta sx1+1
+        lda e_xl+1
+        sta sx1+2
+        lda e_xh
+        sta sx2+1
+        lda e_xh+1
+        sta sx2+2
+        lda e_vs                ; Kopie der SID-Register 4 bis 6
+        clc
+        adc #4
+        sta vs1+1
+        lda e_vs+1
+        adc #0
+        sta vs1+2
+        lda e_vs
+        clc
+        adc #5
+        sta vs2+1
+        sta vs4+1
+        lda e_vs+1
+        adc #0
+        sta vs2+2
+        sta vs4+2
+        lda e_vs
+        clc
+        adc #6
+        sta vs3+1
+        sta vs5+1
+        lda e_vs+1
+        adc #0
+        sta vs3+2
+        sta vs5+2
         ldx e_tn                ; der erste Schritt beginnt bei Farbe 0
         dex
         stx tfa
@@ -857,7 +909,8 @@ tt2     lda $ffff,x
 tfx     rts
 
 ; Takt: fester Takt oder Anschlag der dritten Stimme, dann der Hintergrund
-takt    lda e_fl
+takt    jsr szene
+        lda e_al
         and #27
         bne +
         rts
@@ -969,14 +1022,47 @@ tkx     pla
         tay
         rts
 ; Lichtorgel (laeuft nach dem Lauftext)
-leds    lda e_fl
+leds    lda e_al
         and #1
         bne +
         rts
 +       tya
         pha
-        ldx #3
-ld1     lda trig
+        ldx #2                  ; ein Balken je Stimme
+ld1     lda e_fl
+        and #1
+        bne +
+        sta lziel,x             ; ausgeschaltet: Balken sinken auf 0
+        jmp ld4
++       lda e_vc
+        beq ldz
+        jsr stimme
+        sta vt2
+        lda #6                  ; hoechstens 6 Segmente hinauf
+        sta t_jl
+ldv     ldy lcur,x
+        cpy vt2
+        beq ldw
+        bcs ldab
+        iny
+        tya
+        sta lcur,x
+        lda ledf-1,y
+        jsr ledz
+        dec t_jl
+        bne ldv
+ldw     jmp ld5
+ldab    lda #0                  ; oder 2 herunter
+        jsr ledz
+        dec lcur,x
+        ldy lcur,x
+        cpy vt2
+        beq ldw
+        lda #0
+        jsr ledz
+        dec lcur,x
+        jmp ld5
+ldz     lda trig
         beq ld2
         lda zufall              ; neue Hoehe 7-20
         asl
@@ -1017,9 +1103,217 @@ ld4     ldy lcur,x              ; langsam herunter
         jsr ledz
         dec lcur,x
 ld5     dex
-        bpl ld1
+        bmi ld6
+        jmp ld1
+ld6
         pla
         tay
+        rts
+; Huellkurve der Stimme X nachrechnen: die Register des SIDs lassen sich nicht
+; lesen, darum schreibt die Musik sie zusaetzlich ins RAM. Ergebnis 0-19
+stimme  ldy v7,x
+vs1     lda $ffff,y             ; Steuerung: klingt eine Wellenform?
+        sta vt1
+        and #$f0
+        beq v0
+        lda vt1
+        and #1
+        beq v0
+        lda von,x
+        bne +
+        lda #1                  ; neuer Ton: ansteigen
+        sta von,x
+        sta vup,x
++       lda vup,x
+        beq vfall
+vs2     lda $ffff,y
+        lsr
+        lsr
+        lsr
+        lsr
+        tay
+        lda vlo,x
+        clc
+        adc auflo,y
+        sta vlo,x
+        lda vhi,x
+        adc aufhi,y
+        sta vhi,x
+        bcc vout
+        lda #255                ; oben angekommen
+        sta vlo,x
+        sta vhi,x
+        lda #0
+        sta vup,x
+        beq vout
+vfall
+vs3     lda $ffff,y             ; Abfall bis zum Haltepegel
+        sta vt1
+        lsr
+        lsr
+        lsr
+        lsr
+        sta vt
+        lda vt1
+        and #$f0
+        ora vt
+        sta vt
+vs4     lda $ffff,y
+        jmp vab
+v0      lda #0                  ; Ausklang
+        sta von,x
+        sta vup,x
+        sta vt
+vs5     lda $ffff,y
+vab     and #15
+        tay
+        lda vhi,x
+        cmp vt
+        bcc vout
+        lda vlo,x
+        sec
+        sbc ablo,y
+        sta vlo,x
+        lda vhi,x
+        sbc abhi,y
+        bcc +
+        sta vhi,x
+        cmp vt
+        bcs vout
++       lda vt
+        sta vhi,x
+        lda #0
+        sta vlo,x
+vout    lda vhi,x
+        lsr
+        lsr
+        lsr
+        lsr
+        sta vt
+        lsr
+        lsr
+        clc
+        adc vt
+        sta vt1
+        lda vt
+        lsr
+        lsr
+        lsr
+        clc
+        adc vt1
+        rts
+; Naechster Eintrag im Ablauf: seine Effekte einschalten, die alten aufraeumen
+szene   ldx swreq
+        bne +
+        rts
++       lda #0
+        sta swreq
+        dex
+sx1     lda $ffff,x
+        sta sz1+1
+sx2     lda $ffff,x
+        sta sz1+2
+        cmp szh
+        bne sz0
+        lda sz1+1
+        cmp szl
+        bne sz0
+        rts                     ; dieselben Effekte: einfach weiter
+sz0     lda sz1+1
+        sta szl
+        lda sz1+2
+        sta szh
+        ldy #18
+sz1     lda $ffff,y
+        sta szn,y
+        dey
+        bpl sz1
+        lda e_fl
+        sta szalt
+        lda szn
+        sta e_fl
+        and #4                  ; Discokugel
+        beq +
+        lda smax
++       sta e_sm
+        lda szn+1               ; Figur
+        sta e_fn
+        lda szn+2
+        sta e_fs
+        lda szn+3
+        sta rt1+1
+        lda szn+4
+        sta rt1+2
+        lda szn+5               ; Farbstreifen
+        sta e_gs
+        ldx szn+6
+        stx e_gn
+        dex
+        stx gfa
+        lda #255
+        sta gacc
+        lda szn+7
+        sta e_gp
+        lda szn+8
+        sta e_gp+1
+        ldy #9
+-       lda szn+9,y
+        sta e_gm,y
+        dey
+        bpl -
+        ldx #$2c                ; ohne Streifen: BIT statt STA
+        lda e_fl
+        and #16
+        beq +
+        ldx #$8d
++       stx spl1
+        stx spl2
+        lda e_fl                ; Puls aus: Hintergrund schwarz
+        and #2
+        bne +
+        sta hgf
+        lda #16
+        sta pst
++
+;@FIGNEU@
+        lda #0
+        sta rfe
+        lda e_fl
+        and #8
+        bne szx
+        lda szalt
+        and #8
+        beq szx
+        lda e_r1                ; Figur Zeile fuer Zeile zurueck in ihre Farbe
+        sta rfe
+;@FIGALT@
+szx     rts
+; Regenbogen ist aus: je Bild zwei Zeilen der Figur zuruecksetzen
+regweg  lda rfe
+        beq rwx
+        lda #2
+        sta t_jn
+rw1     ldy rfe
+        dey
+        cpy e_r0
+        bcc rw3
+        sty rfe
+        lda zlo,y
+        sta rw2+1
+        lda zhi,y
+        sta rw2+2
+        lda cfg_color
+        sta rowc,y
+        ldx #34
+rw2     sta $d800,x
+        dex
+        cpx #4
+        bne rw2
+        dec t_jn
+        bne rw1
+rwx     rts
+rw3     lda #0
+        sta rfe
         rts
 ; Segment Y von Balken X links und rechts in Farbe A
 ledz    pha
@@ -1094,7 +1388,9 @@ irqm    pha
         cmp #66
         bcc -
         stx $d021
-+       lda e_sm
++
+;@MULTI2@
+        lda e_sm
         bne +
         jmp im8
 +
@@ -1266,6 +1562,7 @@ zsatz   !byte $d0,$d8,$e0,$e8,$f0,$f8
 zform   !fill 8,0
         !fill 8,255
         !byte $7e,$7e,$7e,$7e,$7e,$7e,$7e,0
+        !byte 0,0,0,0,0,0,0,255,255,255,0,0,0,0,0,0
 zlo     !for .n, 0, 24 { !byte <($d800+40*.n) }
 zhi     !for .n, 0, 24 { !byte >($d800+40*.n) }
 rowc    !fill 25,0              ; Farbe der Figur je Zeile
@@ -1273,6 +1570,25 @@ pulsf   !byte 4,4,6,0,2,2,9,0,6,6,6,0,5,11,11,0,8,9,9,0,12,11,11,0
 ledf    !byte 5,5,5,5,5,5,5,5,5,5,5,7,7,7,7,7,2,2,2,2
 lcur    !byte 0,0,0,0           ; Balken: Hoehe jetzt und Ziel
 lziel   !byte 0,0,0,0
+auflo   !byte 0,0,0,249,224,216,208,151,224,89,45,92,22,178,4,163     ; Anstieg je Bild, 16 Stufen
+aufhi   !byte 255,255,255,211,133,90,74,63,50,20,10,6,5,1,1,0
+ablo    !byte 0,0,165,195,96,120,144,84,67,78,167,136,212,241,145,90     ; Abfall je Bild
+abhi    !byte 255,255,176,117,74,50,41,35,28,11,5,3,2,0,0,0
+v7      !byte 0,7,14
+vlo     !byte 0,0,0             ; Huellkurven
+vhi     !byte 0,0,0
+von     !byte 0,0,0
+vup     !byte 0,0,0
+vt      !byte 0
+vt1     !byte 0
+vt2     !byte 0
+swreq   !byte 0                 ; Eintrag + 1, dessen Effekte jetzt gelten sollen
+szl     !byte 0
+szh     !byte 0
+szn     !fill 19,0
+szalt   !byte 0
+smax    !byte 0
+rfe     !byte 0
 zufall  !byte $5a
 trig    !byte 0                 ; 1 = Schlag in diesem Bild
 takl    !byte 0
@@ -1400,6 +1716,11 @@ e_ml    !word 0
 e_mw    !byte 0
 e_mr    !byte 0
 e_mc    !word 0
+e_vc    !byte 0
+e_vs    !word 0
+e_al    !byte 0
+e_xl    !word 0
+e_xh    !word 0
 ;@JOINEND@
 """
 KOPF="""        ldx j_first             ; Koepfe: Sprites 0 bis j_first-1
@@ -1437,7 +1758,9 @@ KOPF="""        ldx j_first             ; Koepfe: Sprites 0 bis j_first-1
 ROW="""
 regen   lda e_fl
         and #8
-        beq rgx
+        bne +
+        jmp regweg
++
         lda #2
         sta t_jn
 rg1     ldy rrow                ; eine Zeile der Figur faerben
@@ -1481,8 +1804,9 @@ rgx     rts
 MOOD="""
 regen   lda e_fl                ; Low Poly: neue Farbstimmung nach einigen Schlaegen
         and #8
-        beq rgx
-        lda trig
+        bne +
+        jmp regweg
++       lda trig
         beq rg1
         inc rfa
         lda rfa
@@ -1543,6 +1867,42 @@ HU="""        lda e_bm
         sta $d016
 +
 """
+MU="""        lda e_tm                ; Mehrfarbenmodus erst einschalten, wenn der Text fertig ist
+        cmp #2                  ; (eine schnelle CPU ist hier schon zu frueh)
+        bne ++
+-       lda $d012
+        cmp #67
+        bcc -
+++      lda #$18
+        sta $d016
+"""
+FNB="""        lda #0                  ; Verlauf von vorn
+        sta ridx
+        sta rfa
+        lda e_r0
+        sta rrow
+"""
+FNP="""        lda e_fn                ; neue Farbstimmung mit dem naechsten Schlag
+        sec
+        sbc #3
+        sta ridx
+        ldx e_fs
+        dex
+        stx rfa
+        lda e_r1
+        sta rrow
+"""
+FAP="""        lda schnell
+        beq +
+        jsr farb
++       lda cfg_col1
+        sta $d022
+        lda schnell
+        beq +
+        jsr farb
++       lda cfg_col2
+        sta $d023
+"""
 def flip(n):
     k=range(n-1,-1,-1);z=lambda b,i:b if i==0 else f'{b}+{i}'
     s="        lda #0\n        sta flipreq\n        sta t_km\n"
@@ -1570,7 +1930,7 @@ for n in BASE:
     assert m in t;t=t.replace(m,m.replace('sta $d018\n','sta $d018\n!if .wait = 122 {\n        lda sc3\nspl1    sta $d021\n}\n!if .wait = 186 {\n        lda sc7\nspl2    sta $d021\n}\n'))
     if not poly:
         i=t.index('\nflipdone\n')+1;j=t.index('irq0    pha',i);t=t[:i]+flip(3 if n=='bonesn' else 1)+t[j+len('irq0    pha'):]
-    c=CODE.replace(';@KOPF@\n','' if poly else KOPF).replace(';@REGEN@\n',MOOD if poly else ROW).replace(';@HIRES@\n',HO if poly else '').replace(';@HIRESU@\n',HU if poly else '').replace(';@MULTI@\n','        lda #$18\n        sta $d016\n' if poly else '')
+    c=CODE.replace(';@KOPF@\n','' if poly else KOPF).replace(';@REGEN@\n',MOOD if poly else ROW).replace(';@HIRES@\n',HO if poly else '').replace(';@HIRESU@\n',HU if poly else '').replace(';@MULTI@\n','').replace(';@MULTI2@\n',MU if poly else '').replace(';@FIGNEU@\n',FNP if poly else FNB).replace(';@FIGALT@\n',FAP if poly else '')
     if poly: r('clpage  lda tmp2\n        cmp #$ff                ; letzte Seite: hinten liegen die Vektoren\n        beq cllast\n','''clfirst lda tmp2                ; Spalte 0 enthaelt die Zeichen fuer Rand und Texte
         sta clf+2
         lda #0

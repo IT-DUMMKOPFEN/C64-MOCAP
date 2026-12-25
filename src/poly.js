@@ -29,6 +29,8 @@ const THEMES = {
   haut:  { name: 'Haut',  c: [9, 8, 7],   code: [1, 2, 3] },
   gruen: { name: 'Grün',  c: [11, 5, 13], code: [1, 3, 2] }
 };
+// Fassungen für wechselnde Farbstimmungen, nicht in der Auswahl
+Object.defineProperty(THEMES, 'blau2', { value: { c: [6, 14, 1], code: [1, 2, 3] } }); Object.defineProperty(THEMES, 'gruen2', { value: { c: [11, 5, 7], code: [1, 2, 3] } });
 const LIGHT = (() => { const l = [-.55, -.62, -.56], n = Math.hypot(...l); return l.map(v => v / n); })();
 const TCEN = [null, .02, .30, .62, .98, 1.22];                 // Ringlage zwischen Schulter- und Hüftmitte
 const HCEN = [.98, .66, .02, -.70];                            // entlang Hals->Kopf, ab Kopfmitte

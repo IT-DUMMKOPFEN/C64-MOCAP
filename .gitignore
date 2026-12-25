@@ -4,3 +4,4 @@ src/pose/
 c64/build/
 out/
 __pycache__/
+run.log

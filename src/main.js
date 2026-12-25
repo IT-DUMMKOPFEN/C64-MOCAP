@@ -48,7 +48,7 @@ function create() {
   if (global.MOCAP_HOOK) global.MOCAP_HOOK(w, app); // nur für test/start.js
 }
 ipcMain.on('join', () => { if (joinWin) { if (joinWin.isMinimized()) joinWin.restore(); return joinWin.focus(); }
-  joinWin = open('join.html', { width:1360, height:920, minWidth:1180, minHeight:780 }, 'C64-MOCAP Join'); joinWin.on('closed', () => { joinWin = null; });
+  joinWin = open('join.html', { width:1360, height:920, minWidth:1000, minHeight:700 }, 'C64-MOCAP Join'); joinWin.on('closed', () => { joinWin = null; });
   if (global.MOCAP_JOIN) global.MOCAP_JOIN(joinWin); });
 app.whenReady().then(() => {
   protocol.handle('mocap', async req => {

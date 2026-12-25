@@ -773,3 +773,5 @@ Start oder Ziel nicht zu sehen: noch warten => start or target not visible: keep
 Weg * 64 = Tempo mit Nachkommastellen => way * 64 = speed with fractions
 geradeaus: am Rand herum, nicht zeigen => straight on: around the edge, do not show
 diese Sprites sind dran: X und X + 4 => it is the turn of these sprites: X and X + 4
+im Tunnel sofort weg, den Rand malt dann rand => gone at once in the tunnel, rand then paints the border
+so lange keine Balken zeichnen => draw no bars during this time

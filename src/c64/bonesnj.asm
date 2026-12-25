@@ -3118,6 +3118,17 @@ leds    lda e_al
         and #1
         bne +
         rts
++       lda e_fl                ; im Tunnel sofort weg, den Rand malt dann rand
+        and #32
+        ora lhalt
+        beq +
+        ldx #2
+        lda #0
+-       sta lcur,x
+        sta lziel,x
+        dex
+        bpl -
+        rts
 +       tya
         pha
         ldx #2                  ; ein Balken je Stimme
@@ -4208,7 +4219,9 @@ umsch   lda pend2
         bne -
         jmp um4
 um0     rts
-um1     lda #0
+um1     lda #1                  ; so lange keine Balken zeichnen
+        sta lhalt
+        lda #0
         sta pend2
         sta tlauf
         lda invan
@@ -4232,6 +4245,7 @@ um1     lda #0
         jsr fneu2
 um4     lda #0
         sta mtneu
+        sta lhalt
         rts
 
 ; Rand neben der Figur mit Zeichen rzc fuellen
@@ -5048,6 +5062,7 @@ fuell   !byte 0                 ; so viele Puffer noch ganz fuellen
 pend2   !byte 0
 umreq   !byte 0
 mtneu   !byte 0
+lhalt   !byte 0
 t_fu    !byte 0
 buz     !byte 0
 but     !byte 0

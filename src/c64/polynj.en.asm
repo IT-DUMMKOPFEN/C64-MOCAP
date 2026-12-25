@@ -4031,6 +4031,17 @@ leds    lda e_al
         and #1
         bne +
         rts
++       lda e_fl                ; gone at once in the tunnel, rand then paints the border
+        and #32
+        ora lhalt
+        beq +
+        ldx #2
+        lda #0
+-       sta lcur,x
+        sta lziel,x
+        dex
+        bpl -
+        rts
 +       tya
         pha
         ldx #2                  ; one bar per voice
@@ -5101,7 +5112,9 @@ umsch   lda pend2
         bne -
         jmp um4
 um0     rts
-um1     lda #0
+um1     lda #1                  ; draw no bars during this time
+        sta lhalt
+        lda #0
         sta pend2
         sta tlauf
         lda invan
@@ -5125,6 +5138,7 @@ um1     lda #0
         jsr fneu2
 um4     lda #0
         sta mtneu
+        sta lhalt
         rts
 
 ; Fill the edge beside the figure with character rzc
@@ -5966,6 +5980,7 @@ fuell   !byte 0                 ; this many buffers still to be filled completel
 pend2   !byte 0
 umreq   !byte 0
 mtneu   !byte 0
+lhalt   !byte 0
 t_fu    !byte 0
 buz     !byte 0
 but     !byte 0

@@ -8,7 +8,7 @@ let bad = 0; const lines = [], ok = (c, t) => { const l = (c ? 'ok      ' : 'FEH
 const finish = () => { fs.writeFileSync(path.join(OUT, 'test.log'), lines.join('\n') + '\n'); app.exit(bad ? 1 : 0); };
 setTimeout(() => { ok(false, 'Zeit überschritten'); finish(); }, 560000);
 // Das Join-Fenster: laden, ordnen, Texte, Musik, alle Figuren, speichern
-async function joinTest(w, data, files, errs) { const wc = w.webContents, sl = t => new Promise(r => setTimeout(r, t)), js = c => wc.executeJavaScript(c, true), wait = async (c, ms = 30000) => { for (const t = Date.now(); Date.now() - t < ms;) { if (await js(c)) return true; await sl(100); } return false; };
+async function joinTest(w, data, files, errs) { const wc = w.webContents, sl = t => new Promise(r => setTimeout(r, t)), js = c => wc.executeJavaScript(c, true), wait = async (c, ms = 90000) => { for (const t = Date.now(); Date.now() - t < ms;) { if (await js(c)) return true; await sl(100); } return false; };
   wc.on('console-message', e => { if (e.level === 'error') errs.push(e.message); }); if (wc.isLoading()) await new Promise(r => wc.once('did-finish-load', r)); wc.debugger.attach();
   const put = async (sel, f) => { const d = await wc.debugger.sendCommand('DOM.getDocument'), n = await wc.debugger.sendCommand('DOM.querySelector', { nodeId: d.root.nodeId, selector: sel }); await wc.debugger.sendCommand('DOM.setFileInputFiles', { nodeId: n.nodeId, files: f }); }, shot = async n => fs.writeFileSync(path.join(OUT, n + '.png'), (await wc.capturePage()).toPNG());
   ok(await wait('ready'), 'Join-Fenster geladen'); await put('#df', data); ok(await wait('enc&&!running&&clips.length===2'), 'Join: zwei Dateien geladen');

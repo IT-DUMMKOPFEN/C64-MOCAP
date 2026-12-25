@@ -17,6 +17,160 @@
 ;  schalten sie um, das ergibt 256x192 Pixel frei ansprechbar.
 ;  In einer Spalte liegen 64 Zeilen direkt hintereinander.
 ; ============================================================
+; ============================================================
+;  DOKUMENTATION
+; ============================================================
+;  Diese Datei ist vollstaendig: Player, Einstellungen, Musik und
+;  Bewegung. ACME macht daraus genau das PRG, das die App speichert.
+;
+;  INHALT
+;   1. Wie das Bild entsteht
+;   2. Ein Bild, Schritt fuer Schritt
+;   3. Die Interrupts eines Bildes
+;   4. Speicher
+;   5. Die gepackte Bewegung
+;   6. Routinen von oben nach unten
+;   9. Was man leicht aendern kann
+;  10. Regeln beim Aendern des Codes
+;
+; ------------------------------------------------------------
+;  1. WIE DAS BILD ENTSTEHT
+; ------------------------------------------------------------
+;  Eine Bitmap waere dafuer zu langsam, darum nimmt der Player Zeichen.
+;  Der Bildschirm zeigt ein Fenster von 32 x 24 Zeichen, und jede Zelle
+;  eines Fensterdrittels (8 Zeilen) benutzt ein anderes Zeichen:
+;        Zeichen = Spalte * 8 + Zeile
+;  So liegen die 64 Pixelzeilen einer Spalte im Speicher direkt
+;  hintereinander. Eine Linie laesst sich allein mit INY nach unten
+;  zeichnen:
+;        Adresse = Puffer + Drittel * $0800 + Spalte * 64 + (y & 63)
+;  Ein Zeichensatz hat nur 256 Zeichen = ein Drittel. Darum schalten
+;  Raster-Interrupts den Zeichensatz ($D018) zweimal je Bild um, in
+;  Zeile 122 und in Zeile 186.
+;  Es gibt zwei solche Puffer zu 6 KB: $D000-$E7FF und $E800-$FFFF.
+;  Einer ist zu sehen, der andere wird geloescht und bemalt. "back" ist
+;  die Nummer des unsichtbaren. Den Tausch (flipreq) erledigt ein
+;  Interrupt, darum sieht man nie eine halb fertige Figur.
+;  Die Puffer liegen im RAM unter I/O und KERNAL. Deshalb laeuft das
+;  Hauptprogramm mit $01 = $34 (ueberall RAM), und jeder Interrupt
+;  schaltet auf $35 (I/O sichtbar) und am Ende wieder zurueck.
+;
+;  Die Figur besteht aus 17 Gelenken und 16 Knochen. Jeder Knochen ist
+;  eine 3 Pixel breite Linie (LINE), gezeichnet von ausgerolltem Code
+;  mit einer Fassung je Bitposition. Jedes Gelenk ist ein Punkt von 7
+;  Pixeln (JOINT). Der grosse Kopf ist ein Sprite.
+;  Den ganzen Puffer zu loeschen dauert zu lange. Beim Zeichnen notiert
+;  der Player, welche Bytes er benutzt hat (segl, segh, segs, sege).
+;  Vor dem naechsten Bild werden nur diese Bytes geloescht.
+;
+; ------------------------------------------------------------
+;  2. EIN BILD, SCHRITT FUER SCHRITT (Label MAIN)
+; ------------------------------------------------------------
+;   a) "ticks" sagt, wie viele Bildschirmbilder seit dem letzten Bild
+;      vergangen sind. Genau so weit rueckt die Bewegung vor. Darum
+;      stimmt das Tempo immer, egal wie lange das Zeichnen dauert.
+;   b) Ist eine Schluesselpose vorbei, addiert NEXTKEY die letzten
+;      Stufen zur Pose, und FETCH packt die naechsten aus.
+;   c) Die Pose zwischen zwei Schluesselposen kommt aus cfg_frac
+;      (Makro INTER).
+;   d) CLEARBUF loescht die alte Figur im unsichtbaren Puffer.
+;   e) Erst alle Knochen, dann alle Gelenke werden gezeichnet.
+;   f) SPIEGEL macht eine gespiegelte Kopie, wenn die Figur so
+;      verdoppelt wird.
+;   g) flipreq bittet um den Tausch der Puffer, dann weiter bei a).
+;
+; ------------------------------------------------------------
+;  3. DIE INTERRUPTS EINES BILDES
+; ------------------------------------------------------------
+;  Jeder Interrupt traegt Zeile und Adresse des naechsten ein.
+;   Zeile 254  irq0  Puffer tauschen, Zeit zaehlen, Joystick, Musik
+;   Zeile  40  irq3  zweite Gelegenheit fuer den Tausch
+;   Zeile 122  irq1  Zeichensatz fuer das mittlere Drittel
+;   Zeile 186  irq2  Zeichensatz fuer das untere Drittel
+;
+; ------------------------------------------------------------
+;  4. SPEICHER
+; ------------------------------------------------------------
+;   $0002-$006e  Zeropage des Players, siehe Liste unten
+;   $0100-$0165  Adressen der gemalten Gelenke (untere Stackhaelfte)
+;   $0200-$02bf  flag: liegt eine Zeile an einer Drittelgrenze?
+;   $0340-$03ff  Posen: base (Schluesselpose), lvl (Stufen), cur (jetzt)
+;   $0400-$07ff  Liste der Bytes, die zu loeschen sind
+;   $0801-....   BASIC-Zeile, Player, Einstellungen, Tabellen
+;   dahinter     Musik und gepackte Bewegung, wo gerade Platz ist
+;   $cc00-$cfe7  Bildschirm, $cff8-$cfff Sprite-Zeiger
+;   $d000-$ffff  zwei Bildpuffer. In den letzten 6 Bytes stehen die
+;                Interrupt-Vektoren, darum wird Spalte 31 nie bemalt.
+;
+;  Spielt die Musik, tauscht SIDSWAP ihre Zeropage gegen die des
+;  Players. So koennen beide dieselben Adressen benutzen.
+;
+; ------------------------------------------------------------
+;  5. DIE GEPACKTE BEWEGUNG (Label "stream", ausgepackt von FETCH)
+; ------------------------------------------------------------
+;  Eine Pose ist eine Liste von Koordinaten. Gespeichert ist nur die
+;  Startpose, danach nur noch die Aenderung von Schluesselpose zu
+;  Schluesselpose. Jede Aenderung ist eine von 16 Stufen (Tabelle
+;  cfg_step), zum Beispiel 0, 1, 2, 4 ... -1, -2 ... Die Stufen sind
+;  nach Huffman gepackt: haeufige bekommen kurze Codes. Die vorige
+;  Stufe derselben Koordinate waehlt einen von 16 Baeumen, denn
+;  Bewegungen aendern sich selten schlagartig.
+;   hch0, hch1   die Baeume zu je 15 Knoten. Sie nennen fuer das
+;                naechste Bit (0 oder 1) den naechsten Knoten oder ab
+;                240 die fertige Stufe (Wert - 240).
+;   GETBIT       naechstes Bit, das hoechste zuerst
+;   x_nc         Koordinaten je Schritt
+;   cfg_k        Bildschirmbilder je Schluesselpose
+;   cfg_keys     Anzahl der Schritte
+;
+; ------------------------------------------------------------
+;  6. ROUTINEN VON OBEN NACH UNTEN
+; ------------------------------------------------------------
+;  Start und Zeit
+;   start      Bild aus, PAL oder NTSC?, loeschen, Interrupts starten
+;   main       Hauptschleife, siehe 2.
+;   nextkey    Pose := naechste Schluesselpose, dann FETCH
+;   rewind     die Bewegung ist zu Ende: wieder von vorn
+;   fetch      Stufen des naechsten Schritts auspacken
+;  Zeichnen
+;   clearbuf   alte Figur im unsichtbaren Puffer loeschen
+;   setptr     A = x, Y = Zeile -> Adresse p0, Nachbarspalte p1, X = Bit
+;   line       dicke Linie von lx0/ly0 nach lx1/ly1
+;   shallow    flache Linien, Byte fuer Byte gesammelt
+;   joint      Gelenk i als Punkt
+;   rec0       Bytes der Spalte p0 fuers Loeschen merken (rec1: p1)
+;   matrix     Zeichen anordnen: eine Figur, Mitte, doppelt, gespiegelt
+;   spiegel    Figur gespiegelt in die rechte Haelfte kopieren
+;  Interrupts und Musik
+;   irq0       Zeile 254, siehe 3.
+;   flipdone   was direkt nach dem Tausch zu tun ist
+;   sidstart   Musik vorbereiten
+;   sidslot    Musik aufrufen, wenn sie dran ist
+;   sidswap    Zeropage tauschen
+;
+; ------------------------------------------------------------
+;  9. WAS MAN LEICHT AENDERN KANN
+; ------------------------------------------------------------
+;  Im Teil hinter "cfg":
+;   Byte 0       Farbe der Figur (0-15)
+;   Byte 4       0 = kleiner Kopf wie die anderen Gelenke
+;   Byte 1       Bildschirmbilder je Schluesselpose: mehr = langsamer
+;  Rahmen und Hintergrund: $D020 und $D021 in "start".
+;
+; ------------------------------------------------------------
+;  10. REGELN BEIM AENDERN DES CODES
+; ------------------------------------------------------------
+;   - Im Hauptprogramm vor jedem Zugriff auf I/O $01 auf $35 setzen und
+;     danach wieder auf $34.
+;   - Hauptprogramm und Interrupts teilen sich die Zeropage. Nimm eine
+;     freie Adresse oder sichere den alten Wert.
+;   - Code, der sich selbst aendert, hat ein Label vor dem Befehl, zum
+;     Beispiel "sta label+1".
+;   - Teile mit !align muessen in einer Speicherseite bleiben, ihr
+;     Timing haengt davon ab. ACME meldet einen Fehler, wenn etwas nicht
+;     passt.
+;   - Die gepackte Bewegung passt genau zu cfg_step, cfg_k, hch0 und
+;     hch1. Aendere sie in der App, nicht hier.
 !cpu 6502
 
  NC = 34   ; Koordinaten je Pose

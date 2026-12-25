@@ -16,6 +16,300 @@
 ;   $cc00-$cfff  Bildschirm (32x24 Zeichen Fenster)
 ;   $d000-$ffff  zwei Bildpuffer zu je 6 KB (RAM unter I/O+KERNAL)
 ; ============================================================
+; ============================================================
+;  DOKUMENTATION
+; ============================================================
+;  Diese Datei ist vollstaendig: Player, Einstellungen, Musik und
+;  Bewegung. ACME macht daraus genau das PRG, das die App speichert.
+;
+;  INHALT
+;   1. Wie das Bild entsteht
+;   2. Ein Bild, Schritt fuer Schritt
+;   3. Die Interrupts eines Bildes
+;   4. Speicher
+;   5. Die gepackte Bewegung
+;   6. Routinen von oben nach unten
+;   7. Der Ablauf: Uebergaenge, Texte, Takt
+;   8. Die Effekte und ihre Datensaetze
+;   9. Was man leicht aendern kann
+;  10. Regeln beim Aendern des Codes
+;
+; ------------------------------------------------------------
+;  1. WIE DAS BILD ENTSTEHT
+; ------------------------------------------------------------
+;  Eine Bitmap waere dafuer zu langsam, darum nimmt der Player Zeichen.
+;  Der Bildschirm zeigt ein Fenster von 32 x 24 Zeichen, und jede Zelle
+;  eines Fensterdrittels (8 Zeilen) benutzt ein anderes Zeichen:
+;        Zeichen = Spalte * 8 + Zeile
+;  So liegen die 64 Pixelzeilen einer Spalte im Speicher direkt
+;  hintereinander. Eine Linie laesst sich allein mit INY nach unten
+;  zeichnen:
+;        Adresse = Puffer + Drittel * $0800 + Spalte * 64 + (y & 63)
+;  Ein Zeichensatz hat nur 256 Zeichen = ein Drittel. Darum schalten
+;  Raster-Interrupts den Zeichensatz ($D018) zweimal je Bild um, in
+;  Zeile 122 und in Zeile 186.
+;  Es gibt zwei solche Puffer zu 6 KB: $D000-$E7FF und $E800-$FFFF.
+;  Einer ist zu sehen, der andere wird geloescht und bemalt. "back" ist
+;  die Nummer des unsichtbaren. Den Tausch (flipreq) erledigt ein
+;  Interrupt, darum sieht man nie eine halb fertige Figur.
+;  Die Puffer liegen im RAM unter I/O und KERNAL. Deshalb laeuft das
+;  Hauptprogramm mit $01 = $34 (ueberall RAM), und jeder Interrupt
+;  schaltet auf $35 (I/O sichtbar) und am Ende wieder zurueck.
+;
+;  Die Figur ist ein Koerpermodell aus Ringen und Streifen. Fuer jeden
+;  Ring bekommt der Player Mitte und Richtung und rechnet daraus die
+;  Eckpunkte, mit einer Tabelle von Quadraten (a*b = f(a+b) - f(a-b)).
+;  Die Streifen zwischen zwei Ringen fuellt er als Vierecke (FILL).
+;  Jedes Viereck bekommt eine Helligkeit aus seinem Winkel zum Licht.
+;  Acht Muster aus drei Farben ergeben die Schattierung.
+;  Gerechnet wird ein Bild von 128 x 96 Punkten, jeder davon steht als
+;  2 x 2 Pixel im Mehrfarbenmodus.
+;  Je Drittel eines Puffers merken sich cmin/cmax die benutzten
+;  Spalten, nur diese werden geloescht.
+;
+; ------------------------------------------------------------
+;  2. EIN BILD, SCHRITT FUER SCHRITT (Label MAIN)
+; ------------------------------------------------------------
+;   a) "ticks" sagt, wie viele Bildschirmbilder seit dem letzten Bild
+;      vergangen sind. Genau so weit rueckt die Bewegung vor. Darum
+;      stimmt das Tempo immer, egal wie lange das Zeichnen dauert.
+;   b) Ist eine Schluesselpose vorbei, addiert NEXTKEY die letzten
+;      Stufen zur Pose, und FETCH packt die naechsten aus.
+;   c) Die Pose zwischen zwei Schluesselposen kommt aus cfg_frac
+;      (Makro INTER).
+;   d) CLEARBUF loescht die alte Figur im unsichtbaren Puffer.
+;      Davor prueft VORHER, ob ein neuer Eintrag des Ablaufs beginnt,
+;      und stellt das Zeichnen um, wenn es noetig ist.
+;   e) Die Koerperteile werden von hinten nach vorn gezeichnet. Die App
+;      hat die Reihenfolge berechnet und in die Steuerbytes gepackt
+;      (b0, b1, b2).
+;   f) SPIEGEL macht eine gespiegelte Kopie, wenn die Figur so
+;      verdoppelt wird.
+;   g) flipreq bittet um den Tausch der Puffer, dann weiter bei a).
+;
+; ------------------------------------------------------------
+;  3. DIE INTERRUPTS EINES BILDES
+; ------------------------------------------------------------
+;  Jeder Interrupt traegt Zeile und Adresse des naechsten ein.
+;   Zeile 254  irq0  Puffer tauschen, neue Effekte (SZENE), Takt
+;                    (TAKT), Zeit, Joystick, Musik
+;   Zeile  36  irq3  Sprites fuer oberen Text und Koepfe (OBEN)
+;   Zeile  64  irqm  Hintergrund unter dem oberen Text, Sprites der
+;                    fliegenden Objekte, oberer Text (PEND, TFARB),
+;                    Moire (TTAKT)
+;   Zeile 121  irq1  Zeichensatz des mittleren Drittels, Lauftext
+;                    (LAUF), Lichtorgel (LEDS)
+;   Zeile 185  irq2  Zeichensatz des unteren Drittels, fliegende
+;                    Objekte (FLIEGEN)
+;   Zeile 216  irqt  Sprites fuer den Lauftext
+;   Zeile 234  irqu  schwarz hinter dem Lauftext, Tunnel malen (TMALEN)
+;   Farbstreifen bringen bis zu sieben weitere Interrupts mit (irqs)
+;  Lange Arbeiten (Lauftext, Objekte, Tunnel) laufen im Interrupt,
+;  erlauben aber mit CLI wieder andere. So wird keine Zeile mit fester
+;  Zeit verpasst.
+;  GENAU: Sprites halten die CPU verschieden lange an. Damit $D018
+;  trotzdem immer an derselben Stelle wechselt, zaehlt Timer A von
+;  CIA 2 im Takt der Rasterzeile mit. GENAU liest ihn und wartet genau
+;  die fehlenden Takte ab. EICH startet den Timer einmal am Anfang.
+;
+; ------------------------------------------------------------
+;  4. SPEICHER
+; ------------------------------------------------------------
+;   $0002-$00ff  Zeropage, ab $40 die Kanten des Vierecks
+;   $0200-$03ff  Eckpunkte, Posen und Variablen
+;   $0400-$07ff  Tabelle der Quadrate
+;   $c800-$cbff  Tabelle der Quadrate, gerundet
+;   $0801-....   BASIC-Zeile, Player, Einstellungen, Tabellen
+;   dahinter     Musik und gepackte Bewegung, wo gerade Platz ist
+;   TXT          1 KB Sprites fuer beide Texte, dahinter 256 Bytes
+;                Formen der fliegenden Objekte
+;   $cc00-$cfe7  Bildschirm, $cff8-$cfff Sprite-Zeiger
+;   $d000-$ffff  zwei Bildpuffer. In den letzten 6 Bytes stehen die
+;                Interrupt-Vektoren, darum wird Spalte 31 nie bemalt.
+;
+;  Spielt die Musik, tauscht SIDSWAP ihre Zeropage gegen die des
+;  Players. So koennen beide dieselben Adressen benutzen.
+;
+; ------------------------------------------------------------
+;  5. DIE GEPACKTE BEWEGUNG (Label "stream", ausgepackt von FETCH)
+; ------------------------------------------------------------
+;  Eine Pose ist eine Liste von Koordinaten. Gespeichert ist nur die
+;  Startpose, danach nur noch die Aenderung von Schluesselpose zu
+;  Schluesselpose. Jede Aenderung ist eine von 16 Stufen (Tabelle
+;  cfg_step), zum Beispiel 0, 1, 2, 4 ... -1, -2 ... Die Stufen sind
+;  nach Huffman gepackt: haeufige bekommen kurze Codes. Die vorige
+;  Stufe derselben Koordinate waehlt einen von 16 Baeumen, denn
+;  Bewegungen aendern sich selten schlagartig.
+;   hch0, hch1   die Baeume zu je 15 Knoten. Sie nennen fuer das
+;                naechste Bit (0 oder 1) den naechsten Knoten oder ab
+;                240 die fertige Stufe (Wert - 240).
+;   GETBIT       naechstes Bit, das hoechste zuerst
+;   x_nc         Koordinaten je Schritt
+;   x_nb         Steuerbytes je Schritt. Vor jedem steht ein Bit:
+;                0 = wie vorher, 1 = es folgen acht neue Bits.
+;   cfg_k        Bildschirmbilder je Schluesselpose
+;   cfg_keys     Anzahl der Schritte
+;
+; ------------------------------------------------------------
+;  6. ROUTINEN VON OBEN NACH UNTEN
+; ------------------------------------------------------------
+;  Start und Zeit
+;   start      Bild aus, PAL oder NTSC?, loeschen, Interrupts starten
+;   main       Hauptschleife, siehe 2.
+;   nextkey    Pose := naechste Schluesselpose, dann FETCH
+;   rewind     die Bewegung ist zu Ende: wieder von vorn
+;   fetch      Stufen des naechsten Schritts auspacken
+;  Zeichnen
+;   clearbuf   alte Figur im unsichtbaren Puffer loeschen
+;   body       Mitten und Richtungen der zehn Koerperringe
+;   mkpoint    ein Eckpunkt eines Rings
+;   fill       ein Viereck fuellen, X = Helligkeit, Ecken in qx/qy
+;   fills      ebenso, linke Kante ist die des vorigen Vierecks
+;   matrix     Zeichen anordnen: eine Figur, Mitte, doppelt, gespiegelt
+;   spiegel    Figur gespiegelt in die rechte Haelfte kopieren
+;  Interrupts und Musik
+;   irq0       Zeile 254, siehe 3.
+;   flipdone   was direkt nach dem Tausch zu tun ist
+;   sidstart   Musik vorbereiten
+;   sidslot    Musik aufrufen, wenn sie dran ist
+;   sidswap    Zeropage tauschen
+;  Ablauf und Texte
+;   jinit      Texte und Effekte vorbereiten
+;   pausz      Bilder einer Pause zaehlen, siehe 7.
+;   mstep      ein Schritt eines Uebergangs
+;   oben       Sprites am oberen Rand
+;   pend       Pendeln des oberen Texts
+;   lauf       Lauftext schieben, naechstes Sprite fuellen
+;   gput       ein Zeichen in ein Sprite malen
+;   bfarb      Farben des Lauftexts
+;   tfarb      Farben des oberen Texts
+;  Effekte
+;   szene      Datensatz eines neuen Eintrags uebernehmen
+;   takt       Schlag finden, Puls und Streifen
+;   leds       Lichtorgel
+;   stimme     Huellkurve einer SID-Stimme mitrechnen
+;   regen      Regenbogen-Figur
+;   regweg     Figur Zeile fuer Zeile umfaerben
+;   strnext    naechster Farbstreifen
+;  fliegende Objekte
+;   fstart     neuer Flugplan
+;   flade      eine Form in ihr Sprite kopieren
+;   flieg      alle Objekte bewegen
+;   fbeweg     ein Schritt des Flugs
+;   fort       Ort, Groesse, Form und Farbe eines Objekts
+;   fcos       Entfernung * Cosinus, mit addierten Logarithmen
+;   flugs      Sprites auf das zweite Objekt umschalten
+;  Tunnel und Moire
+;   vorher     vor dem Zeichnen: braucht ein Eintrag eine andere Art?
+;   umsch      nach dem Zeichnen: Bild zeigen
+;   wende      Zeichnen umstellen: Pixel setzen oder ausstanzen
+;   fuelle     einen ganzen Puffer fuellen
+;   tunan      Tunnel oder Moire einstellen
+;   ttakt      ist der naechste Schritt faellig?
+;   tmalen     den naechsten Schritt malen
+;   tschub     Zeiger im Verlauf weiterruecken
+;   tunnel     alle Zellen des Tunnels malen
+;   mofarb     Moire-Ringe malen
+;   moire      naechstes Moire-Bild berechnen
+;
+; ------------------------------------------------------------
+;  7. DER ABLAUF: UEBERGAENGE, TEXTE, TAKT
+; ------------------------------------------------------------
+;   j_no         Anzahl der Eintraege
+;   j_ord, j_rep welche Bewegung, wie oft
+;   j_plo/j_phi  Startpose jeder Bewegung, j_slo/j_shi gepackte Daten,
+;                j_klo/j_khi Anzahl der Schritte
+;  UEBERGAENGE: Zwischen zwei Bewegungen liegen ein paar zusaetzliche
+;  Schritte (Tabelle e_mp, ein Byte je Wechsel, 0 = harter Schnitt). In
+;  jedem Schritt geht jede Koordinate einen Teil des Restwegs. Der Teil
+;  wird zum Ende hin groesser: 1.7 / (restliche Schritte + 0.7).
+;  TAKT: takl/takh ist eine Phase von 16 Bit. In jedem Bild kommt e_tr
+;  dazu, ein Ueberlauf ist ein Schlag ("trig"). Mit e_tk = 1 hoert der
+;  Player stattdessen auf die Huellkurve der dritten SID-Stimme ($D41C).
+;  PAUSE: Feuer haelt die Figur an, die Musik laeuft weiter. PAUSZ
+;  zaehlt die Bilder. Nach dem zweiten Druck wartet die Figur, bis die
+;  Pause ein Vielfaches der Schlaege lang ist (e_bl = Bilder je Schlag
+;  * 256). So tanzt sie wieder im Takt.
+;  TEXTE: Die Zeichen werden in Sprites gemalt, jede Zeile doppelt. Fuer
+;  laufende Farben sind die Sprites schwarz und die Buchstaben
+;  ausgestanzt. Volle Zeichen dahinter zeigen die Farben des Farb-RAMs.
+;
+; ------------------------------------------------------------
+;  8. DIE EFFEKTE UND IHRE DATENSAETZE
+; ------------------------------------------------------------
+;  Jeder Eintrag des Ablaufs zeigt auf einen Datensatz von 27 Bytes
+;  (Tabellen e_xl, e_xh). Gleiche Datensaetze gibt es nur einmal.
+;    0  Schalter: 1 Lichtorgel, 2 Puls, 4 fliegende Objekte,
+;       8 Regenbogen-Figur, 16 Farbstreifen, 32 Tunnel oder Moire
+;    1  Anzahl Farben der Figur, 2 Tempo, 3-4 Adresse
+;    5  Tempo der Streifen, 6 Anzahl Farben, 7-8 Adresse
+;    9-18 Versatz im Verlauf fuer jeden der zehn Streifen,
+;       255 = dieser Streifen bleibt schwarz
+;   19-21 Farbe der Figur: Farb-RAM, $D022, $D023
+;   22  1 = Figur in der Mitte, 2 = doppelt, 3 = gespiegelt
+;   24-25 Adresse des Flugplans
+;   Bei Tunnel und Moire bedeuten diese Bytes etwas anderes:
+;    3-4 Malcode, 7-8 Anfang und 9-10 Ende des Verlaufs,
+;    11 Farben je Schritt, 12 Bilder je Schritt, 13 0 = Tunnel
+;    1 = Moire, 14 1 = rueckwaerts, 15-16 Tempo der beiden
+;    Mittelpunkte, 17 Anzahl Tiefen - 1
+;
+;  FLIEGENDE OBJEKTE: Ein Flugplan hat 104 Bytes, erst 8 allgemeine,
+;  dann 12 Listen mit einem Byte je Sprite:
+;    0  0 = Discokugel, 1 = geradeaus, 2 = Kreisbahn
+;    1  0 = drehen, 1 = Herzschlag im Takt, 2 = feste Form
+;    2  Schalter: 1 am Rand klein, 2 zweites Objekt, 4 Schub auf dem
+;       Schlag, 8 nach innen
+;    3  Anzahl Formen, 4-5 ihre Adresse, 6 Zeile der Mitte
+;    8  Farbe, dann Ort x (2 Bytes), y, Tempo x (3 Bytes),
+;       Tempo y (2 Bytes), Abstand zum zweiten Objekt (3 Bytes)
+;  Jedes Sprite zeigt zwei Objekte je Bild, wenn dazwischen genug Platz
+;  ist. Das zweite wird in Zeile 121 oder 185 eingetragen.
+;
+;  TUNNEL: Jede Zelle hat eine Tiefe von 0 bis 12. Ihre Farbe ist
+;        Verlauf[Zeiger + Tiefe]
+;  Rueckt der Zeiger weiter, fliessen die Farben durch den Tunnel. Die
+;  Figur wird "ausgestanzt" gezeichnet: Der Hintergrund besteht aus
+;  gesetzten Pixeln mit der Farbe aus dem Farb-RAM, die Figur aus
+;  geloeschten Pixeln mit der Farbe aus $D021. WENDE macht dafuer aus
+;  allen ORA beim Zeichnen ein AND. Aus der Karte der Tiefen hat die App
+;  fertigen Code gemacht: LDA Farbe, STA Zelle, STA Zelle ...
+;  MOIRE: Zwei Punkte wandern. Fuer jede Zelle werden die Quadrate der
+;  Abstaende zu beiden addiert. Ist Bit 4 der Summe gesetzt, liegt die
+;  Zelle auf einem Ring und bekommt ihre Farbe, sonst ist sie schwarz.
+;  Beide malen so, dass der Strahl nie ein halb fertiges Bild zeigt.
+;
+; ------------------------------------------------------------
+;  9. WAS MAN LEICHT AENDERN KANN
+; ------------------------------------------------------------
+;  Im Teil hinter "cfg":
+;   Byte 0       hellste Farbe + 8 (8-15), Bytes 2 und 3 die anderen
+;   Byte 1       Bildschirmbilder je Schluesselpose: mehr = langsamer
+;  Rahmen und Hintergrund: $D020 und $D021 in "start".
+;  Im Teil hinter "ext" oder "j_first":
+;   j_tc, j_bc   Farben der Texte (ohne laufende Farben)
+;   j_bs         Tempo des Lauftexts in Pixeln
+;   j_rep        Wiederholungen je Eintrag
+;   e_tr         festes Tempo: 65536 * Schlaege je Sekunde / 50.12
+;   e_ts, e_bs   Tempo der Textfarben
+;   Datensaetze  Schalter, Tempo und Farben, siehe 8.
+;  Farbverlaeufe sind einfache Listen von C64-Farben und duerfen
+;  geaendert werden.
+;
+; ------------------------------------------------------------
+;  10. REGELN BEIM AENDERN DES CODES
+; ------------------------------------------------------------
+;   - Im Hauptprogramm vor jedem Zugriff auf I/O $01 auf $35 setzen und
+;     danach wieder auf $34.
+;   - Hauptprogramm und Interrupts teilen sich die Zeropage. Nimm eine
+;     freie Adresse oder sichere den alten Wert.
+;   - Code, der sich selbst aendert, hat ein Label vor dem Befehl, zum
+;     Beispiel "sta label+1".
+;   - Teile mit !align muessen in einer Speicherseite bleiben, ihr
+;     Timing haengt davon ab. ACME meldet einen Fehler, wenn etwas nicht
+;     passt.
+;   - Die gepackte Bewegung passt genau zu cfg_step, cfg_k, hch0 und
+;     hch1. Aendere sie in der App, nicht hier.
 !cpu 6502
 NC = 40                 ; Koordinaten je Pose (20 Punkte/Vektoren)
 FB = 23                 ; Bytes je Schluesselbild: 20 + 3
@@ -4309,15 +4603,19 @@ fg1     lda fplan
         lda #3
         sta fhc
         dec fhb
-++      jsr fbeweg
+++      lda #0
+        jsr fbeweg
         lda fplan+2
         and #4
         beq fg2
         lda fbo
         beq fg2
         dec fbo
-        jsr fbeweg              ; doppelter Schritt
-fg2     ldx fstart2             ; je Bild nur jedes zweite Sprite
+        lda #40                 ; sanfter Schub: noch einen halben Schritt
+        jsr fbeweg
+; Genau gerechnet wird je Bild nur jedes zweite Sprite, zwei Schritte weit.
+; Die anderen ruecken den halben Weg nach, so bewegt sich jedes in jedem Bild
+fg2     ldx fstart2
 fg3     jsr fort
         dex
         dex
@@ -4327,30 +4625,72 @@ fg3     jsr fort
 fg4     lda fstart2
         eor #1
         sta fstart2
-        lda #0                  ; obere x-Bits der drei Zonen
-        sta fmsb
-        sta fmsb+1
-        sta fmsb+2
-        ldx #7
+        tax
+fg6     lda spy,x
+        cmp #255
+        beq fg7
+        clc
+        adc fdy,x
+        sta spy,x
+        ldy #0
+        lda fdx,x
+        bpl +
+        dey
++       clc
+        adc spx,x
+        sta spx,x
+        tya
+        adc fua,x
+        and #1
+        sta fua,x
+        lda fsw,x
+        beq fg7
+        lda sby,x
+        clc
+        adc gdy,x
+        sta sby,x
+        ldy #0
+        lda gdx,x
+        bpl +
+        dey
++       clc
+        adc sbx,x
+        sta sbx,x
+        tya
+        adc fub,x
+        and #1
+        sta fub,x
+fg7     dex
+        dex
+        bmi fg8
+        cpx j_first
+        bcs fg6
+fg8
+        ldx #7                  ; obere x-Bits der drei Zonen
 fg5     lda fua,x               ; oberes Objekt
         lsr
         rol fmsb
         ldy fsw,x
-        cpy #1
-        beq +
-        lda fua,x
-        jmp ++
-+       lda fub,x
-++      lsr
-        rol fmsb+1
-        lda fua,x
-        cpy #0
-        beq +
+        beq fg10                ; nur ein Objekt: alle Zonen gleich
         lda fub,x
+        dey
+        beq +
+        lda fua,x
 +       lsr
-        rol fmsb+2
+        rol fmsb+1
+        lda fub,x
+        lsr
+fg9     rol fmsb+2
         dex
         bpl fg5
+        bmi fg11
+fg10    lda fua,x
+        lsr
+        rol fmsb+1
+        lda fua,x
+        lsr
+        jmp fg9
+fg11
         lda fmsb
         sta smsb
         lda fsn                 ; kam gerade ein neuer Flugplan?
@@ -4363,19 +4703,25 @@ fg5     lda fua,x               ; oberes Objekt
 +       rts
 
 ; Alle Objekte einen Schritt weiter
-fbeweg  ldx fstart2
-fb1     lda fplan
+; A = 0 Tempo aus dem Flugplan, 40 = das halbe
+fbeweg  sta foff
+        ldx fstart2
+fb1     txa
+        clc
+        adc foff
+        tay
+        lda fplan
         cmp #2
         beq fb5
         lda fxl,x               ; geradeaus: x = 0-367, 24 Bit
         clc
-        adc fvxl,x
+        adc fvxl,y
         sta fxl,x
         lda fxm,x
-        adc fvxm,x
+        adc fvxm,y
         sta fxm,x
         lda fxh,x
-        adc fvxh,x
+        adc fvxh,y
         sta fxh,x
         bpl fb2
         lda fxm,x               ; links hinaus: + 368
@@ -4394,12 +4740,15 @@ fb2     beq fb3
         sta fxm,x
         lda #0
         sta fxh,x
-fb3     lda fyl,x               ; y = 46-233
+fb3     lda fplan+2
+        lsr
+        bcc fb4                 ; seitlich: Hoehe bleibt
+        lda fyl,x               ; y = 46-233
         clc
-        adc fvyl,x
+        adc fvyl,y
         sta fyl,x
         lda fym,x
-        adc fvym,x
+        adc fvym,y
         cmp #46
         bcs +
         adc #188
@@ -4412,21 +4761,22 @@ fb4     dex
         dex
         bmi fb9
         cpx j_first
-        bcs fb1
+        bcc fb9
+        jmp fb1
 fb9     rts
 fb5     lda fyl,x               ; aus der Mitte oder in die Mitte: fym = Winkel
         clc
-        adc fvyl,x
+        adc fvyl,y
         sta fyl,x
         lda fym,x
-        adc fvym,x
+        adc fvym,y
         sta fym,x
         lda fxl,x               ; fxm = Logarithmus der Entfernung
         clc
-        adc fvxl,x
+        adc fvxl,y
         sta fxl,x
         lda fxm,x
-        adc fvxm,x
+        adc fvxm,y
         sta fxm,x
         lda fplan+2
         and #8
@@ -4458,7 +4808,9 @@ fort    lda #255
         sta fby
         lda fplan
         cmp #2
-        beq fo5
+        bne +
+        jmp fo5
++
         lda fxm,x
         sta fax
         lda fxh,x
@@ -4466,6 +4818,11 @@ fort    lda #255
         lda fym,x
         sta fay
         lda fplan+2
+        lsr
+        bcs +
+        lda fsw,x
+        bne foq
++       lda fplan+2
         and #2
         bne +
         jmp fo9
@@ -4499,6 +4856,41 @@ fort    lda #255
         sbc #188
 ++      sta fby
         jmp fo9
+; Kurzer Weg fuer den seitlichen Flug: Hoehe und Zonen stehen schon fest
+foq     lda fax
+        sta spx,x
+        sec
+        sbc fox1,x
+        jsr fhalb
+        sta fdx,x
+        sta gdx,x
+        lda fax
+        sta fox1,x
+        clc
+        adc foxl,x
+        sta sbx,x
+        lda fah
+        sta fua,x
+        adc foxh,x
+        beq +
+        cmp #2
+        bcs ++
+        ldy sbx,x
+        cpy #112
+        bcc +
+++      tay
+        lda sbx,x
+        sec
+        sbc #112
+        sta sbx,x
+        tya
+        sbc #1
++       sta fub,x
+        lda #255                ; Hoehe egal: immer die volle Groesse
+        jsr fform
+        sta spp,x
+        sta sbp,x
+        jmp fo12
 ; Kreisbahn: x = Mitte + r * cos, gerechnet mit Logarithmen
 fo5     lda fym,x
         jsr fcos
@@ -4569,7 +4961,36 @@ fo8     lda fplan+2
         sbc fay
         sta fby
 ; Grenzen, dann nach oben und unten sortieren
-fo9     lda fay
+fo9     lda fax                 ; halber Weg seit dem letzten Mal
+        sec
+        sbc fox1,x
+        jsr fhalb
+        sta fda
+        lda fax
+        sta fox1,x
+        lda fay
+        sec
+        sbc foy1,x
+        jsr fhalb
+        sta fda+1
+        lda fay
+        sta foy1,x
+        ldy fplan
+        lda fda
+        cpy #2                  ; gegenueber laeuft es andersherum
+        bne +
+        eor #255
+        clc
+        adc #1
++       sta fdb
+        lda fda+1
+        cpy #2
+        bne +
+        eor #255
+        clc
+        adc #1
++       sta fdb+1
+        lda fay
         jsr fgrenz
         sta fay
         lda fby
@@ -4588,27 +5009,43 @@ fo9     lda fay
         ldy fbh
         sty fah
         sta fbh
+        lda fda
+        ldy fdb
+        sty fda
+        sta fdb
+        lda fda+1
+        ldy fdb+1
+        sty fda+1
+        sta fdb+1
 +       ldy #0
         lda fby
         cmp #255
         beq fo11
         lda fay
-        cmp #103
+        cmp #100
         bcs +
         lda fby
-        cmp #140
+        cmp #144
         bcc +
         iny
         bne fo11
 +       lda fay
-        cmp #165
+        cmp #162
         bcs fo11
         lda fby
-        cmp #200
+        cmp #204
         bcc fo11
         ldy #2
 fo11    tya
         sta fsw,x
+        lda fda
+        sta fdx,x
+        lda fda+1
+        sta fdy,x
+        lda fdb
+        sta gdx,x
+        lda fdb+1
+        sta gdy,x
         lda fax
         sta spx,x
         lda fah
@@ -4643,6 +5080,17 @@ fo12    lda fcol,x              ; Farbe
         ldy fgr                 ; Pixelsterne: in der Mitte dunkler
         lda fgrau,y
 fo14    sta spc,x
+        rts
+; A halbieren (mit Vorzeichen), Spruenge ab 16 zaehlen nicht
+fhalb   cmp #16
+        bcc +
+        cmp #241
+        bcs ++
+        lda #0
++       lsr
+        rts
+++      sec
+        ror
         rts
 fgrenz  cmp #78
         bcc +
@@ -4783,11 +5231,12 @@ fstart  cmp fpalt
         sty fpalt+1
         sta fs1+1
         sty fs1+2
-        ldy #103
+        ldy #143
 fs1     lda $ffff,y
         sta fplan,y
         dey
-        bpl fs1
+        cpy #255
+        bne fs1
         lda #0
         sta e_sm
         ldx #7
@@ -4797,6 +5246,8 @@ fs1     lda $ffff,y
         sta fxl,x
         sta fyl,x
         sta fsw,x
+        sta fox1,x
+        sta foy1,x
         dex
         bpl -
         lda fplan+3
@@ -5839,6 +6290,7 @@ fvxm    !fill 8,0
 fvxh    !fill 8,0
 fvyl    !fill 8,0
 fvym    !fill 8,0
+fvhalb  !fill 40,0              ; die fuenf Listen noch einmal mit halbem Tempo
 foxl    !fill 8,0
 foxh    !fill 8,0
 foy     !fill 8,0
@@ -5860,6 +6312,15 @@ tlauf   !byte 0                 ; 1 = Tunnel oder Moire laeuft
 tbusy   !byte 0
 tfaell  !byte 0
 fbusy   !byte 0
+foff    !byte 0
+fda     !word 0
+fdb     !word 0
+fdx     !fill 8,0
+fdy     !fill 8,0
+gdx     !fill 8,0
+gdy     !fill 8,0
+fox1    !fill 8,0
+foy1    !fill 8,0
 fstart2 !byte 7                 ; 7 oder 6
 ftrig   !byte 0
 tzeit   !byte 0

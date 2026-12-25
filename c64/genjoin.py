@@ -1565,15 +1565,19 @@ fg1     lda fplan
         lda #3
         sta fhc
         dec fhb
-++      jsr fbeweg
+++      lda #0
+        jsr fbeweg
         lda fplan+2
         and #4
         beq fg2
         lda fbo
         beq fg2
         dec fbo
-        jsr fbeweg              ; doppelter Schritt
-fg2     ldx fstart2             ; je Bild nur jedes zweite Sprite
+        lda #40                 ; sanfter Schub: noch einen halben Schritt
+        jsr fbeweg
+; Genau gerechnet wird je Bild nur jedes zweite Sprite, zwei Schritte weit.
+; Die anderen ruecken den halben Weg nach, so bewegt sich jedes in jedem Bild
+fg2     ldx fstart2
 fg3     jsr fort
         dex
         dex
@@ -1583,30 +1587,72 @@ fg3     jsr fort
 fg4     lda fstart2
         eor #1
         sta fstart2
-        lda #0                  ; obere x-Bits der drei Zonen
-        sta fmsb
-        sta fmsb+1
-        sta fmsb+2
-        ldx #7
+        tax
+fg6     lda spy,x
+        cmp #255
+        beq fg7
+        clc
+        adc fdy,x
+        sta spy,x
+        ldy #0
+        lda fdx,x
+        bpl +
+        dey
++       clc
+        adc spx,x
+        sta spx,x
+        tya
+        adc fua,x
+        and #1
+        sta fua,x
+        lda fsw,x
+        beq fg7
+        lda sby,x
+        clc
+        adc gdy,x
+        sta sby,x
+        ldy #0
+        lda gdx,x
+        bpl +
+        dey
++       clc
+        adc sbx,x
+        sta sbx,x
+        tya
+        adc fub,x
+        and #1
+        sta fub,x
+fg7     dex
+        dex
+        bmi fg8
+        cpx j_first
+        bcs fg6
+fg8
+        ldx #7                  ; obere x-Bits der drei Zonen
 fg5     lda fua,x               ; oberes Objekt
         lsr
         rol fmsb
         ldy fsw,x
-        cpy #1
-        beq +
-        lda fua,x
-        jmp ++
-+       lda fub,x
-++      lsr
-        rol fmsb+1
-        lda fua,x
-        cpy #0
-        beq +
+        beq fg10                ; nur ein Objekt: alle Zonen gleich
         lda fub,x
+        dey
+        beq +
+        lda fua,x
 +       lsr
-        rol fmsb+2
+        rol fmsb+1
+        lda fub,x
+        lsr
+fg9     rol fmsb+2
         dex
         bpl fg5
+        bmi fg11
+fg10    lda fua,x
+        lsr
+        rol fmsb+1
+        lda fua,x
+        lsr
+        jmp fg9
+fg11
         lda fmsb
         sta smsb
         lda fsn                 ; kam gerade ein neuer Flugplan?
@@ -1619,19 +1665,25 @@ fg5     lda fua,x               ; oberes Objekt
 +       rts
 
 ; Alle Objekte einen Schritt weiter
-fbeweg  ldx fstart2
-fb1     lda fplan
+; A = 0 Tempo aus dem Flugplan, 40 = das halbe
+fbeweg  sta foff
+        ldx fstart2
+fb1     txa
+        clc
+        adc foff
+        tay
+        lda fplan
         cmp #2
         beq fb5
         lda fxl,x               ; geradeaus: x = 0-367, 24 Bit
         clc
-        adc fvxl,x
+        adc fvxl,y
         sta fxl,x
         lda fxm,x
-        adc fvxm,x
+        adc fvxm,y
         sta fxm,x
         lda fxh,x
-        adc fvxh,x
+        adc fvxh,y
         sta fxh,x
         bpl fb2
         lda fxm,x               ; links hinaus: + 368
@@ -1650,12 +1702,15 @@ fb2     beq fb3
         sta fxm,x
         lda #0
         sta fxh,x
-fb3     lda fyl,x               ; y = 46-233
+fb3     lda fplan+2
+        lsr
+        bcc fb4                 ; seitlich: Hoehe bleibt
+        lda fyl,x               ; y = 46-233
         clc
-        adc fvyl,x
+        adc fvyl,y
         sta fyl,x
         lda fym,x
-        adc fvym,x
+        adc fvym,y
         cmp #46
         bcs +
         adc #188
@@ -1668,21 +1723,22 @@ fb4     dex
         dex
         bmi fb9
         cpx j_first
-        bcs fb1
+        bcc fb9
+        jmp fb1
 fb9     rts
 fb5     lda fyl,x               ; aus der Mitte oder in die Mitte: fym = Winkel
         clc
-        adc fvyl,x
+        adc fvyl,y
         sta fyl,x
         lda fym,x
-        adc fvym,x
+        adc fvym,y
         sta fym,x
         lda fxl,x               ; fxm = Logarithmus der Entfernung
         clc
-        adc fvxl,x
+        adc fvxl,y
         sta fxl,x
         lda fxm,x
-        adc fvxm,x
+        adc fvxm,y
         sta fxm,x
         lda fplan+2
         and #8
@@ -1714,7 +1770,9 @@ fort    lda #255
         sta fby
         lda fplan
         cmp #2
-        beq fo5
+        bne +
+        jmp fo5
++
         lda fxm,x
         sta fax
         lda fxh,x
@@ -1722,6 +1780,11 @@ fort    lda #255
         lda fym,x
         sta fay
         lda fplan+2
+        lsr
+        bcs +
+        lda fsw,x
+        bne foq
++       lda fplan+2
         and #2
         bne +
         jmp fo9
@@ -1755,6 +1818,41 @@ fort    lda #255
         sbc #188
 ++      sta fby
         jmp fo9
+; Kurzer Weg fuer den seitlichen Flug: Hoehe und Zonen stehen schon fest
+foq     lda fax
+        sta spx,x
+        sec
+        sbc fox1,x
+        jsr fhalb
+        sta fdx,x
+        sta gdx,x
+        lda fax
+        sta fox1,x
+        clc
+        adc foxl,x
+        sta sbx,x
+        lda fah
+        sta fua,x
+        adc foxh,x
+        beq +
+        cmp #2
+        bcs ++
+        ldy sbx,x
+        cpy #112
+        bcc +
+++      tay
+        lda sbx,x
+        sec
+        sbc #112
+        sta sbx,x
+        tya
+        sbc #1
++       sta fub,x
+        lda #255                ; Hoehe egal: immer die volle Groesse
+        jsr fform
+        sta spp,x
+        sta sbp,x
+        jmp fo12
 ; Kreisbahn: x = Mitte + r * cos, gerechnet mit Logarithmen
 fo5     lda fym,x
         jsr fcos
@@ -1825,7 +1923,36 @@ fo8     lda fplan+2
         sbc fay
         sta fby
 ; Grenzen, dann nach oben und unten sortieren
-fo9     lda fay
+fo9     lda fax                 ; halber Weg seit dem letzten Mal
+        sec
+        sbc fox1,x
+        jsr fhalb
+        sta fda
+        lda fax
+        sta fox1,x
+        lda fay
+        sec
+        sbc foy1,x
+        jsr fhalb
+        sta fda+1
+        lda fay
+        sta foy1,x
+        ldy fplan
+        lda fda
+        cpy #2                  ; gegenueber laeuft es andersherum
+        bne +
+        eor #255
+        clc
+        adc #1
++       sta fdb
+        lda fda+1
+        cpy #2
+        bne +
+        eor #255
+        clc
+        adc #1
++       sta fdb+1
+        lda fay
         jsr fgrenz
         sta fay
         lda fby
@@ -1844,27 +1971,43 @@ fo9     lda fay
         ldy fbh
         sty fah
         sta fbh
+        lda fda
+        ldy fdb
+        sty fda
+        sta fdb
+        lda fda+1
+        ldy fdb+1
+        sty fda+1
+        sta fdb+1
 +       ldy #0
         lda fby
         cmp #255
         beq fo11
         lda fay
-        cmp #103
+        cmp #100
         bcs +
         lda fby
-        cmp #140
+        cmp #144
         bcc +
         iny
         bne fo11
 +       lda fay
-        cmp #165
+        cmp #162
         bcs fo11
         lda fby
-        cmp #200
+        cmp #204
         bcc fo11
         ldy #2
 fo11    tya
         sta fsw,x
+        lda fda
+        sta fdx,x
+        lda fda+1
+        sta fdy,x
+        lda fdb
+        sta gdx,x
+        lda fdb+1
+        sta gdy,x
         lda fax
         sta spx,x
         lda fah
@@ -1899,6 +2042,17 @@ fo12    lda fcol,x              ; Farbe
         ldy fgr                 ; Pixelsterne: in der Mitte dunkler
         lda fgrau,y
 fo14    sta spc,x
+        rts
+; A halbieren (mit Vorzeichen), Spruenge ab 16 zaehlen nicht
+fhalb   cmp #16
+        bcc +
+        cmp #241
+        bcs ++
+        lda #0
++       lsr
+        rts
+++      sec
+        ror
         rts
 fgrenz  cmp #78
         bcc +
@@ -2039,11 +2193,12 @@ fstart  cmp fpalt
         sty fpalt+1
         sta fs1+1
         sty fs1+2
-        ldy #103
+        ldy #143
 fs1     lda $ffff,y
         sta fplan,y
         dey
-        bpl fs1
+        cpy #255
+        bne fs1
         lda #0
         sta e_sm
         ldx #7
@@ -2053,6 +2208,8 @@ fs1     lda $ffff,y
         sta fxl,x
         sta fyl,x
         sta fsw,x
+        sta fox1,x
+        sta foy1,x
         dex
         bpl -
         lda fplan+3
@@ -2972,6 +3129,7 @@ fvxm    !fill 8,0
 fvxh    !fill 8,0
 fvyl    !fill 8,0
 fvym    !fill 8,0
+fvhalb  !fill 40,0              ; die fuenf Listen noch einmal mit halbem Tempo
 foxl    !fill 8,0
 foxh    !fill 8,0
 foy     !fill 8,0
@@ -2993,6 +3151,15 @@ tlauf   !byte 0                 ; 1 = Tunnel oder Moire laeuft
 tbusy   !byte 0
 tfaell  !byte 0
 fbusy   !byte 0
+foff    !byte 0
+fda     !word 0
+fdb     !word 0
+fdx     !fill 8,0
+fdy     !fill 8,0
+gdx     !fill 8,0
+gdy     !fill 8,0
+fox1    !fill 8,0
+foy1    !fill 8,0
 fstart2 !byte 7                 ; 7 oder 6
 ftrig   !byte 0
 tzeit   !byte 0

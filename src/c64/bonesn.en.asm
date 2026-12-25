@@ -18,6 +18,155 @@
 ;  switch between them, which gives 256x192 freely addressable pixels.
 ;  A column holds 64 lines one after the other.
 ; ============================================================
+; ============================================================
+;  DOCUMENTATION
+; ============================================================
+;  This file is complete: player, settings, music and motion. ACME
+;  turns it into exactly the PRG that the app saves.
+;
+;  CONTENTS
+;   1. How the picture is made
+;   2. One frame, step by step
+;   3. The interrupts of one frame
+;   4. Memory
+;   5. The packed motion
+;   6. Routines from top to bottom
+;   9. What you can change easily
+;  10. Rules to keep when you change the code
+;
+; ------------------------------------------------------------
+;  1. HOW THE PICTURE IS MADE
+; ------------------------------------------------------------
+;  The C64 has no fast full-screen bitmap for this, so the player uses
+;  characters. The screen shows a window of 32 x 24 characters, and
+;  every cell of a third of the window (8 rows) uses another character:
+;        character = column * 8 + row
+;  So the 64 pixel lines of one column lie one behind the other in
+;  memory. A line can be drawn downwards with INY alone:
+;        address = buffer + third * $0800 + column * 64 + (y & 63)
+;  One character set only has 256 characters = one third. Raster
+;  interrupts therefore switch the character set ($D018) twice per
+;  frame, at line 122 and at line 186.
+;  There are two such buffers of 6 KB: $D000-$E7FF and $E800-$FFFF.
+;  One is shown while the other is cleared and drawn. "back" is the
+;  number of the hidden one. The swap (flipreq) is done by an
+;  interrupt, so you never see a half finished figure.
+;  The buffers lie in the RAM below I/O and KERNAL. That is why the
+;  main program runs with $01 = $34 (RAM everywhere) and every
+;  interrupt switches to $35 (I/O visible) and back at its end.
+;
+;  The figure consists of 17 joints and 16 bones. Each bone is a line
+;  3 pixels wide (LINE), drawn by unrolled code with one version for
+;  each bit position. Each joint is a dot of 7 pixels (JOINT). The big
+;  head is a sprite.
+;  Clearing the whole buffer would take too long. While drawing, the
+;  player writes down which bytes it touched (segl, segh, segs, sege).
+;  Before the next picture only these bytes are cleared.
+;
+; ------------------------------------------------------------
+;  2. ONE FRAME, STEP BY STEP (label MAIN)
+; ------------------------------------------------------------
+;   a) "ticks" holds how many screen frames have passed since the last
+;      picture. The motion moves on by exactly this time. So the speed
+;      is always right, no matter how long the drawing takes.
+;   b) If a key pose has been passed, NEXTKEY adds the last steps to
+;      the pose and FETCH unpacks the next ones.
+;   c) The pose between two key poses is interpolated with cfg_frac
+;      (macro INTER).
+;   d) CLEARBUF removes the old figure from the hidden buffer.
+;   e) All bones, then all joints are drawn.
+;   g) flipreq asks for the swap of the buffers, then back to a).
+;
+; ------------------------------------------------------------
+;  3. THE INTERRUPTS OF ONE FRAME
+; ------------------------------------------------------------
+;  Each interrupt enters the line and the address of the next one.
+;   line 254  irq0  swap buffers, count time, joystick, music
+;   line  40  irq3  second chance for the swap
+;   line 122  irq1  character set for the middle third
+;   line 186  irq2  character set for the lower third
+;
+; ------------------------------------------------------------
+;  4. MEMORY
+; ------------------------------------------------------------
+;   $0002-$006e  zero page of the player, see the list below
+;   $0100-$0165  addresses of the drawn joints (lower half of the stack)
+;   $0200-$02bf  flag: does a line lie on the border of a third?
+;   $0340-$03ff  poses: base (key pose), lvl (steps), cur (now)
+;   $0400-$07ff  list of the bytes to be cleared
+;                (with several people some of this lies elsewhere, see
+;                the assignments at the start of the code)
+;   $0801-....   BASIC line, player, settings, tables
+;   behind it    music and packed motion, wherever there is room
+;   $cc00-$cfe7  screen, $cff8-$cfff sprite pointers
+;   $d000-$ffff  two picture buffers. The last 6 bytes hold the
+;                interrupt vectors, so column 31 is never drawn.
+;
+;  When the music plays, its zero page is swapped with that of the
+;  player (SIDSWAP). So both can use the same addresses.
+;
+; ------------------------------------------------------------
+;  5. THE PACKED MOTION (label "stream", unpacked by FETCH)
+; ------------------------------------------------------------
+;  A pose is a list of coordinates. Stored is only the start pose,
+;  after that only changes from key pose to key pose. Each change is
+;  one of 16 levels (table cfg_step), for example 0, 1, 2, 4 ... -1,
+;  -2 ... The levels are packed with Huffman codes: frequent levels
+;  get short codes. The previous level of the same coordinate selects
+;  one of 16 trees, because motions rarely change abruptly.
+;   hch0, hch1   the trees, 15 nodes each. For the next bit (0 or 1)
+;                they give the next node or, from 240 on, the finished
+;                level (value - 240).
+;   GETBIT       next bit, highest bit first
+;   x_nc         coordinates per step
+;   cfg_k        screen frames per key pose
+;   cfg_keys     number of steps
+;
+; ------------------------------------------------------------
+;  6. ROUTINES FROM TOP TO BOTTOM
+; ------------------------------------------------------------
+;  start and time
+;   start      switch the screen off, PAL or NTSC?, clear, start interrupts
+;   main       main loop, see 2.
+;   nextkey    pose := next key pose, then FETCH
+;   rewind     the motion is over: start again
+;   fetch      unpack the levels of the next step
+;  drawing
+;   clearbuf   clear the old figure in the hidden buffer
+;   setptr     A = x, Y = line -> address p0, neighbour column p1, X = bit
+;   line       thick line from lx0/ly0 to lx1/ly1
+;   shallow    flat lines, collected byte by byte
+;   joint      joint i as a dot
+;   rec0       remember the bytes of column p0 for clearing (rec1: p1)
+;  interrupts and music
+;   irq0       line 254, see 3.
+;   flipdone   things to do right after the swap
+;   sidstart   prepare the music
+;   sidslot    call the music if it is due
+;   sidswap    swap the zero page
+;
+; ------------------------------------------------------------
+;  9. WHAT YOU CAN CHANGE EASILY
+; ------------------------------------------------------------
+;  In the part behind "cfg":
+;   byte 0       colour of the figure (0-15)
+;   byte 4       0 = small head like the other joints
+;   byte 1       screen frames per key pose: bigger = slower motion
+;  Border and background: $D020 and $D021 in "start".
+;
+; ------------------------------------------------------------
+;  10. RULES TO KEEP WHEN YOU CHANGE THE CODE
+; ------------------------------------------------------------
+;   - Do not touch I/O in the main program without setting $01 to $35
+;     first, and set it back to $34 afterwards.
+;   - Main program and interrupts share the zero page. Use a free
+;     address or save the old value.
+;   - Code that writes into itself has labels in front of the
+;     instruction, for example "sta label+1".
+;   - Parts with !align must stay inside one page, their timing
+;     depends on it. ACME reports an error if something does not fit.
+;   - The packed motion fits exactly to cfg_step, cfg_k, hch0 and hch1.
+;     Change it in the app, not here.
 !cpu 6502
 
  NC = 34   ; coordinates per pose

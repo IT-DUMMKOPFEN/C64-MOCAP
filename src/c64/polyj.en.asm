@@ -16,6 +16,293 @@
 ;   $cc00-$cfff  screen (window of 32x24 characters)
 ;   $d000-$ffff  two picture buffers of 6 KB each (RAM below I/O+KERNAL)
 ; ============================================================
+; ============================================================
+;  DOCUMENTATION
+; ============================================================
+;  This file is complete: player, settings, music and motion. ACME
+;  turns it into exactly the PRG that the app saves.
+;
+;  CONTENTS
+;   1. How the picture is made
+;   2. One frame, step by step
+;   3. The interrupts of one frame
+;   4. Memory
+;   5. The packed motion
+;   6. Routines from top to bottom
+;   7. The sequence: transitions, texts, beat
+;   8. The effects and their records
+;   9. What you can change easily
+;  10. Rules to keep when you change the code
+;
+; ------------------------------------------------------------
+;  1. HOW THE PICTURE IS MADE
+; ------------------------------------------------------------
+;  The C64 has no fast full-screen bitmap for this, so the player uses
+;  characters. The screen shows a window of 32 x 24 characters, and
+;  every cell of a third of the window (8 rows) uses another character:
+;        character = column * 8 + row
+;  So the 64 pixel lines of one column lie one behind the other in
+;  memory. A line can be drawn downwards with INY alone:
+;        address = buffer + third * $0800 + column * 64 + (y & 63)
+;  One character set only has 256 characters = one third. Raster
+;  interrupts therefore switch the character set ($D018) twice per
+;  frame, at line 122 and at line 186.
+;  There are two such buffers of 6 KB: $D000-$E7FF and $E800-$FFFF.
+;  One is shown while the other is cleared and drawn. "back" is the
+;  number of the hidden one. The swap (flipreq) is done by an
+;  interrupt, so you never see a half finished figure.
+;  The buffers lie in the RAM below I/O and KERNAL. That is why the
+;  main program runs with $01 = $34 (RAM everywhere) and every
+;  interrupt switches to $35 (I/O visible) and back at its end.
+;
+;  The figure is a body model of rings and strips. For every ring the
+;  player gets the centre and the direction and calculates the corner
+;  points with a table of squares (a*b = f(a+b) - f(a-b)). The strips
+;  between two rings are filled as polygons with four corners (FILL).
+;  Every polygon gets a brightness from its angle to the light. Eight
+;  dither patterns made of three colours give the shading.
+;  Calculated is a picture of 128 x 96 points, each of them is written
+;  as 2 x 2 pixels in multicolour mode.
+;  For each third of a buffer cmin/cmax hold the used columns, only
+;  these are cleared.
+;
+; ------------------------------------------------------------
+;  2. ONE FRAME, STEP BY STEP (label MAIN)
+; ------------------------------------------------------------
+;   a) "ticks" holds how many screen frames have passed since the last
+;      picture. The motion moves on by exactly this time. So the speed
+;      is always right, no matter how long the drawing takes.
+;   b) If a key pose has been passed, NEXTKEY adds the last steps to
+;      the pose and FETCH unpacks the next ones.
+;   c) The pose between two key poses is interpolated with cfg_frac
+;      (macro INTER).
+;   d) CLEARBUF removes the old figure from the hidden buffer.
+;      In front of it VORHER checks if a new entry of the sequence
+;      begins and switches the drawing over if needed.
+;   e) The parts of the body are drawn from back to front. The app has
+;      worked out the order and packed it into the control bytes
+;      (b0, b1, b2).
+;   f) SPIEGEL makes a mirrored copy if the figure is doubled so.
+;   g) flipreq asks for the swap of the buffers, then back to a).
+;
+; ------------------------------------------------------------
+;  3. THE INTERRUPTS OF ONE FRAME
+; ------------------------------------------------------------
+;  Each interrupt enters the line and the address of the next one.
+;   line 254  irq0  swap buffers, new effects (SZENE), beat (TAKT),
+;                   time, joystick, music
+;   line  36  irq3  sprites for the top text and the heads (OBEN)
+;   line  64  irqm  background colour below the top text, sprites of the
+;                   flying objects, top text (PEND, TFARB), moire (TTAKT)
+;   line 121  irq1  character set of the middle third, scroller (LAUF),
+;                   light organ (LEDS)
+;   line 185  irq2  character set of the lower third, flying objects
+;                   (FLIEGEN)
+;   line 216  irqt  sprites for the scroller
+;   line 234  irqu  black behind the scroller, paint the tunnel (TMALEN)
+;   colour stripes add up to seven more interrupts (irqs)
+;  Long jobs (scroller, objects, tunnel) run inside an interrupt but
+;  allow others again with CLI. A line with a fixed time is therefore
+;  never missed.
+;  GENAU: sprites stop the CPU for a varying time. So that $D018 always
+;  changes at the same place, timer A of CIA 2 counts along with the
+;  raster line. GENAU reads it and waits exactly the missing cycles.
+;  EICH starts the timer once at the beginning.
+;
+; ------------------------------------------------------------
+;  4. MEMORY
+; ------------------------------------------------------------
+;   $0002-$00ff  zero page, from $40 on the edges of the polygon
+;   $0200-$03ff  corner points, poses and variables
+;   $0400-$07ff  table of squares
+;   $c800-$cbff  table of squares, rounded
+;   $0801-....   BASIC line, player, settings, tables
+;   behind it    music and packed motion, wherever there is room
+;   TXT          1 KB sprites for both texts, 256 bytes shapes of the
+;                flying objects behind it
+;   $cc00-$cfe7  screen, $cff8-$cfff sprite pointers
+;   $d000-$ffff  two picture buffers. The last 6 bytes hold the
+;                interrupt vectors, so column 31 is never drawn.
+;
+;  When the music plays, its zero page is swapped with that of the
+;  player (SIDSWAP). So both can use the same addresses.
+;
+; ------------------------------------------------------------
+;  5. THE PACKED MOTION (label "stream", unpacked by FETCH)
+; ------------------------------------------------------------
+;  A pose is a list of coordinates. Stored is only the start pose,
+;  after that only changes from key pose to key pose. Each change is
+;  one of 16 levels (table cfg_step), for example 0, 1, 2, 4 ... -1,
+;  -2 ... The levels are packed with Huffman codes: frequent levels
+;  get short codes. The previous level of the same coordinate selects
+;  one of 16 trees, because motions rarely change abruptly.
+;   hch0, hch1   the trees, 15 nodes each. For the next bit (0 or 1)
+;                they give the next node or, from 240 on, the finished
+;                level (value - 240).
+;   GETBIT       next bit, highest bit first
+;   x_nc         coordinates per step
+;   x_nb         control bytes per step. Before each of them one bit:
+;                0 = as before, 1 = eight new bits follow.
+;   cfg_k        screen frames per key pose
+;   cfg_keys     number of steps
+;
+; ------------------------------------------------------------
+;  6. ROUTINES FROM TOP TO BOTTOM
+; ------------------------------------------------------------
+;  start and time
+;   start      switch the screen off, PAL or NTSC?, clear, start interrupts
+;   main       main loop, see 2.
+;   nextkey    pose := next key pose, then FETCH
+;   rewind     the motion is over: start again
+;   fetch      unpack the levels of the next step
+;  drawing
+;   clearbuf   clear the old figure in the hidden buffer
+;   body       centres and directions of the ten body rings
+;   mkpoint    one corner point of a ring
+;   fill       fill one polygon, X = brightness, corners in qx/qy
+;   fills      the same, but the left edge is that of the last polygon
+;   matrix     arrange the characters: one figure, centred, twice, mirrored
+;   spiegel    copy the figure mirrored into the right half
+;  interrupts and music
+;   irq0       line 254, see 3.
+;   flipdone   things to do right after the swap
+;   sidstart   prepare the music
+;   sidslot    call the music if it is due
+;   sidswap    swap the zero page
+;  sequence and texts
+;   jinit      prepare texts and effects
+;   pausz      count the frames of a break, see 7.
+;   mstep      one step of a transition
+;   oben       sprites at the top edge
+;   pend       swing of the top text
+;   lauf       move the scroller, fill the next sprite
+;   gput       draw one character into a sprite
+;   bfarb      colours of the scroller
+;   tfarb      colours of the top text
+;  effects
+;   szene      take over the record of a new entry
+;   takt       find the beat, pulse and stripes
+;   leds       light organ
+;   stimme     envelope of one SID voice, calculated along
+;   regen      rainbow figure
+;   regweg     colour the figure row by row
+;   strnext    next colour stripe
+;  flying objects
+;   fstart     new flight plan
+;   flade      copy one shape into its sprite
+;   flieg      move all objects
+;   fbeweg     one step of flight
+;   fort       position, size, shape and colour of one object
+;   fcos       distance * cosine, by adding logarithms
+;   flugs      switch the sprites over to the second object
+;  tunnel and moire
+;   vorher     before drawing: does a new entry need another way to draw?
+;   umsch      after drawing: show the picture
+;   wende      switch the drawing between "set pixels" and "cut out"
+;   fuelle     fill a whole buffer
+;   tunan      set up tunnel or moire
+;   ttakt      is the next step due?
+;   tmalen     paint the next step
+;   tschub     move the pointer in the gradient
+;   tunnel     paint all cells of the tunnel
+;   mofarb     paint the moire rings
+;   moire      calculate the next moire picture
+;
+; ------------------------------------------------------------
+;  7. THE SEQUENCE: TRANSITIONS, TEXTS, BEAT
+; ------------------------------------------------------------
+;   j_no         number of entries
+;   j_ord, j_rep which motion, how many times
+;   j_plo/j_phi  start pose of each motion, j_slo/j_shi packed data,
+;                j_klo/j_khi number of steps
+;  TRANSITIONS: between two motions there are a few extra steps (table
+;  e_mp, one byte per change, 0 = hard cut). In every step each
+;  coordinate moves by a share of the remaining way. The share is
+;  bigger at the end: 1.7 / (steps left + 0.7).
+;  BEAT: takl/takh is a phase of 16 bits. e_tr is added in every
+;  frame, an overflow is a beat ("trig"). If e_tk = 1, the player
+;  listens to the envelope of the third SID voice ($D41C) instead.
+;  BREAK: fire stops the figure, the music goes on. PAUSZ counts the
+;  frames. After the second press the figure waits until the break is
+;  a whole number of beats long (e_bl = frames per beat * 256). So it
+;  dances on the beat again.
+;  TEXTS: the characters are drawn into sprites, each line twice. For
+;  running colours the sprites are black and the letters are cut out.
+;  Solid characters behind them show the colours of the colour RAM.
+;
+; ------------------------------------------------------------
+;  8. THE EFFECTS AND THEIR RECORDS
+; ------------------------------------------------------------
+;  Every entry of the sequence points to a record of 27 bytes (tables
+;  e_xl, e_xh). Equal records exist only once.
+;    0  switches: 1 light organ, 2 pulse, 4 flying objects,
+;       8 rainbow figure, 16 colour stripes, 32 tunnel or moire
+;    1  number of colours of the figure, 2 speed, 3-4 address
+;    5  speed of the stripes, 6 number of colours, 7-8 address
+;    9-18 offset in the gradient for each of the ten stripes,
+;       255 = this stripe stays black
+;   19-21 colour of the figure: colour RAM, $D022, $D023
+;   22  1 = figure in the centre, 2 = twice, 3 = mirrored
+;   24-25 address of the flight plan
+;   With tunnel or moire these bytes have another meaning:
+;    3-4 painting code, 7-8 start and 9-10 end of the gradient,
+;    11 colours per step, 12 frames per step, 13 0 = tunnel 1 = moire,
+;    14 1 = backwards, 15-16 speed of the two centres, 17 depths - 1
+;
+;  FLYING OBJECTS: a flight plan has 104 bytes, 8 general ones and
+;  then 12 lists with one byte for each sprite:
+;    0  0 = mirror ball, 1 = straight on, 2 = circle
+;    1  0 = rotate, 1 = pulse on the beat, 2 = fixed shape
+;    2  switches: 1 small at the edges, 2 second object, 4 push on the
+;       beat, 8 inwards
+;    3  number of shapes, 4-5 their address, 6 centre line
+;    8  colour, then position x (2 bytes), y, speed x (3 bytes),
+;       speed y (2 bytes), distance to the second object (3 bytes)
+;  Each sprite shows two objects per frame if there is enough room
+;  between them. The second one is entered at line 121 or 185.
+;
+;  TUNNEL: each of the cells has a depth 0-12. The colour of a cell is
+;        gradient[pointer + depth]
+;  When the pointer moves on, the colours flow through the tunnel. The
+;  figure is drawn "cut out": the background consists of set pixels and
+;  gets its colour from the colour RAM, the figure consists of cleared
+;  pixels and gets its colour from $D021. WENDE changes all drawing
+;  instructions from ORA to AND for this. The app has turned the map of
+;  the depths into finished code: LDA colour, STA cell, STA cell ...
+;  MOIRE: two points wander. For each cell the squared distances to both
+;  are added. If bit 4 of the sum is set, the cell lies on a ring and
+;  gets its colour, otherwise it is black.
+;  Both run so that the beam never sees a half finished picture.
+;
+; ------------------------------------------------------------
+;  9. WHAT YOU CAN CHANGE EASILY
+; ------------------------------------------------------------
+;  In the part behind "cfg":
+;   byte 0       brightest colour + 8 (8-15), bytes 2 and 3 the others
+;   byte 1       screen frames per key pose: bigger = slower motion
+;  Border and background: $D020 and $D021 in "start".
+;  In the part behind "ext" or "j_first":
+;   j_tc, j_bc   colours of the texts (without running colours)
+;   j_bs         speed of the scroller in pixels
+;   j_rep        repeats of each entry
+;   e_tr         speed of a fixed beat: 65536 * beats per second / 50.12
+;   e_ts, e_bs   speed of the text colours
+;   records      switches, speeds and colours, see 8.
+;  Colour gradients are plain lists of C64 colours and may be edited.
+;
+; ------------------------------------------------------------
+;  10. RULES TO KEEP WHEN YOU CHANGE THE CODE
+; ------------------------------------------------------------
+;   - Do not touch I/O in the main program without setting $01 to $35
+;     first, and set it back to $34 afterwards.
+;   - Main program and interrupts share the zero page. Use a free
+;     address or save the old value.
+;   - Code that writes into itself has labels in front of the
+;     instruction, for example "sta label+1".
+;   - Parts with !align must stay inside one page, their timing
+;     depends on it. ACME reports an error if something does not fit.
+;   - The packed motion fits exactly to cfg_step, cfg_k, hch0 and hch1.
+;     Change it in the app, not here.
 !cpu 6502
 NC = 40                 ; coordinates per pose (20 points/vectors)
 FB = 23                 ; bytes per key frame: 20 + 3
@@ -4309,15 +4596,19 @@ fg1     lda fplan
         lda #3
         sta fhc
         dec fhb
-++      jsr fbeweg
+++      lda #0
+        jsr fbeweg
         lda fplan+2
         and #4
         beq fg2
         lda fbo
         beq fg2
         dec fbo
-        jsr fbeweg              ; double step
-fg2     ldx fstart2             ; only every other sprite per frame
+        lda #40                 ; gentle push: half a step more
+        jsr fbeweg
+; Only every other sprite per frame is calculated exactly, two steps ahead.
+; The others move on by half the way, so each one moves in every frame
+fg2     ldx fstart2
 fg3     jsr fort
         dex
         dex
@@ -4327,30 +4618,72 @@ fg3     jsr fort
 fg4     lda fstart2
         eor #1
         sta fstart2
-        lda #0                  ; high x bits of the three zones
-        sta fmsb
-        sta fmsb+1
-        sta fmsb+2
-        ldx #7
+        tax
+fg6     lda spy,x
+        cmp #255
+        beq fg7
+        clc
+        adc fdy,x
+        sta spy,x
+        ldy #0
+        lda fdx,x
+        bpl +
+        dey
++       clc
+        adc spx,x
+        sta spx,x
+        tya
+        adc fua,x
+        and #1
+        sta fua,x
+        lda fsw,x
+        beq fg7
+        lda sby,x
+        clc
+        adc gdy,x
+        sta sby,x
+        ldy #0
+        lda gdx,x
+        bpl +
+        dey
++       clc
+        adc sbx,x
+        sta sbx,x
+        tya
+        adc fub,x
+        and #1
+        sta fub,x
+fg7     dex
+        dex
+        bmi fg8
+        cpx j_first
+        bcs fg6
+fg8
+        ldx #7                  ; high x bits of the three zones
 fg5     lda fua,x               ; upper object
         lsr
         rol fmsb
         ldy fsw,x
-        cpy #1
-        beq +
-        lda fua,x
-        jmp ++
-+       lda fub,x
-++      lsr
-        rol fmsb+1
-        lda fua,x
-        cpy #0
-        beq +
+        beq fg10                ; only one object: all zones the same
         lda fub,x
+        dey
+        beq +
+        lda fua,x
 +       lsr
-        rol fmsb+2
+        rol fmsb+1
+        lda fub,x
+        lsr
+fg9     rol fmsb+2
         dex
         bpl fg5
+        bmi fg11
+fg10    lda fua,x
+        lsr
+        rol fmsb+1
+        lda fua,x
+        lsr
+        jmp fg9
+fg11
         lda fmsb
         sta smsb
         lda fsn                 ; did a new flight plan just arrive?
@@ -4363,19 +4696,25 @@ fg5     lda fua,x               ; upper object
 +       rts
 
 ; move all objects one step
-fbeweg  ldx fstart2
-fb1     lda fplan
+; A = 0 speed from the flight plan, 40 = half of it
+fbeweg  sta foff
+        ldx fstart2
+fb1     txa
+        clc
+        adc foff
+        tay
+        lda fplan
         cmp #2
         beq fb5
         lda fxl,x               ; straight on: x = 0-367, 24 bits
         clc
-        adc fvxl,x
+        adc fvxl,y
         sta fxl,x
         lda fxm,x
-        adc fvxm,x
+        adc fvxm,y
         sta fxm,x
         lda fxh,x
-        adc fvxh,x
+        adc fvxh,y
         sta fxh,x
         bpl fb2
         lda fxm,x               ; out on the left: + 368
@@ -4394,12 +4733,15 @@ fb2     beq fb3
         sta fxm,x
         lda #0
         sta fxh,x
-fb3     lda fyl,x               ; y = 46-233
+fb3     lda fplan+2
+        lsr
+        bcc fb4                 ; sideways: height stays
+        lda fyl,x               ; y = 46-233
         clc
-        adc fvyl,x
+        adc fvyl,y
         sta fyl,x
         lda fym,x
-        adc fvym,x
+        adc fvym,y
         cmp #46
         bcs +
         adc #188
@@ -4412,21 +4754,22 @@ fb4     dex
         dex
         bmi fb9
         cpx j_first
-        bcs fb1
+        bcc fb9
+        jmp fb1
 fb9     rts
 fb5     lda fyl,x               ; out of the centre or into it: fym = angle
         clc
-        adc fvyl,x
+        adc fvyl,y
         sta fyl,x
         lda fym,x
-        adc fvym,x
+        adc fvym,y
         sta fym,x
         lda fxl,x               ; fxm = logarithm of the distance
         clc
-        adc fvxl,x
+        adc fvxl,y
         sta fxl,x
         lda fxm,x
-        adc fvxm,x
+        adc fvxm,y
         sta fxm,x
         lda fplan+2
         and #8
@@ -4458,7 +4801,9 @@ fort    lda #255
         sta fby
         lda fplan
         cmp #2
-        beq fo5
+        bne +
+        jmp fo5
++
         lda fxm,x
         sta fax
         lda fxh,x
@@ -4466,6 +4811,11 @@ fort    lda #255
         lda fym,x
         sta fay
         lda fplan+2
+        lsr
+        bcs +
+        lda fsw,x
+        bne foq
++       lda fplan+2
         and #2
         bne +
         jmp fo9
@@ -4499,6 +4849,41 @@ fort    lda #255
         sbc #188
 ++      sta fby
         jmp fo9
+; Short way for sideways flight: height and zones are already known
+foq     lda fax
+        sta spx,x
+        sec
+        sbc fox1,x
+        jsr fhalb
+        sta fdx,x
+        sta gdx,x
+        lda fax
+        sta fox1,x
+        clc
+        adc foxl,x
+        sta sbx,x
+        lda fah
+        sta fua,x
+        adc foxh,x
+        beq +
+        cmp #2
+        bcs ++
+        ldy sbx,x
+        cpy #112
+        bcc +
+++      tay
+        lda sbx,x
+        sec
+        sbc #112
+        sta sbx,x
+        tya
+        sbc #1
++       sta fub,x
+        lda #255                ; height does not matter: always full size
+        jsr fform
+        sta spp,x
+        sta sbp,x
+        jmp fo12
 ; orbit: x = centre + r * cos, calculated with logarithms
 fo5     lda fym,x
         jsr fcos
@@ -4569,7 +4954,36 @@ fo8     lda fplan+2
         sbc fay
         sta fby
 ; check the limits, then sort into upper and lower
-fo9     lda fay
+fo9     lda fax                 ; half the way since the last time
+        sec
+        sbc fox1,x
+        jsr fhalb
+        sta fda
+        lda fax
+        sta fox1,x
+        lda fay
+        sec
+        sbc foy1,x
+        jsr fhalb
+        sta fda+1
+        lda fay
+        sta foy1,x
+        ldy fplan
+        lda fda
+        cpy #2                  ; on the opposite side it runs the other way round
+        bne +
+        eor #255
+        clc
+        adc #1
++       sta fdb
+        lda fda+1
+        cpy #2
+        bne +
+        eor #255
+        clc
+        adc #1
++       sta fdb+1
+        lda fay
         jsr fgrenz
         sta fay
         lda fby
@@ -4588,27 +5002,43 @@ fo9     lda fay
         ldy fbh
         sty fah
         sta fbh
+        lda fda
+        ldy fdb
+        sty fda
+        sta fdb
+        lda fda+1
+        ldy fdb+1
+        sty fda+1
+        sta fdb+1
 +       ldy #0
         lda fby
         cmp #255
         beq fo11
         lda fay
-        cmp #103
+        cmp #100
         bcs +
         lda fby
-        cmp #140
+        cmp #144
         bcc +
         iny
         bne fo11
 +       lda fay
-        cmp #165
+        cmp #162
         bcs fo11
         lda fby
-        cmp #200
+        cmp #204
         bcc fo11
         ldy #2
 fo11    tya
         sta fsw,x
+        lda fda
+        sta fdx,x
+        lda fda+1
+        sta fdy,x
+        lda fdb
+        sta gdx,x
+        lda fdb+1
+        sta gdy,x
         lda fax
         sta spx,x
         lda fah
@@ -4643,6 +5073,17 @@ fo12    lda fcol,x              ; colour
         ldy fgr                 ; pixel stars: darker in the centre
         lda fgrau,y
 fo14    sta spc,x
+        rts
+; halve A (with sign), jumps from 16 on do not count
+fhalb   cmp #16
+        bcc +
+        cmp #241
+        bcs ++
+        lda #0
++       lsr
+        rts
+++      sec
+        ror
         rts
 fgrenz  cmp #78
         bcc +
@@ -4783,11 +5224,12 @@ fstart  cmp fpalt
         sty fpalt+1
         sta fs1+1
         sty fs1+2
-        ldy #103
+        ldy #143
 fs1     lda $ffff,y
         sta fplan,y
         dey
-        bpl fs1
+        cpy #255
+        bne fs1
         lda #0
         sta e_sm
         ldx #7
@@ -4797,6 +5239,8 @@ fs1     lda $ffff,y
         sta fxl,x
         sta fyl,x
         sta fsw,x
+        sta fox1,x
+        sta foy1,x
         dex
         bpl -
         lda fplan+3
@@ -5839,6 +6283,7 @@ fvxm    !fill 8,0
 fvxh    !fill 8,0
 fvyl    !fill 8,0
 fvym    !fill 8,0
+fvhalb  !fill 40,0              ; the five lists once more with half the speed
 foxl    !fill 8,0
 foxh    !fill 8,0
 foy     !fill 8,0
@@ -5860,6 +6305,15 @@ tlauf   !byte 0                 ; 1 = tunnel or moire is running
 tbusy   !byte 0
 tfaell  !byte 0
 fbusy   !byte 0
+foff    !byte 0
+fda     !word 0
+fdb     !word 0
+fdx     !fill 8,0
+fdy     !fill 8,0
+gdx     !fill 8,0
+gdy     !fill 8,0
+fox1    !fill 8,0
+foy1    !fill 8,0
 fstart2 !byte 7                 ; 7 or 6
 ftrig   !byte 0
 tzeit   !byte 0

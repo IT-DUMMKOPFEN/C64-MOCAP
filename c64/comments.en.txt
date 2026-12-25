@@ -744,3 +744,15 @@ wieder zurueck auf Seite $d8 (DEC) => back to page $d8 (DEC)
 Befehl umstellen, wenn noetig => switch the instruction if necessary
 X laeuft ueber: Adressen eine Seite weiter => X overflows: addresses one page further
 wieder zurueck auf Seite $d8: DEC statt INC => back to page $d8: DEC instead of INC
+sanfter Schub: noch einen halben Schritt => gentle push: half a step more
+Genau gerechnet wird je Bild nur jedes zweite Sprite, zwei Schritte weit. => Only every other sprite per frame is calculated exactly, two steps ahead.
+Die anderen ruecken den halben Weg nach, so bewegt sich jedes in jedem Bild => The others move on by half the way, so each one moves in every frame
+A = 0 Tempo aus dem Flugplan, 40 = das halbe => A = 0 speed from the flight plan, 40 = half of it
+halber Weg seit dem letzten Mal => half the way since the last time
+gegenueber laeuft es andersherum => on the opposite side it runs the other way round
+A halbieren (mit Vorzeichen), Spruenge ab 16 zaehlen nicht => halve A (with sign), jumps from 16 on do not count
+die fuenf Listen noch einmal mit halbem Tempo => the five lists once more with half the speed
+seitlich: Hoehe bleibt => sideways: height stays
+Kurzer Weg fuer den seitlichen Flug: Hoehe und Zonen stehen schon fest => Short way for sideways flight: height and zones are already known
+Hoehe egal: immer die volle Groesse => height does not matter: always full size
+nur ein Objekt: alle Zonen gleich => only one object: all zones the same

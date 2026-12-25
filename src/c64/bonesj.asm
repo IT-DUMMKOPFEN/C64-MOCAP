@@ -1763,6 +1763,12 @@ flipdone
         lda kx1
         sta t_kx+1
         sta $d002
+        lda #1                  ; zweiter Kopf nur bei zwei Figuren
+        ldx x_dbl
+        cpx #2
+        bcc ++
+        lda #3
+++      sta j_hm
 +       lda kxm
         sta t_km
         ora zmsb
@@ -2113,79 +2119,113 @@ zpsave  !fill 64,0
 ; ============================================================
 ; Zeichenmatrix: welche Spalte des Bildpuffers steht wo auf dem Bildschirm?
 ; Die Figur belegt die Pufferspalten 1-15, das Spiegelbild 16-30.
-matrix  ldx x_dbl
+; Erst in Ruhe vorbereiten (mxbau), dann in einem Zug zeigen (mxzeig)
+matrix  jsr mxbau
+        jmp mxzeig
+; Tabelle mxt: 8 Zeilen zu 32 Spalten, danach wiederholt sich das Muster
+mxbau   lda x_dbl
         bne +
         rts
-+       lda #46                 ; Kopf-Sprite: Verschiebung der ersten Figur
-        ldy #1
-        cpx #1
-        bne +
-        lda #102                ; in der Mitte: 7 Spalten weiter rechts
-        ldy #8
-+       sta kadd
-        sty mxa
-        lda #<(SCREEN+44)
-        sta p0
-        lda #>(SCREEN+44)
-        sta p0+1
-        ldx #0                  ; Zeile
-mx1     cpx mxr0
-        bcc mx5
-        cpx mxr1
-        bcs mx5
-        ldy #30                 ; Zeile leeren
-        lda leer
-        and #1
--       sta (p0),y
-        dey
-        bpl -
-        txa
-        and #7
-        clc
-        adc #8                  ; Zeichen = Spalte*8 + Zeile, ab Spalte 1
-        sta mxz
-        ldy mxa
-        jsr mxs
++       ldx #0
+mb1     txa
+        and #31
+        tay                     ; Bildschirmspalte
+        beq mb4
+        cpy #31
+        bcs mb4
         lda x_dbl
         cmp #2
-        bcc mx5
-        beq +
-        lda mxz                 ; Spiegelbild: eigene Spalten 16-30
-        clc
-        adc #120
-        jmp ++
-+       lda mxz                 ; dieselben Zeichen noch einmal
-++      ldy #16
-        jsr mxs
-mx5     lda p0
-        clc
-        adc #40
-        sta p0
-        bcc +
-        inc p0+1
-+       inx
-        cpx #24
-        bne mx1
+        bcs +
+        tya                     ; in der Mitte: 7 Spalten weiter rechts
+        sbc #6
+        bcc mb4
+        beq mb4
+        cmp #16
+        bcc mb3
+        bcs mb4
++       bne mb2                 ; Spiegelbild: eigene Spalten 16-30
+        cpy #16
+        bcc mb2
+        tya                     ; dieselben Zeichen noch einmal
+        sbc #15
+        bne mb3
+mb2     tya
+mb3     asl                     ; Zeichen = Spalte*8 + Zeile
+        asl
+        asl
+        sta mxz
+        txa
+        lsr
+        lsr
+        lsr
+        lsr
+        lsr
+        ora mxz
+        bne mb5
+mb4     lda leer                ; leere Spalte
+        and #1
+mb5     sta mxt,x
+        inx
+        bne mb1
         rts
-; 15 Spalten ab Bildschirmspalte Y, erstes Zeichen in A
-mxs     sty mxe
-        pha
-        tya
+; Von oben nach unten, etwas schneller als der Strahl
+mxzeig  lda x_dbl
+        bne +
+        rts
++       !for .n, 0, 3 {
+        lda #<(SCREEN+44+8*.n-.n/3)
+        sta mz1+1+6*.n
+        lda #>(SCREEN+44+8*.n-.n/3)
+        sta mz1+2+6*.n
+        }
+        lda #7
+        sta mxz
+        ldx #0                  ; Zeile
+mz0     stx mxe
+        cpx mxr0
+        bcc mz5
+        cpx mxr1
+        bcs mz5
+        ldy mxz
+        ldx #7
+mz2     lda mxt,y
+mz1     sta $ffff,x
+        lda mxt+8,y
+        sta $ffff,x
+        lda mxt+16,y
+        sta $ffff,x
+        lda mxt+23,y
+        sta $ffff,x
+        dey
+        dex
+        bpl mz2
+mz5     clc
+        lda mxz
+        adc #32
+        sta mxz
+        !for .n, 0, 3 {
         clc
-        adc #15
-        sta mxe
-        pla
--       sta (p0),y
-        clc
-        adc #8
-        iny
-        cpy mxe
-        bne -
+        lda mz1+1+6*.n
+        adc #40
+        sta mz1+1+6*.n
+        bcc +
+        inc mz1+2+6*.n
++
+        }
+        ldx mxe
+        inx
+        cpx #24
+        bne mz0
         rts
 ; Kopf-Sprites: x der ersten und zweiten Figur, kxm = obere x-Bits
 kopfpos lda #0
         sta kxm
+        lda #46                 ; Verschiebung der ersten Figur
         ldx x_dbl
+        cpx #1
+        bne +
+        lda #102                ; in der Mitte: 7 Spalten weiter rechts
++       sta kadd
         cpx #2
         bcc ++
         bne +
@@ -2284,11 +2324,11 @@ kadd    !byte 46
 kx0     !byte 0
 kx1     !byte 0
 kxm     !byte 0
-mxa     !byte 0
 mxe     !byte 0
 mxz     !byte 0
 mxr0    !byte 0                 ; Zeilen der Figur im Fenster
 mxr1    !byte 24
+mxt     !fill 256,0
 
 ; ============================================================
 ;  Ablauf und Texte (Join)
@@ -4255,16 +4295,10 @@ bu2     lda $ffff,x
         lda buz
         cmp x_dbl
         beq bu7
+-       ldx flipreq             ; das letzte Bild gilt noch fuer die alte Zahl
+        bne -
         sta x_dbl
-        ldx j_first             ; zweiter Kopf nur bei zwei Figuren
-        cpx #2
-        bne +
-        ldx #1
-        cmp #2
-        bcc ++
-        ldx #3
-++      stx j_hm
-+       inc mtneu
+        inc mtneu
 bu7
         lda but
         cmp invan
@@ -4272,7 +4306,10 @@ bu7
         lda but                 ; Tunnel nach Tunnel: nur neu einstellen
         beq +
         jsr tunan
-+       lda swnext              ; Effekte gleich im naechsten Bild
+        jmp vo1
++       lda mtneu               ; andere Zahl Figuren: Effekte erst nach dem
+        bne vo5                 ; neuen Bild umschalten
+vo1     lda swnext              ; Effekte gleich im naechsten Bild
         sta swreq
         lda #0
         sta swnext
@@ -4336,14 +4373,21 @@ sgbj    !byte $d0,$e8
 ; Bild, Hintergrundfarbe und Farb-RAM genau zusammen umschalten
 umsch   lda pend2
         bne um1
+        lda mtneu
+        bne +
         lda #1
         sta flipreq
-        lda mtneu
-        beq um0
--       lda flipreq
-        bne -
-        jmp um4
-um0     rts
+        rts
++
+        jsr mxbau
+        lda #0
+        jsr umzug
+        lda swnext              ; Effekte erst jetzt, das Laden braucht Zeit
+        beq +
+        sta swreq
+        lda #0
+        sta swnext
++       jmp um4
 um1     lda #1                  ; so lange keine Balken zeichnen
         sta lhalt
         lda #0
@@ -4353,14 +4397,11 @@ um1     lda #1                  ; so lange keine Balken zeichnen
         beq +
         jsr tunan               ; Farben schon einmal ganz malen
 +
+        jsr mxbau
 -       lda flipreq
         bne -
         lda #1                  ; der Interrupt 254 schaltet alles zugleich um
-        sta umreq
--       lda umreq
-        bne -
--       lda flipreq
-        bne -
+        jsr umzug
         lda leer                ; Zeichen fuer den Rand: 0 leer, 1 voll
         and #1
         sta rzc
@@ -4371,9 +4412,43 @@ um1     lda #1                  ; so lange keine Balken zeichnen
 um4     lda #0
         sta mtneu
         sta lhalt
-        jsr matrix
         rts
 
+; Bild anmelden (A = 1: mit Farben und Effekten) und die Zeichenmatrix im
+; selben Bild umbauen. Das geht nur dicht hinter dem Strahl: Die Zeilen
+; sind schon gezeigt, bis zum naechsten Bild ist alles fertig
+umzug   sta umz
+        lda schnell             ; schnelle CPU: ueberholt den Strahl, daher
+        bne uz2                 ; erst nach dem Umschalten
+        lda #$35
+        sta $01
+-       lda $d012
+        cmp #80
+        bcc -
+        cmp #100
+        bcs -
+        lda #$34
+        sta $01
+        jsr uzan
+        jsr mxzeig
+        jmp uzwart
+uz2     jsr uzan
+        jsr uzwart
+        jmp mxzeig
+uzan    ldx umz
+        beq +
+        lda #1
+        sta umreq
+        rts
++       lda #1
+        sta flipreq
+        rts
+uzwart  lda umreq
+        bne uzwart
+-       lda flipreq
+        bne -
+        rts
+umz     !byte 0
 ; Rand neben der Figur mit Zeichen rzc fuellen
 rand    ldx e_ra
 ra1     jsr zeiger

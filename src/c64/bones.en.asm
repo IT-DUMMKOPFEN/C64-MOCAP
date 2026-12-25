@@ -1781,78 +1781,112 @@ zpsave  !fill 64,0
 ; ============================================================
 ; Character matrix: which column of the buffer is shown where on the screen?
 ; The figure uses buffer columns 1-15, the mirror image 16-30.
-matrix  ldx x_dbl
+; First prepare at leisure (mxbau), then show in one go (mxzeig)
+matrix  jsr mxbau
+        jmp mxzeig
+; Table mxt: 8 rows of 32 columns, after that the pattern repeats
+mxbau   lda x_dbl
         bne +
         rts
-+       lda #46                 ; head sprite: offset of the first figure
-        ldy #1
-        cpx #1
-        bne +
-        lda #102                ; in the centre: 7 columns further right
-        ldy #8
-+       sta kadd
-        sty mxa
-        lda #<(SCREEN+44)
-        sta p0
-        lda #>(SCREEN+44)
-        sta p0+1
-        ldx #0                  ; line
-mx1     cpx mxr0
-        bcc mx5
-        cpx mxr1
-        bcs mx5
-        ldy #30                 ; clear the row
-        lda #0
--       sta (p0),y
-        dey
-        bpl -
-        txa
-        and #7
-        clc
-        adc #8                  ; character = column*8 + row, from column 1
-        sta mxz
-        ldy mxa
-        jsr mxs
++       ldx #0
+mb1     txa
+        and #31
+        tay                     ; screen column
+        beq mb4
+        cpy #31
+        bcs mb4
         lda x_dbl
         cmp #2
-        bcc mx5
-        beq +
-        lda mxz                 ; mirror image: its own columns 16-30
-        clc
-        adc #120
-        jmp ++
-+       lda mxz                 ; the same characters again
-++      ldy #16
-        jsr mxs
-mx5     lda p0
-        clc
-        adc #40
-        sta p0
-        bcc +
-        inc p0+1
-+       inx
-        cpx #24
-        bne mx1
+        bcs +
+        tya                     ; in the centre: 7 columns further right
+        sbc #6
+        bcc mb4
+        beq mb4
+        cmp #16
+        bcc mb3
+        bcs mb4
++       bne mb2                 ; mirror image: its own columns 16-30
+        cpy #16
+        bcc mb2
+        tya                     ; the same characters again
+        sbc #15
+        bne mb3
+mb2     tya
+mb3     asl                     ; Zeichen = Spalte*8 + Zeile
+        asl
+        asl
+        sta mxz
+        txa
+        lsr
+        lsr
+        lsr
+        lsr
+        lsr
+        ora mxz
+        bne mb5
+mb4     lda #0                  ; empty column
+mb5     sta mxt,x
+        inx
+        bne mb1
         rts
-; 15 columns from screen column Y, first character in A
-mxs     sty mxe
-        pha
-        tya
+; From top to bottom, a little faster than the beam
+mxzeig  lda x_dbl
+        bne +
+        rts
++       !for .n, 0, 3 {
+        lda #<(SCREEN+44+8*.n-.n/3)
+        sta mz1+1+6*.n
+        lda #>(SCREEN+44+8*.n-.n/3)
+        sta mz1+2+6*.n
+        }
+        lda #7
+        sta mxz
+        ldx #0                  ; line
+mz0     stx mxe
+        cpx mxr0
+        bcc mz5
+        cpx mxr1
+        bcs mz5
+        ldy mxz
+        ldx #7
+mz2     lda mxt,y
+mz1     sta $ffff,x
+        lda mxt+8,y
+        sta $ffff,x
+        lda mxt+16,y
+        sta $ffff,x
+        lda mxt+23,y
+        sta $ffff,x
+        dey
+        dex
+        bpl mz2
+mz5     clc
+        lda mxz
+        adc #32
+        sta mxz
+        !for .n, 0, 3 {
         clc
-        adc #15
-        sta mxe
-        pla
--       sta (p0),y
-        clc
-        adc #8
-        iny
-        cpy mxe
-        bne -
+        lda mz1+1+6*.n
+        adc #40
+        sta mz1+1+6*.n
+        bcc +
+        inc mz1+2+6*.n
++
+        }
+        ldx mxe
+        inx
+        cpx #24
+        bne mz0
         rts
 ; Head sprites: x of the first and second figure, kxm = upper x bits
 kopfpos lda #0
         sta kxm
+        lda #46                 ; offset of the first figure
         ldx x_dbl
+        cpx #1
+        bne +
+        lda #102                ; in the centre: 7 columns further right
++       sta kadd
         cpx #2
         bcc ++
         bne +
@@ -1951,11 +1985,11 @@ kadd    !byte 46
 kx0     !byte 0
 kx1     !byte 0
 kxm     !byte 0
-mxa     !byte 0
 mxe     !byte 0
 mxz     !byte 0
 mxr0    !byte 0                 ; rows of the figure in the window
 mxr1    !byte 24
+mxt     !fill 256,0
 
 ; ============================================================
 ;  data about music and packing (from the app)

@@ -5042,7 +5042,10 @@ bu2     lda $ffff,x
         lda but                 ; tunnel after tunnel: only set it up again
         beq +
         jsr tunan
-+       lda swnext              ; effects right in the next frame
+        jmp vo1
++       lda mtneu               ; different number of figures: switch the effects
+        bne vo5                 ; right after the new picture
+vo1     lda swnext              ; effects right in the next frame
         sta swreq
         lda #0
         sta swnext
@@ -5104,14 +5107,20 @@ sgbj    !byte $d0,$e8
 ; frame, background colour and colour RAM have to switch exactly together
 umsch   lda pend2
         bne um1
+        lda mtneu
+        bne +
         lda #1
         sta flipreq
-        lda mtneu
-        beq um0
--       lda flipreq
-        bne -
-        jmp um4
-um0     rts
+        rts
++
+        lda #0
+        jsr umzug
+        lda swnext              ; effects only now, loading them takes time
+        beq +
+        sta swreq
+        lda #0
+        sta swnext
++       jmp um4
 um1     lda #1                  ; draw no bars during this time
         sta lhalt
         lda #0
@@ -5124,11 +5133,7 @@ um1     lda #1                  ; draw no bars during this time
 -       lda flipreq
         bne -
         lda #1                  ; interrupt 254 switches everything at the same time
-        sta umreq
--       lda umreq
-        bne -
--       lda flipreq
-        bne -
+        jsr umzug
         lda leer                ; character for the edge: 0 empty, 1 solid
         and #1
         sta rzc
@@ -5141,6 +5146,23 @@ um4     lda #0
         sta lhalt
         rts
 
+umzug   sta umz
+        jsr uzan
+        jmp uzwart
+uzan    ldx umz
+        beq +
+        lda #1
+        sta umreq
+        rts
++       lda #1
+        sta flipreq
+        rts
+uzwart  lda umreq
+        bne uzwart
+-       lda flipreq
+        bne -
+        rts
+umz     !byte 0
 ; Fill the edge beside the figure with character rzc
 rand    ldx e_ra
 ra1     jsr zeiger

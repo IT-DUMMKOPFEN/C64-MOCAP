@@ -2048,7 +2048,10 @@ bu2     lda $ffff,x
         lda but                 ; Tunnel nach Tunnel: nur neu einstellen
         beq +
         jsr tunan
-+       lda swnext              ; Effekte gleich im naechsten Bild
+        jmp vo1
++       lda mtneu               ; andere Zahl Figuren: Effekte erst nach dem
+        bne vo5                 ; neuen Bild umschalten
+vo1     lda swnext              ; Effekte gleich im naechsten Bild
         sta swreq
         lda #0
         sta swnext
@@ -2103,14 +2106,21 @@ sgbj    !byte $d0,$e8
 ; Bild, Hintergrundfarbe und Farb-RAM genau zusammen umschalten
 umsch   lda pend2
         bne um1
+        lda mtneu
+        bne +
         lda #1
         sta flipreq
-        lda mtneu
-        beq um0
--       lda flipreq
-        bne -
-        jmp um4
-um0     rts
+        rts
++
+;@MXBAU@
+        lda #0
+        jsr umzug
+        lda swnext              ; Effekte erst jetzt, das Laden braucht Zeit
+        beq +
+        sta swreq
+        lda #0
+        sta swnext
++       jmp um4
 um1     lda #1                  ; so lange keine Balken zeichnen
         sta lhalt
         lda #0
@@ -2120,14 +2130,11 @@ um1     lda #1                  ; so lange keine Balken zeichnen
         beq +
         jsr tunan               ; Farben schon einmal ganz malen
 +
+;@MXBAU@
 -       lda flipreq
         bne -
         lda #1                  ; der Interrupt 254 schaltet alles zugleich um
-        sta umreq
--       lda umreq
-        bne -
--       lda flipreq
-        bne -
+        jsr umzug
         lda leer                ; Zeichen fuer den Rand: 0 leer, 1 voll
         and #1
         sta rzc
@@ -2138,9 +2145,9 @@ um1     lda #1                  ; so lange keine Balken zeichnen
 um4     lda #0
         sta mtneu
         sta lhalt
-;@MATRIX@
         rts
 
+;@UMZUG@
 ; Rand neben der Figur mit Zeichen rzc fuellen
 rand    ldx e_ra
 ra1     jsr zeiger
@@ -3398,19 +3405,54 @@ LEERL['polyn']='''        ldy back                ; nichts mehr zu loeschen
         sta cmin+6*.n+2,x
         }
 '''
+# Matrix und Bild zusammen umschalten
+UZ=['''; Bild anmelden (A = 1: mit Farben und Effekten) und die Zeichenmatrix im
+; selben Bild umbauen. Das geht nur dicht hinter dem Strahl: Die Zeilen
+; sind schon gezeigt, bis zum naechsten Bild ist alles fertig
+umzug   sta umz
+        lda schnell             ; schnelle CPU: ueberholt den Strahl, daher
+        bne uz2                 ; erst nach dem Umschalten
+        lda #$35
+        sta $01
+-       lda $d012
+        cmp #80
+        bcc -
+        cmp #100
+        bcs -
+        lda #$34
+        sta $01
+        jsr uzan
+        jsr mxzeig
+        jmp uzwart
+uz2     jsr uzan
+        jsr uzwart
+        jmp mxzeig
+''','''umzug   sta umz
+        jsr uzan
+        jmp uzwart
+''']
+UZE='''uzan    ldx umz
+        beq +
+        lda #1
+        sta umreq
+        rts
++       lda #1
+        sta flipreq
+        rts
+uzwart  lda umreq
+        bne uzwart
+-       lda flipreq
+        bne -
+        rts
+umz     !byte 0
+'''
 DOP='''        lda buz
         cmp x_dbl
         beq bu7
+-       ldx flipreq             ; das letzte Bild gilt noch fuer die alte Zahl
+        bne -
         sta x_dbl
-        ldx j_first             ; zweiter Kopf nur bei zwei Figuren
-        cpx #2
-        bne +
-        ldx #1
-        cmp #2
-        bcc ++
-        ldx #3
-++      stx j_hm
-+       inc mtneu
+        inc mtneu
 bu7
 '''
 def flip(n):
@@ -3436,6 +3478,12 @@ def flip(n):
         lda kx1
         sta t_kx+1
         sta $d002
+        lda #1                  ; zweiter Kopf nur bei zwei Figuren
+        ldx x_dbl
+        cpx #2
+        bcc ++
+        lda #3
+++      sta j_hm
 +       lda kxm
         sta t_km
         ora zmsb
@@ -3465,7 +3513,7 @@ for n in BASE:
         r('        lda jr+3*JS,x           ; ragt der Punkt ins naechste Byte?\n','        lda jr+3*JS,x           ; ragt der Punkt ins naechste Byte?\ninv2    eor #0\n')
         r('nr0     +st ','WVON\nnr0     +st ');r('jl      +jrow','WBIS\njl      +jrow')
     r('        lda #1\n        sta flipreq\n','        jsr umsch\n')
-    if not n.endswith('n'): r('        ldy #30                 ; Zeile leeren\n        lda #0\n','        ldy #30                 ; Zeile leeren\n        lda leer\n        and #1\n')
+    if not n.endswith('n'): r('mb4     lda #0                  ; leere Spalte\n','mb4     lda leer                ; leere Spalte\n        and #1\n')
     r('        jsr rewind\n','        jsr eich\n        jsr wsuch\n        jsr jinit\n        jsr rewind\n')
     r('SCREEN = $cc00\n','SCREEN = $cc00\nTXT  = %-6s      ; Sprites fuer die Texte, 1 KB\n'%BASE[n])
     r('        lda #40\n        sta $d012\n','        lda #36\n        sta $d012\n')
@@ -3500,7 +3548,7 @@ for n in BASE:
     assert m in t;t=t.replace(m,m.replace('sta $d018\n++\n','sta $d018\n++\n!if .wait = 122 {\n        lda sc3\nspl1    sta $d021\n}\n!if .wait = 186 {\n        lda sc7\nspl2    sta $d021\n}\n'))
     if not poly:
         i=t.index('\nflipdone\n')+1;j=t.index('irq0    pha',i);t=t[:i]+flip(3 if n=='bonesn' else 1)+t[j+len('irq0    pha'):]
-    c=CODE.replace(';@KOPF@\n','' if poly else KOPF).replace(';@REGEN@\n',MOOD if poly else ROW).replace(';@HIRES@\n',HO if poly else '').replace(';@HIRESU@\n',HU if poly else '').replace(';@MULTI@\n','').replace(';@MULTI2@\n',MU if poly else '').replace(';@FIGNEU@\n',FNP if poly else FNB).replace(';@FIGALT@\n',FAP if poly else '').replace(';@FIGCOL@\n','        lda szn+20\n        sta cfg_col1\n        lda szn+21\n        sta cfg_col2\n' if poly else '').replace(';@DOPPEL@\n','' if n.endswith('n') else DOP).replace(';@WENDE@\n',WP if poly else WB).replace(';@MATRIX@\n','' if n.endswith('n') else '        jsr matrix\n').replace(';@FIG8@\n','        and #7\n' if poly else '').replace(';@LEERL@\n',LEERL[n]).replace(';@MXR@\n','' if n.endswith('n') else '        ldx e_r0\n        dex\n        stx mxr0\n        ldx e_r1\n        dex\n        stx mxr1\n')
+    c=CODE.replace(';@KOPF@\n','' if poly else KOPF).replace(';@REGEN@\n',MOOD if poly else ROW).replace(';@HIRES@\n',HO if poly else '').replace(';@HIRESU@\n',HU if poly else '').replace(';@MULTI@\n','').replace(';@MULTI2@\n',MU if poly else '').replace(';@FIGNEU@\n',FNP if poly else FNB).replace(';@FIGALT@\n',FAP if poly else '').replace(';@FIGCOL@\n','        lda szn+20\n        sta cfg_col1\n        lda szn+21\n        sta cfg_col2\n' if poly else '').replace(';@DOPPEL@\n','' if n.endswith('n') else DOP).replace(';@WENDE@\n',WP if poly else WB).replace(';@MXBAU@\n','' if n.endswith('n') else '        jsr mxbau\n').replace(';@UMZUG@\n',UZ[n.endswith('n')]+UZE).replace(';@FIG8@\n','        and #7\n' if poly else '').replace(';@LEERL@\n',LEERL[n]).replace(';@MXR@\n','' if n.endswith('n') else '        ldx e_r0\n        dex\n        stx mxr0\n        ldx e_r1\n        dex\n        stx mxr1\n')
     tx=int(BASE[n][1:],16);sh=[tx+0x400+64*i for i in range(4)]+([tx-0x100+64*i for i in range(4)] if poly else [0xd7c0,0xdfc0,0xe7c0,0xefc0])
     c=c.replace('@GK@','3').replace('@SW@','8' if poly else '0')
     for i,a in enumerate(sh): c=c.replace('@F%d@'%i,str((a&0x3fff)//64)).replace('@L%d@'%i,str(a&255)).replace('@H%d@'%i,str(a>>8))

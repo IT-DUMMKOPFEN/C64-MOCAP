@@ -3023,74 +3023,103 @@ zpsave  !fill 64,0
 ; ============================================================
 ; Character matrix: which column of the buffer is shown where on the screen?
 ; The figure uses buffer columns 1-15, the mirror image 16-30.
-matrix  ldx x_dbl
+; First prepare at leisure (mxbau), then show in one go (mxzeig)
+matrix  jsr mxbau
+        jmp mxzeig
+; Table mxt: 8 rows of 32 columns, after that the pattern repeats
+mxbau   lda x_dbl
         bne +
         rts
-+       lda #46                 ; head sprite: offset of the first figure
-        ldy #1
-        cpx #1
-        bne +
-        lda #102                ; in the centre: 7 columns further right
-        ldy #8
-+       sta kadd
-        sty mxa
-        lda #<(SCREEN+44)
-        sta p0
-        lda #>(SCREEN+44)
-        sta p0+1
-        ldx #0                  ; line
-mx1     cpx mxr0
-        bcc mx5
-        cpx mxr1
-        bcs mx5
-        ldy #30                 ; clear the row
-        lda leer
-        and #1
--       sta (p0),y
-        dey
-        bpl -
-        txa
-        and #7
-        clc
-        adc #8                  ; character = column*8 + row, from column 1
-        sta mxz
-        ldy mxa
-        jsr mxs
++       ldx #0
+mb1     txa
+        and #31
+        tay                     ; screen column
+        beq mb4
+        cpy #31
+        bcs mb4
         lda x_dbl
         cmp #2
-        bcc mx5
-        beq +
-        lda mxz                 ; mirror image: its own columns 16-30
-        clc
-        adc #120
-        jmp ++
-+       lda mxz                 ; the same characters again
-++      ldy #16
-        jsr mxs
-mx5     lda p0
-        clc
-        adc #40
-        sta p0
-        bcc +
-        inc p0+1
-+       inx
-        cpx #24
-        bne mx1
+        bcs +
+        tya                     ; in the centre: 7 columns further right
+        sbc #6
+        bcc mb4
+        beq mb4
+        cmp #16
+        bcc mb3
+        bcs mb4
++       bne mb2                 ; mirror image: its own columns 16-30
+        cpy #16
+        bcc mb2
+        tya                     ; the same characters again
+        sbc #15
+        bne mb3
+mb2     tya
+mb3     asl                     ; Zeichen = Spalte*8 + Zeile
+        asl
+        asl
+        sta mxz
+        txa
+        lsr
+        lsr
+        lsr
+        lsr
+        lsr
+        ora mxz
+        bne mb5
+mb4     lda leer                ; empty column
+        and #1
+mb5     sta mxt,x
+        inx
+        bne mb1
         rts
-; 15 columns from screen column Y, first character in A
-mxs     sty mxe
-        pha
-        tya
+; From top to bottom, a little faster than the beam
+mxzeig  lda x_dbl
+        bne +
+        rts
++       !for .n, 0, 3 {
+        lda #<(SCREEN+44+8*.n-.n/3)
+        sta mz1+1+6*.n
+        lda #>(SCREEN+44+8*.n-.n/3)
+        sta mz1+2+6*.n
+        }
+        lda #7
+        sta mxz
+        ldx #0                  ; line
+mz0     stx mxe
+        cpx mxr0
+        bcc mz5
+        cpx mxr1
+        bcs mz5
+        ldy mxz
+        ldx #7
+mz2     lda mxt,y
+mz1     sta $ffff,x
+        lda mxt+8,y
+        sta $ffff,x
+        lda mxt+16,y
+        sta $ffff,x
+        lda mxt+23,y
+        sta $ffff,x
+        dey
+        dex
+        bpl mz2
+mz5     clc
+        lda mxz
+        adc #32
+        sta mxz
+        !for .n, 0, 3 {
         clc
-        adc #15
-        sta mxe
-        pla
--       sta (p0),y
-        clc
-        adc #8
-        iny
-        cpy mxe
-        bne -
+        lda mz1+1+6*.n
+        adc #40
+        sta mz1+1+6*.n
+        bcc +
+        inc mz1+2+6*.n
++
+        }
+        ldx mxe
+        inx
+        cpx #24
+        bne mz0
         rts
 ; Mirror image: copy columns x_mc to x_mn of the finished buffer, reversed,
 ; into columns 31-x_mc to 31-x_mn
@@ -3172,11 +3201,11 @@ kadd    !byte 46
 kx0     !byte 0
 kx1     !byte 0
 kxm     !byte 0
-mxa     !byte 0
 mxe     !byte 0
 mxz     !byte 0
 mxr0    !byte 0                 ; rows of the figure in the window
 mxr1    !byte 24
+mxt     !fill 256,0
 
 ; ============================================================
 ;  sequence and texts (join)
@@ -5106,16 +5135,10 @@ bu2     lda $ffff,x
         lda buz
         cmp x_dbl
         beq bu7
+-       ldx flipreq             ; the last picture still belongs to the old number
+        bne -
         sta x_dbl
-        ldx j_first             ; second head only with two figures
-        cpx #2
-        bne +
-        ldx #1
-        cmp #2
-        bcc ++
-        ldx #3
-++      stx j_hm
-+       inc mtneu
+        inc mtneu
 bu7
         lda but
         cmp invan
@@ -5123,7 +5146,10 @@ bu7
         lda but                 ; tunnel after tunnel: only set it up again
         beq +
         jsr tunan
-+       lda swnext              ; effects right in the next frame
+        jmp vo1
++       lda mtneu               ; different number of figures: switch the effects
+        bne vo5                 ; right after the new picture
+vo1     lda swnext              ; effects right in the next frame
         sta swreq
         lda #0
         sta swnext
@@ -5183,14 +5209,21 @@ sgbj    !byte $d0,$e8
 ; frame, background colour and colour RAM have to switch exactly together
 umsch   lda pend2
         bne um1
+        lda mtneu
+        bne +
         lda #1
         sta flipreq
-        lda mtneu
-        beq um0
--       lda flipreq
-        bne -
-        jmp um4
-um0     rts
+        rts
++
+        jsr mxbau
+        lda #0
+        jsr umzug
+        lda swnext              ; effects only now, loading them takes time
+        beq +
+        sta swreq
+        lda #0
+        sta swnext
++       jmp um4
 um1     lda #1                  ; draw no bars during this time
         sta lhalt
         lda #0
@@ -5200,14 +5233,11 @@ um1     lda #1                  ; draw no bars during this time
         beq +
         jsr tunan               ; paint all colours once in advance
 +
+        jsr mxbau
 -       lda flipreq
         bne -
         lda #1                  ; interrupt 254 switches everything at the same time
-        sta umreq
--       lda umreq
-        bne -
--       lda flipreq
-        bne -
+        jsr umzug
         lda leer                ; character for the edge: 0 empty, 1 solid
         and #1
         sta rzc
@@ -5218,9 +5248,43 @@ um1     lda #1                  ; draw no bars during this time
 um4     lda #0
         sta mtneu
         sta lhalt
-        jsr matrix
         rts
 
+; Request the picture (A = 1: with colours and effects) and rebuild the
+; character matrix in the same frame. This only works right behind the
+; beam: these rows are already shown, all is done by the next frame
+umzug   sta umz
+        lda schnell             ; fast CPU: overtakes the beam, therefore
+        bne uz2                 ; only after switching
+        lda #$35
+        sta $01
+-       lda $d012
+        cmp #80
+        bcc -
+        cmp #100
+        bcs -
+        lda #$34
+        sta $01
+        jsr uzan
+        jsr mxzeig
+        jmp uzwart
+uz2     jsr uzan
+        jsr uzwart
+        jmp mxzeig
+uzan    ldx umz
+        beq +
+        lda #1
+        sta umreq
+        rts
++       lda #1
+        sta flipreq
+        rts
+uzwart  lda umreq
+        bne uzwart
+-       lda flipreq
+        bne -
+        rts
+umz     !byte 0
 ; Fill the edge beside the figure with character rzc
 rand    ldx e_ra
 ra1     jsr zeiger

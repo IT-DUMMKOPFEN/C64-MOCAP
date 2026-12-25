@@ -1,4 +1,4 @@
-C64-MOCAP 1.1
+C64-MOCAP 1.1.1
 =============
 Motion from videos on your Commodore 64
 Done by IT-DUMMKOPFEN - MIT License

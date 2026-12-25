@@ -1,5 +1,8 @@
 C64-MOCAP – Bewegung aus Videos auf dem C64 / motion from videos on the C64.
 
+**Neu in 1.1.1 / New in 1.1.1**
+- Beim Wechsel zwischen einer und zwei Figuren in Join wechseln Köpfe und Körper jetzt im selben Bild, der Kopf bleibt nicht mehr hängen / when Join switches between one and two figures, heads and bodies now change in the same frame, the head no longer lags behind
+
 **Neu in 1.1 / New in 1.1**
 - Farbtunnel und Moiré-Ringe hinter der Figur / colour tunnel and moiré rings behind the figure
 - Fliegende Sterne, Herzen und Disketten in zwölf Richtungen, im Takt / flying stars, hearts and floppy disks in twelve directions, to the beat

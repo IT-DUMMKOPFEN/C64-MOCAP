@@ -4147,7 +4147,10 @@ bu2     lda $ffff,x
         lda but                 ; Tunnel nach Tunnel: nur neu einstellen
         beq +
         jsr tunan
-+       lda swnext              ; Effekte gleich im naechsten Bild
+        jmp vo1
++       lda mtneu               ; andere Zahl Figuren: Effekte erst nach dem
+        bne vo5                 ; neuen Bild umschalten
+vo1     lda swnext              ; Effekte gleich im naechsten Bild
         sta swreq
         lda #0
         sta swnext
@@ -4211,14 +4214,20 @@ sgbj    !byte $d0,$e8
 ; Bild, Hintergrundfarbe und Farb-RAM genau zusammen umschalten
 umsch   lda pend2
         bne um1
+        lda mtneu
+        bne +
         lda #1
         sta flipreq
-        lda mtneu
-        beq um0
--       lda flipreq
-        bne -
-        jmp um4
-um0     rts
+        rts
++
+        lda #0
+        jsr umzug
+        lda swnext              ; Effekte erst jetzt, das Laden braucht Zeit
+        beq +
+        sta swreq
+        lda #0
+        sta swnext
++       jmp um4
 um1     lda #1                  ; so lange keine Balken zeichnen
         sta lhalt
         lda #0
@@ -4231,11 +4240,7 @@ um1     lda #1                  ; so lange keine Balken zeichnen
 -       lda flipreq
         bne -
         lda #1                  ; der Interrupt 254 schaltet alles zugleich um
-        sta umreq
--       lda umreq
-        bne -
--       lda flipreq
-        bne -
+        jsr umzug
         lda leer                ; Zeichen fuer den Rand: 0 leer, 1 voll
         and #1
         sta rzc
@@ -4248,6 +4253,23 @@ um4     lda #0
         sta lhalt
         rts
 
+umzug   sta umz
+        jsr uzan
+        jmp uzwart
+uzan    ldx umz
+        beq +
+        lda #1
+        sta umreq
+        rts
++       lda #1
+        sta flipreq
+        rts
+uzwart  lda umreq
+        bne uzwart
+-       lda flipreq
+        bne -
+        rts
+umz     !byte 0
 ; Rand neben der Figur mit Zeichen rzc fuellen
 rand    ldx e_ra
 ra1     jsr zeiger

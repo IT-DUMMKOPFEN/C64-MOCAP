@@ -65,7 +65,7 @@ app.on('window-all-closed', () => app.quit());
 let lastDir = null, lastPrg = null;
 ipcMain.handle('save', async (e, name, data) => {
   const ext = path.extname(name).slice(1);
-  const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender) || win, { defaultPath: path.join(lastDir || app.getPath('downloads'), name), filters:[{ name: ext === 'mocap' ? 'C64-MOCAP' : ext.toUpperCase(), extensions:[ext] }] });
+  const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender) || win, { defaultPath: path.join(lastDir || app.getPath('downloads'), name), filters:[{ name: ext === 'mocap' ? 'C64-MOCAP' : ext === 'mocapjoin' ? 'C64-MOCAP Join' : ext.toUpperCase(), extensions:[ext] }] });
   if (r.canceled) return null;
   await fs.promises.writeFile(r.filePath, typeof data === 'string' ? data : Buffer.from(data));
   lastDir = path.dirname(r.filePath); if (ext === 'prg') lastPrg = r.filePath;

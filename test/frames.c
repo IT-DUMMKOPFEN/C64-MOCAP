@@ -35,9 +35,11 @@ int main(int n,char**v){FILE*f=fopen(v[1],"rb");fgetc(f);fgetc(f);int end=0x801+
  memset(allow,1,65536);pc=lab(L,"start");s=255;m[1]=0x37;long lim=5000000;while(pc!=Lmain&&lim--)if(!step()){printf("Start scheitert %04x\n",pc);return 1;}
  memcpy(orig,m,65536);int mo=lab(L,"cfg_rings"),cfg=lab(L,"cfg");{int E=lab(L,"ppb")>0?0xc600:0xc800;for(int i=cfg;i<E;i++)allow[i]=0;}if(mo>0)for(int i=0;i<72;i++)allow[mo+i]=1;if(mo>0){for(int i=0xc800;i<0xd000;i++)allow[i]=0;for(int i=0x400;i<0x800;i++)allow[i]=0;}else{memset(allow+cfg,1,65536-cfg);for(int i=cfg;i<end;i++)allow[i]=0;}for(int i=0;i<0x80;i++)allow[0x100+i]=1;
  for(int i=0;i<2;i++)for(int q=0xffc0;q<=0xffff;q++)allow[q]=0;/* Spalte 31 unten */
- if(n>4){/* lernt selbstveraendernden Code */}
+ /* 4. Angabe: Posen der Vorschau, sie muessen genau stimmen */
+ static u8 P[4000000];long pn=0;int Lb=lab(L,"base"),Ll=lab(L,"lvl"),Lp=lab(L,"phase"),Lc=lab(L,"ppb");if(Lc<0)Lc=lab(L,"b0");if(n>4){FILE*h=fopen(v[4],"rb");if(h){pn=(fread(P,1,sizeof P,h)-4)/P[1];fclose(h);}}int off=-1,wrong=0;
  long worst=0;int wf=0;static u8 code[65536];memcpy(code,m,65536);int c0=0x810;static int chg[65536];
  for(frame=0;frame<mx;frame++){m[Lticks]=1;m[Lflip]=0;long t0=cyc;long st=0;do{if(!step()){printf("  Bild %ld: ungueltiger Befehl %02x bei $%04x\n",frame,m[pc],pc);return 2;}if(mo<0&&st%3000==0)m[Lflip]=0;if(pc<0x810||pc>=Lext){printf("  Bild %ld: Ausbruch nach $%04x\n",frame,pc);return 2;}if(++st>4000000){printf("  Bild %ld: HAENGT bei $%04x\n",frame,pc);return 3;}}while(pc!=Lmain);
+  if(pn){int same=0;for(int o=off<0?0:off;o<=(off<0?3:off);o++){if(frame+o>=pn)continue;u8*q=P+4+(frame+o)*P[1];int eq=1;for(int i=0;i<P[0];i++){u8 w=m[Lb+i]+(m[Lp]?m[cfg+24+16*m[Lp]+m[Ll+i]]:0);if(w!=q[i])eq=0;}for(int i=P[0];i<P[1];i++)if(m[Lc+i-P[0]]!=q[i])eq=0;if(eq){same=1;if(off<0)off=o;break;}}if(!same&&frame+(off<0?0:off)<pn&&wrong++<4)printf("  Bild %ld: Pose weicht von der Vorschau ab\n",frame);}
   if(s!=255){printf("  Bild %ld: Stapel %02x\n",frame,s);return 4;}if(cyc-t0>worst){worst=cyc-t0;wf=frame;}
   for(int i=c0;i<Lext;i++)if(m[i]!=code[i]){chg[i]++;code[i]=m[i];}}
- int sm=0;for(int i=c0;i<Lext;i++)sm+=chg[i]>0;printf("%s: %ld Bilder, verboten %d, laengstes Bild %d, geaenderte Codebytes %d\n",v[1],mx,bad,wf,sm);return bad?5:0;}
+ int sm=0;for(int i=c0;i<Lext;i++)sm+=chg[i]>0;printf("%s: %ld Bilder, verboten %d, laengstes Bild %d, geaenderte Codebytes %d%s\n",v[1],mx,bad,wf,sm,pn?wrong?", POSEN FALSCH":", Posen genau wie in der Vorschau":"");return bad||wrong?5:0;}

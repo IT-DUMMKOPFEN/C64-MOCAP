@@ -497,12 +497,17 @@ frames_done
 ; ============================================================
 ;  motion data
 ; ============================================================
+; A motion has ended: find the next one and move over to it
 rewind  dec jrep                ; this motion once more?
         bne jagain
         inc jpos                ; otherwise go on in the sequence list
         lda jpos
         cmp j_no
         bcc +
+        lda #255
+        sta jinst
+        lda e_mr                ; rest until the beat
+        sta warte
         lda #0                  ; at the end start again
         sta jpos
 +       tax
@@ -510,11 +515,33 @@ rewind  dec jrep                ; this motion once more?
         sta jrep
         lda j_ord,x
         sta jclip
-jagain  ldx jclip
-        lda j_plo,x             ; start pose of this motion
+jagain  ldx jinst               ; length of the transition from the table
+        inx
+        cpx e_mn
+        bcc +
+        dex
++       stx jinst
+        lda e_mp
+        sta jm1+1
+        lda e_mp+1
+        sta jm1+2
+        ldy jclip
+        lda j_plo,y             ; start pose of the new motion
         sta jpose+1
-        lda j_phi,x
+        sta jz1+1
+        lda j_phi,y
         sta jpose+2
+        sta jz1+2
+        lda jerst               ; no transition at the very beginning
+        bne jerst1
+jm1     lda $ffff,x
+        beq jload
+        sta jmorph
+        jmp mstep
+jerst1  lda #0
+        sta jerst
+; take the start pose and begin to unpack
+jload   ldx jclip
         lda j_slo,x             ; its packed data
         sta str
         lda j_shi,x
@@ -533,6 +560,62 @@ jpose   lda $ffff,y
         bne jpose
         lda #$80
         sta bitb
+        jmp fetch
+; transition: for each coordinate choose the level that fits the remaining way best
+mstep   ldy jmorph
+        lda mgew,y              ; share of the remaining way, slower towards the end
+        sta mw
+        lda e_ml
+        sta jl1+1
+        lda e_ml+1
+        sta jl1+2
+        ldy #0
+mloop
+jz1     lda $ffff,y             ; way to the new start pose
+        sec
+        sbc base,y
+        ldx #0
+        bcs +
+        eor #$ff
+        adc #1
+        ldx #32                 ; second half of the table: backwards
++       stx mvz
+        lsr                     ; way * share / 256
+        sta mt
+        lda #0
+        ldx #8
+-       bcc +
+        clc
+        adc mw
++       ror
+        ror mt
+        dex
+        bne -
+        asl mt
+        adc #0
+        cmp #32
+        bcc +
+        lda #31
++       ora mvz
+        tax
+jl1     lda $ffff,x
+        sta lvl,y
+        iny
+        cpy x_nc
+        bne mloop
+        rts
+; perform the step
+jadd    ldy x_nc
+        dey
+-       ldx lvl,y
+        lda base,y
+        clc
+        adc cfg_step,x
+        sta base,y
+        dey
+        cpy #255
+        bne -
+        rts
 ; Unpack the next step. The last level of each coordinate
 ; selects the Huffman tree for the new one.
 fetch   ldx #0
@@ -570,13 +653,22 @@ getbyte sty hsy                 ; carry = next bit
         rol
         sta bitb
 +       rts
-nextkey lda keys
+nextkey lda jmorph
+        beq +
+        jsr jadd
+        dec jmorph
+        bne mstep2
+        jmp jload
+mstep2  jmp mstep
++
+lda keys
         bne +
         dec keys+1
 +       dec keys
         lda keys
         ora keys+1
         bne +
+        jsr jadd                ; on to the last pose
         jmp rewind              ; end: start over
 +
         ldx cfg_np
@@ -1505,7 +1597,12 @@ irq0    pha
         beq ++
 +       lda paused
         bne ++
-        inc ticks
+        lda warte               ; the first motion starts on the beat
+        beq +
+        dec warte
+        bne ++
+        beq ++
++       inc ticks
 ++
         ; joystick port 2
         lda $dc00
@@ -2149,15 +2246,10 @@ irqt    pha
         sta $ffff
         lsr $d019
         lda e_fl
-        and #48
+        and #16
         beq ++
-        and #32                 ; dance floor or last stripe
-        beq +
-        ldx bodn
-        lda bodf,x
-        bne +++
-+       lda strf+9
-+++     ldx $d012
+        lda strf+9              ; last stripe
+        ldx $d012
 -       cpx $d012
         beq -
         sta $d021
@@ -2186,7 +2278,7 @@ irqt    pha
         sta $d01d
         sta $d015
         lda e_fl
-        and #48
+        and #16
         beq irqt2
 -       lda $d012               ; dark again behind the scroller
         cmp #234
@@ -2313,6 +2405,8 @@ er4     lda cfg_color
         ldx e_bn
         dex
         stx bfa
+        lda e_mw
+        sta warte
         lda e_r0
         sta rrow
         lda e_ph
@@ -2457,7 +2551,7 @@ tfx     rts
 
 ; beat: fixed tempo or attack of the third voice, then the background
 takt    lda e_fl
-        and #59
+        and #27
         bne +
         rts
 +       tya
@@ -2495,12 +2589,6 @@ tk1     lda tkpau
         lda #16                 ; at most 3 beats per second
         sta tkpau
 tk2     inc trig
-        ldx bodn                ; dance floor: next colour
-        inx
-        cpx #6
-        bcc +
-        ldx #0
-+       stx bodn
 tk3     lda e_fl
         and #2
         beq tk4
@@ -2535,13 +2623,7 @@ tk4     lda schnell
         jsr farb
 +       lda hgf
         sta $d021
-        ldx e_fl
-        cpx #16                 ; colour stripes: move the gradient on
-        bcs +
-        sta sc3
-        sta sc7
-        jmp tkx
-+       txa
+        lda e_fl                ; colour stripes: move the gradient on
         and #16
         bne +
         lda hgf
@@ -2566,11 +2648,12 @@ tk4     lda schnell
         lda e_gp+1
         adc #0
         sta str1+2
-        ldx #9                  ; colours of the 10 stripes for this frame
-str1    lda $ffff,x
+        ldx #9                  ; colours of the 10 stripes, e_gm sets the direction
+-       ldy e_gm,x
+str1    lda $ffff,y
         sta strf,x
         dex
-        bpl str1
+        bpl -
         lda strf+3
         sta sc3
         lda strf+7
@@ -2912,8 +2995,6 @@ sc7     !byte 0
 gacc    !byte 255
 gfa     !byte 0
 hgf     !byte 0                 ; background colour (pulse)
-bodn    !byte 0
-bodf    !byte 2,6,9,4,8,11      ; colours of the dance floor
 
 zsatz   !byte $d0,$d8,$e0,$e8,$f0,$f8
 zform   !fill 8,0
@@ -2963,6 +3044,17 @@ jbit    !byte 1,2,4,8,16,32,64,128
 jpos    !byte 0                 ; position in the sequence list
 jrep    !byte 0                 ; repeats left
 jclip   !byte 0                 ; current motion
+jinst   !byte 255               ; number of the motion since the start of the list
+jerst   !byte 1
+jmorph  !byte 0                 ; steps left in the transition
+mhalb   !byte 0
+mw      !byte 0
+mvz     !byte 0
+mt      !byte 0
+mx      !byte 0
+mz      !byte 0
+warte   !byte 0                 ; frames until the first beat
+mgew    !byte 0,255,161,118,93,76,65,57,50,45,41,37,34,32,30,28,26,25,23,22,21,20,19,18,18,17,16,16,15,15,14,14,13,13,13,12,12,12,11,11,11,10,10,10,10,10,9,9,9,9,9,8,8,8,8,8,8,8,7,7,7,7,7,7
 t_jb    !byte 0
 t_jc    !byte 0
 t_jn    !byte 0
@@ -3035,6 +3127,13 @@ e_bi    !byte 0
 e_gs    !byte 0
 e_gn    !byte 0
 e_gp    !word 0
+e_gm    !fill 10,0
+e_mp    !word 0
+e_mn    !byte 0
+e_ml    !word 0
+e_mw    !byte 0
+e_mr    !byte 0
+e_mc    !word 0
 ;@JOINEND@
 ; ============================================================
 ;  data about music and packing (from the app)

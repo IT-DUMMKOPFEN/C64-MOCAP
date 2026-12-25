@@ -118,6 +118,12 @@ The motion is packed. **Memory** shows roughly how many minutes fit with these s
 3. Set the order under **Sequence** and enter the texts.
 4. **Save PRG** or **Save ACME source**.
 
+### Saving and opening a project
+
+- **Save project** at the top right puts everything into one work file (`.mocapjoin`): the motions, the sequence, all settings, the SID and the character set.
+- **Open project** brings everything back so that you can carry on or change parts. You can also drag the file into the window.
+- The original data, the SID and the picture with the character set are no longer needed for this.
+
 ### Sequence
 
 - Every loaded file enters the sequence once. **+ Sequence** appends it again, for a chorus for example.
@@ -127,6 +133,15 @@ The motion is packed. **Memory** shows roughly how many minutes fit with these s
 - Repeats take almost no memory, because every motion is stored only once on the C64.
 - All files must have the same number of people. Figure, size and colours apply to the whole sequence.
 
+### Transitions and beat
+
+- **Transition** sets how long the figure glides from one motion into the next. This also applies to repeats and to the step from the end back to the start. On the far left the motion switches with a hard cut. Transitions take almost no memory.
+- If the poses are far apart, the transition automatically becomes a little longer.
+- **Motion to the beat** finds the beats in each motion, usually the lowest points while bouncing, and puts them on the beats of the music. For this the motion runs a little faster or slower, and the transitions are timed so that every motion starts on the beat.
+- **automatic** stays as close as possible to the speed of the video. **rather faster** and **rather calmer** take the next matching speed above or below it, **off** leaves the motion as it is.
+- The line below shows the tempo of the music and how fast each motion now runs. “No clear beat” means that this motion keeps its speed and only starts on the beat.
+- Without a SID the fixed beat from **Background** is used if **fixed** is chosen there.
+
 ### Texts
 
 - At the **top** a short text swings between right and left and slows down at the sides. With **wide** up to 15 characters fit, otherwise up to 20. With three people and large Bones heads the limit is 15, or 13 with running colours.
@@ -135,6 +150,7 @@ The motion is packed. **Memory** shows roughly how many minutes fit with these s
 - Under **Colour** choose **solid**, **blink**, **pulse** (the text glows up and down through a gradient) or **running colours** (the gradient moves through the letters from right to left). **Speed** sets how fast this happens, **Movement** moves the text itself.
 - Clicking the colour bar opens the selection: 13 sets of colours in 9 patterns.
 - An empty field switches the text off.
+- **Character set (PNG)** loads your own character set for both texts, for example from C64 DPainter: 8 × 8 pixels per character from the top left corner, in the order of the C64: `@ A–Z [ £ ] ↑ ←`, space, `! " # …`, digits up to `?`. If a character is missing, the built-in set steps in. **✕** removes it again.
 - The figure automatically becomes a little smaller so that the texts cover nothing.
 - The texts cost about 1 to 2 frames per second with Bones, and almost nothing with Low Poly.
 
@@ -147,14 +163,13 @@ All effects can be switched on one by one and combined. Without a tick the backg
 | **Light organ** | coloured bars left and right jump to the beat | costs about 5 % |
 | **Disco pulse** | the background lights up in dark colours | about 2 % |
 | **Mirror ball** | spots of light move behind the figure | about 10 % |
-| **Dance floor** | the floor changes its colour to the beat | about 4 % |
 | **Rainbow figure** | colours run through the bones figure; low poly changes its colour mood | about 7 % |
 | **Colour stripes** | wide bars move behind the figure | about 12 % |
 
 - **Beat from the music**: the C64 listens to the third voice of the SID. If it plays too rarely or too densely, the app uses the measured tempo of the tune. **fixed** sets the tempo by hand.
 - Everything together costs almost half of the frames per second. Two or three effects usually look best.
-- In front of colour stripes, pulse and dance floor the rainbow figure only gets bright colours so that it stays visible.
-- The floor stays at the bottom. It does not go well with a figure that has been moved up.
+- **Direction** sets where the colour stripes move: **middle → outside**, **outside → middle**, **upwards** or **downwards**.
+- In front of colour stripes and pulse the rainbow figure only gets bright colours so that it stays visible.
 
 Tick **Music** to hear the SID along with the preview.
 

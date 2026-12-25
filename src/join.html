@@ -1,16 +1,18 @@
 <!doctype html><html lang="de" data-theme="dark"><head><meta charset="utf-8"><title>C64-MOCAP Join</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:">
 <link rel="stylesheet" href="style.css"></head><body class="join">
-<header><img src="logo.png" alt="" width="30" height="30"><b>C64-MOCAP Join</b><span data-i="j_sub"></span></header>
+<header><img src="logo.png" alt="" width="30" height="30"><b>C64-MOCAP Join</b><span data-i="j_sub"></span><button id="popen" class="sm" data-i="j_popen" data-t="j_popen_t"></button><input id="pf" type="file" accept=".mocapjoin" hidden><button id="psave" class="sm" data-i="j_psave" data-t="j_psave_t" disabled></button></header>
 <main>
 <section class="lists"><div class="cap row"><button id="load" class="pri" data-i="j_load"></button><input id="df" type="file" accept=".mocap" multiple hidden><span id="lmsg" role="status"></span></div>
 <h2 data-i="j_data"></h2><ul id="clips"></ul>
-<h2><span data-i="j_order"></span> <span id="total"></span></h2><ol id="order"></ol><p id="hint" data-i="j_hint"></p></section>
+<h2><span data-i="j_order"></span> <span id="total"></span></h2>
+<div class="row flow"><label class="w" data-t="j_morph_t"><span data-i="j_morph"></span> <input id="mo" type="range" min="0" max="1.5" step="0.1" value="0.5"><span id="mos"></span></label><label data-t="j_fit_t"><span data-i="j_fit"></span> <select id="fit"><option value="auto" data-i="fit_auto"></option><option value="fast" data-i="fit_fast"></option><option value="slow" data-i="fit_slow"></option><option value="off" data-i="fit_off"></option></select></label></div><p id="fiti"></p><ol id="order"></ol><p id="hint" data-i="j_hint"></p></section>
 <section class="stage"><div class="cap">C64 <span id="mode"></span></div><div class="box c64"><canvas id="c" width="352" height="224"></canvas><div id="empty" data-i="j_empty"></div></div>
 <div class="row play"><button id="play" disabled data-a="play">❚❚</button><input id="pos" type="range" min="0" max="1" step="0.001" value="0" disabled data-a="timeline"><span id="time"></span><label id="sndl" hidden><input id="snd" type="checkbox"> <span data-i="j_sound"></span></label></div></section>
 </main>
 <div id="panels">
 <fieldset><legend data-i="j_texts"></legend>
+<div class="row"><button id="chl" class="sm" data-i="j_font" data-t="j_font_t"></button><input id="chf" type="file" accept="image/png,.png" hidden><canvas id="chp" width="160" height="16" hidden></canvas><span id="chn"></span><button id="chx" class="sm" data-t="j_fontx" data-a="j_fontx" hidden>✕</button></div>
 <label class="tl" for="tt" data-i="j_top"></label><div class="row"><input id="tt" type="text" class="grow" spellcheck="false" data-p="j_top_p"><span id="tleft"></span></div>
 <div class="row"><label><input id="tw" type="checkbox" checked> <span data-i="j_wide"></span></label><label class="w"><span data-i="j_move"></span> <input id="ts" type="range" min="1" max="5" step="1" value="3"></label></div>
 <div class="row"><label><span data-i="j_fx"></span> <select id="tm"><option value="solid" data-i="fx_solid"></option><option value="blink" data-i="fx_blink"></option><option value="pulse" data-i="fx_pulse"></option><option value="run" data-i="fx_run"></option></select></label><label class="w" id="tvl"><span data-i="j_speed"></span> <input id="tv" type="range" min="1" max="8" step="1" value="5"></label></div>
@@ -33,11 +35,10 @@
 <div class="row"><label data-t="bg_organ_t"><input id="g_organ" type="checkbox"> <span data-i="bg_organ"></span></label></div>
 <div class="row"><label data-t="bg_pulse_t"><input id="g_pulse" type="checkbox"> <span data-i="bg_pulse"></span></label></div>
 <div class="row"><label data-t="bg_ball_t"><input id="g_ball" type="checkbox"> <span data-i="bg_ball"></span></label></div>
-<div class="row"><label data-t="bg_floor_t"><input id="g_floor" type="checkbox"> <span data-i="bg_floor"></span></label></div>
 <div class="row"><label data-t="bg_rainbow_t"><input id="g_rainbow" type="checkbox"> <span data-i="bg_rainbow"></span></label></div>
 <div class="row sub" id="g_rainbow_s"><button class="grad" id="rg" data-t="j_grad"></button><label class="w"><span data-i="j_speed"></span> <input id="rv" type="range" min="1" max="8" step="1" value="4"></label></div>
 <div class="row"><label data-t="bg_stripes_t"><input id="g_stripes" type="checkbox"> <span data-i="bg_stripes"></span></label></div>
-<div class="row sub" id="g_stripes_s"><button class="grad" id="sg" data-t="j_grad"></button><label class="w"><span data-i="j_speed"></span> <input id="sv" type="range" min="1" max="8" step="1" value="4"></label></div></fieldset>
+<div id="g_stripes_s"><div class="row sub"><button class="grad" id="sg" data-t="j_grad"></button><label class="w"><span data-i="j_speed"></span> <input id="sv" type="range" min="1" max="8" step="1" value="4"></label></div><div class="row sub"><label><span data-i="j_dir"></span> <select id="sd"><option value="out" data-i="dir_out"></option><option value="in" data-i="dir_in"></option><option value="up" data-i="dir_up"></option><option value="down" data-i="dir_down"></option></select></label></div></div></fieldset>
 <fieldset><legend data-i="j_p4"></legend>
 <div class="row"><button id="sidb" class="sm"></button><input id="sf" type="file" accept=".sid,.psid" hidden><label id="songl" hidden><span data-i="song"></span> <select id="song"></select></label><button id="sidx" class="sm" data-t="sidremove" data-a="sidremove" hidden>✕</button></div>
 <p id="sidi" role="status"></p>
@@ -45,4 +46,4 @@
 <div class="row"><button id="prg" class="pri" disabled data-i="saveprg"></button><button id="asm" disabled data-i="saveasm"></button><button id="emu" hidden data-i="emu"></button></div><p id="out" role="status"></p></fieldset>
 </div>
 <dialog id="gp" aria-labelledby="gph"><div class="in"><button class="x plain" data-a="close">✕</button><h2 id="gph" data-i="j_grad"></h2><p data-i="j_gradhint"></p><div id="gpg"></div></div></dialog>
-<script src="i18n.js"></script><script src="poly.js"></script><script src="sid.js"></script><script src="font.js"></script><script src="gradients.js"></script><script src="core.js"></script><script src="data.js"></script><script src="join.js"></script></body></html>
+<script src="i18n.js"></script><script src="poly.js"></script><script src="sid.js"></script><script src="font.js"></script><script src="gradients.js"></script><script src="rhythm.js"></script><script src="core.js"></script><script src="data.js"></script><script src="charset.js"></script><script src="project.js"></script><script src="join.js"></script></body></html>

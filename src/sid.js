@@ -180,9 +180,15 @@ function beats(s, seconds = 120) {
     while (calls < (f + 1) * s.hz / FRAME) { calls++; ev.length = 0; c.cyc = 0; if (!c.call(s.play, 0, 60000)) return { v3, hits: 0, bpm: 120, phase: 0 };
       for (const [k, x] of ev) { const g = x & 1; if (g && !gate[k]) { on[f] += x & 128 ? 2 : 1; if (k === 2) st = 0; } if (!g && gate[k] && k === 2) st = 2; gate[k] = g; } }
   }
-  let best = { score: -1, P: FRAME / 2, at: 0 }; const all = on.reduce((a, x) => a + x, 0) || 1; // Anschläge aller Stimmen über eine Taktlänge falten
-  for (let P = 19; P <= 43; P += .02) { const n = Math.ceil(P), H = new Float32Array(n + 2); for (let f = 0; f < N; f++) if (on[f]) H[Math.floor(f % P)] += on[f]; for (let i = 0; i < n; i++) { const q = (H[i] + .5 * H[(i + 1) % n] + .5 * H[(i + n - 1) % n]) / all * P * Math.exp(-.5 * (Math.log2(P / 25) / .7) ** 2); if (q > best.score) best = { score: q, P, at: i }; } }
-  return { v3, hits: v3.reduce((a, x) => a + x, 0) / seconds * 60, bpm: 60 * FRAME / best.P, phase: best.at };
+  // Musik auf dem C64 läuft in Zeilen: erst die Zeilenlänge aus allen Anschlägen, daraus der Schlag (2, 4, 8 ... Zeilen, nächstes an 120)
+  const F = [], all = on.reduce((a, x) => a + x, 0) || 1; for (let f = 0; f < N; f++) if (on[f]) F.push([f, on[f]]);
+  const fit = r => { let x = 0, y = 0; for (const [f, w] of F) { const a = 2 * Math.PI * f / r; x += w * Math.cos(a); y += w * Math.sin(a); } return Math.hypot(x, y) / all; };
+  let top = 0; const fits = []; for (let r = 2.5; r <= 13; r *= 1.0002) { const q = fit(r); fits.push([r, q]); if (q > top) top = q; }
+  let row = fits.filter(q => q[1] > .9 * top).pop() || [6]; for (const q of fits) if (Math.abs(q[0] / row[0] - 1) < .01 && q[1] > row[1]) row = q; row = row[0];
+  let best = { score: -1, P: FRAME / 2, at: 0 };
+  for (let m = 1; m <= 32; m *= 2) { const P = row * m; if (P < 16 || P > 50) continue; const n = Math.ceil(P), H = new Float32Array(n + 2); for (const [f, w] of F) H[Math.floor(f % P)] += w;
+    for (let i = 0; i < n; i++) { const q = (H[i] + .5 * H[(i + 1) % n] + .5 * H[(i + n - 1) % n]) / all * Math.exp(-.5 * (Math.log2(P / 25) / .45) ** 2); if (q > best.score) best = { score: q, P, at: i }; } }
+  return { v3, hits: v3.reduce((a, x) => a + x, 0) / seconds * 60, bpm: 60 * FRAME / best.P, phase: best.at, P: best.P };
 }
 const api = { beats, fail, parse, analyse, moved, place, render, hex };
 if (typeof module !== 'undefined') module.exports = api; else root.Sid = api;

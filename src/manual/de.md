@@ -118,6 +118,12 @@ Mit **Join** oben rechts machst du aus mehreren gespeicherten Bewegungen ein ein
 3. Unter **Ablauf** die Reihenfolge festlegen und die Texte eintragen.
 4. **PRG speichern** oder **ACME-Quelltext speichern**.
 
+### Projekt speichern und öffnen
+
+- **Projekt speichern** oben rechts legt alles in eine Arbeitsdatei (`.mocapjoin`): die Bewegungen, den Ablauf, alle Einstellungen, das SID und den Zeichensatz.
+- **Projekt öffnen** holt den ganzen Stand zurück, um weiterzuarbeiten oder Teile zu ändern. Du kannst die Datei auch ins Fenster ziehen.
+- Die ursprünglichen Daten, das SID und das Bild mit dem Zeichensatz werden dafür nicht mehr gebraucht.
+
 ### Ablauf
 
 - Jede geladene Datei kommt einmal in den Ablauf. **+ Ablauf** hängt sie noch einmal an, zum Beispiel für einen Refrain.
@@ -127,6 +133,15 @@ Mit **Join** oben rechts machst du aus mehreren gespeicherten Bewegungen ein ein
 - Wiederholungen kosten fast keinen Speicher, denn jede Bewegung liegt nur einmal auf dem C64.
 - Alle Dateien müssen gleich viele Personen haben. Figur, Größe und Farben gelten für den ganzen Ablauf.
 
+### Übergänge und Takt
+
+- **Übergang** stellt ein, wie lange die Figur von einer Bewegung in die nächste gleitet. Das gilt auch für Wiederholungen und für den Sprung vom Ende zurück zum Anfang. Ganz links schaltet die Bewegung hart um. Übergänge kosten fast keinen Speicher.
+- Liegen die Posen weit auseinander, wird der Übergang automatisch etwas länger.
+- **Bewegung im Takt** sucht in jeder Bewegung die Schläge, meist die tiefsten Punkte beim Wippen, und legt sie auf die Schläge der Musik. Dafür läuft die Bewegung etwas schneller oder langsamer, und die Übergänge werden so lang, dass jede Bewegung auf dem Schlag einsetzt.
+- **automatisch** bleibt so nah wie möglich am Tempo des Videos. **eher schneller** und **eher ruhiger** nehmen das nächste passende Tempo darüber oder darunter, **aus** lässt die Bewegung, wie sie ist.
+- Die Zeile darunter zeigt das Tempo der Musik und wie schnell jede Bewegung jetzt läuft. „Kein klarer Takt“ heißt: Diese Bewegung behält ihr Tempo und beginnt nur auf dem Schlag.
+- Ohne SID gilt der feste Takt aus **Hintergrund**, wenn dort **fest** gewählt ist.
+
 ### Texte
 
 - **Oben** pendelt ein kurzer Text zwischen rechts und links und wird an den Seiten langsamer. Mit **breit** passen bis zu 15 Zeichen, sonst bis zu 20. Bei drei Personen mit großen Bones-Köpfen sind es höchstens 15, mit laufenden Farben 13.
@@ -135,6 +150,7 @@ Mit **Join** oben rechts machst du aus mehreren gespeicherten Bewegungen ein ein
 - Unter **Farbe** wählst du **fest**, **blinken**, **pulsieren** (der Text leuchtet durch einen Verlauf auf und ab) oder **Farben laufen** (der Verlauf wandert von rechts nach links durch die Buchstaben). **Tempo** regelt, wie schnell das geht, **Lauftempo** bewegt den Text selbst.
 - Ein Klick auf den Farbbalken öffnet die Auswahl: 13 Farbreihen in 9 Mustern.
 - Ein leeres Feld schaltet den Text aus.
+- **Zeichensatz (PNG)** lädt einen eigenen Zeichensatz für beide Texte, zum Beispiel aus C64 DPainter: 8 × 8 Pixel je Zeichen ab der linken oberen Ecke, in der Reihenfolge des C64: `@ A–Z [ £ ] ↑ ←`, Leerzeichen, `! " # …`, Ziffern bis `?`. Fehlt ein Zeichen, springt der eingebaute Zeichensatz ein. **✕** nimmt ihn wieder heraus.
 - Damit die Texte nichts verdecken, wird die Figur automatisch etwas kleiner.
 - Die Texte kosten bei Bones etwa 1 bis 2 Bilder je Sekunde, bei Low Poly fast nichts.
 
@@ -147,14 +163,13 @@ Alle Effekte lassen sich einzeln zuschalten und kombinieren. Ohne Haken bleibt d
 | **Lichtorgel** | bunte Balken links und rechts hüpfen im Takt | kostet etwa 5 % |
 | **Disco-Puls** | der Hintergrund leuchtet in dunklen Farben auf | etwa 2 % |
 | **Discokugel** | Lichtpunkte wandern hinter der Figur | etwa 10 % |
-| **Tanzfläche** | der Boden wechselt im Takt die Farbe | etwa 4 % |
 | **Regenbogen-Figur** | Farben laufen durch die Bones-Figur, bei Low Poly wechselt die Farbstimmung | etwa 7 % |
 | **Farbstreifen** | breite Balken wandern hinter der Figur | etwa 12 % |
 
 - **Takt aus der Musik**: Der C64 hört auf die dritte Stimme des SIDs. Spielt sie zu selten oder zu dicht, nimmt die App das gemessene Tempo des Stücks. **fest** stellt das Tempo von Hand ein.
 - Alles zusammen kostet fast die Hälfte der Bilder je Sekunde. Zwei oder drei Effekte sehen meist am besten aus.
-- Vor Farbstreifen, Puls und Tanzfläche bekommt die Regenbogen-Figur nur helle Farben, damit sie sichtbar bleibt.
-- Der Boden liegt fest unten. Mit einer hochgeschobenen Figur passt er nicht zusammen.
+- **Richtung** legt fest, wohin die Farbstreifen wandern: **Mitte → außen**, **außen → Mitte**, **nach oben** oder **nach unten**.
+- Vor Farbstreifen und Puls bekommt die Regenbogen-Figur nur helle Farben, damit sie sichtbar bleibt.
 
 Mit dem Haken bei **Musik** hörst du das SID in der Vorschau mit.
 

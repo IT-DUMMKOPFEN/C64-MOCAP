@@ -3,12 +3,17 @@
 import os,re
 D=os.path.dirname(os.path.abspath(__file__))+'/../src/c64/'
 BASE={'bones':'$c6c0','bonesn':'$c000','poly':'$c300','polyn':'$c200'}
-REW="""rewind  dec jrep                ; diese Bewegung noch einmal?
+REW="""; Eine Bewegung ist zu Ende: die naechste bestimmen und dorthin uebergehen
+rewind  dec jrep                ; diese Bewegung noch einmal?
         bne jagain
         inc jpos                ; sonst weiter in der Ablaufliste
         lda jpos
         cmp j_no
         bcc +
+        lda #255
+        sta jinst
+        lda e_mr                ; Rest bis zum Schlag
+        sta warte
         lda #0                  ; am Ende von vorn
         sta jpos
 +       tax
@@ -16,11 +21,34 @@ REW="""rewind  dec jrep                ; diese Bewegung noch einmal?
         sta jrep
         lda j_ord,x
         sta jclip
-jagain  ldx jclip
-        lda j_plo,x             ; Startpose dieser Bewegung
+jagain  ldx jinst               ; Laenge des Uebergangs aus der Tabelle
+        inx
+        cpx e_mn
+        bcc +
+        dex
++       stx jinst
+        lda e_mp
+        sta jm1+1
+        lda e_mp+1
+        sta jm1+2
+        ldy jclip
+        lda j_plo,y             ; Startpose der neuen Bewegung
         sta jpose+1
-        lda j_phi,x
+        sta jz1+1
+        lda j_phi,y
         sta jpose+2
+        sta jz1+2
+        lda jerst               ; ganz am Anfang ohne Uebergang
+        bne jerst1
+jm1     lda $ffff,x
+        beq jload
+        sta jmorph
+;@HALB@
+        jmp mstep
+jerst1  lda #0
+        sta jerst
+; Startpose uebernehmen und mit dem Auspacken beginnen
+jload   ldx jclip
         lda j_slo,x             ; ihre gepackten Daten
         sta str
         lda j_shi,x
@@ -39,6 +67,123 @@ jpose   lda $ffff,y
         bne jpose
         lda #$80
         sta bitb
+        jmp fetch
+; Uebergang: fuer jede Koordinate die Stufe waehlen, die am besten zum Rest passt
+mstep   ldy jmorph
+        lda mgew,y              ; Anteil am Restweg, zum Ende hin langsamer
+        sta mw
+        lda e_ml
+        sta jl1+1
+        lda e_ml+1
+        sta jl1+2
+;@STEUER@
+        ldy #0
+mloop
+;@VORZ@
+        ldx #0
+        bcs +
+        eor #$ff
+        adc #1
+        ldx #32                 ; zweite Haelfte der Tabelle: rueckwaerts
++       stx mvz
+        lsr                     ; Weg * Anteil / 256
+        sta mt
+        lda #0
+        ldx #8
+-       bcc +
+        clc
+        adc mw
++       ror
+        ror mt
+        dex
+        bne -
+        asl mt
+        adc #0
+        cmp #32
+        bcc +
+        lda #31
++       ora mvz
+        tax
+jl1     lda $ffff,x
+        sta lvl,y
+        iny
+        cpy x_nc
+        bne mloop
+        rts
+; Schritt ausfuehren
+jadd    ldy x_nc
+        dey
+-       ldx lvl,y
+        lda base,y
+        clc
+        adc cfg_step,x
+        sta base,y
+        dey
+        cpy #255
+        bne -
+        rts
+nextkey lda jmorph
+        beq +
+        jsr jadd
+        dec jmorph
+        bne mstep2
+        jmp jload
+mstep2  jmp mstep
++
+"""
+BVZ="""jz1     lda $ffff,y             ; Weg bis zur neuen Startpose
+        sec
+        sbc base,y
+"""
+PVZ="""        ldx #0
+        lda mz                  ; ab Koordinate 32 sind die Werte vorzeichenbehaftet
+        cmp #32
+        bcc +
+        ldx #$80
++       stx mx
+        inc mz
+        lda mz
+        cmp #40
+        bne +
+        lda #0
+        sta mz
++       lda base,y
+        eor mx
+        sta mt
+jz1     lda $ffff,y             ; Weg bis zur neuen Startpose
+        eor mx
+        sec
+        sbc mt
+"""
+HALB="""        lsr
+        sta mhalb
+        lda e_mc                ; Steuerbytes der neuen Bewegung
+        sta jc1+1
+        lda e_mc+1
+        sta jc1+2
+        ldx jclip
+        beq jc0
+jc2     lda jc1+1
+        clc
+        adc x_nb
+        sta jc1+1
+        bcc jc3
+        inc jc1+2
+jc3     dex
+        bne jc2
+jc0
+"""
+STEUER="""        lda #0
+        sta mz
+        cpy mhalb               ; zur Haelfte: Reihenfolge und Drehung der neuen Bewegung
+        bne ++
+        ldx x_nb
+        dex
+jc1     lda $ffff,x
+        sta @CT@,x
+        dex
+        bpl jc1
+++
 """
 CODE="""
 ; ============================================================
@@ -407,15 +552,10 @@ irqt    pha
         sta $ffff
         lsr $d019
         lda e_fl
-        and #48
+        and #16
         beq ++
-        and #32                 ; Tanzflaeche oder letzter Streifen
-        beq +
-        ldx bodn
-        lda bodf,x
-        bne +++
-+       lda strf+9
-+++     ldx $d012
+        lda strf+9              ; letzter Streifen
+        ldx $d012
 -       cpx $d012
         beq -
         sta $d021
@@ -445,7 +585,7 @@ irqt    pha
         sta $d015
 ;@HIRESU@
         lda e_fl
-        and #48
+        and #16
         beq irqt2
 -       lda $d012               ; hinter dem Lauftext wieder dunkel
         cmp #234
@@ -572,6 +712,8 @@ er4     lda cfg_color
         ldx e_bn
         dex
         stx bfa
+        lda e_mw
+        sta warte
         lda e_r0
         sta rrow
         lda e_ph
@@ -716,7 +858,7 @@ tfx     rts
 
 ; Takt: fester Takt oder Anschlag der dritten Stimme, dann der Hintergrund
 takt    lda e_fl
-        and #59
+        and #27
         bne +
         rts
 +       tya
@@ -754,12 +896,6 @@ tk1     lda tkpau
         lda #16                 ; hoechstens 3 Schlaege je Sekunde
         sta tkpau
 tk2     inc trig
-        ldx bodn                ; Tanzflaeche: naechste Farbe
-        inx
-        cpx #6
-        bcc +
-        ldx #0
-+       stx bodn
 tk3     lda e_fl
         and #2
         beq tk4
@@ -794,13 +930,7 @@ tk4     lda schnell
         jsr farb
 +       lda hgf
         sta $d021
-        ldx e_fl
-        cpx #16                 ; Farbstreifen: Verlauf weiterschieben
-        bcs +
-        sta sc3
-        sta sc7
-        jmp tkx
-+       txa
+        lda e_fl                ; Farbstreifen: Verlauf weiterschieben
         and #16
         bne +
         lda hgf
@@ -825,11 +955,12 @@ tk4     lda schnell
         lda e_gp+1
         adc #0
         sta str1+2
-        ldx #9                  ; Farben der 10 Streifen fuer dieses Bild
-str1    lda $ffff,x
+        ldx #9                  ; Farben der 10 Streifen, e_gm legt die Richtung fest
+-       ldy e_gm,x
+str1    lda $ffff,y
         sta strf,x
         dex
-        bpl str1
+        bpl -
         lda strf+3
         sta sc3
         lda strf+7
@@ -1130,8 +1261,6 @@ sc7     !byte 0
 gacc    !byte 255
 gfa     !byte 0
 hgf     !byte 0                 ; Hintergrundfarbe (Puls)
-bodn    !byte 0
-bodf    !byte 2,6,9,4,8,11      ; Farben der Tanzflaeche
 
 zsatz   !byte $d0,$d8,$e0,$e8,$f0,$f8
 zform   !fill 8,0
@@ -1181,6 +1310,17 @@ jbit    !byte 1,2,4,8,16,32,64,128
 jpos    !byte 0                 ; Stelle in der Ablaufliste
 jrep    !byte 0                 ; restliche Wiederholungen
 jclip   !byte 0                 ; aktuelle Bewegung
+jinst   !byte 255               ; wievielte Bewegung seit dem Anfang der Liste
+jerst   !byte 1
+jmorph  !byte 0                 ; restliche Schritte des Uebergangs
+mhalb   !byte 0
+mw      !byte 0
+mvz     !byte 0
+mt      !byte 0
+mx      !byte 0
+mz      !byte 0
+warte   !byte 0                 ; Bilder bis zum ersten Schlag
+mgew    !byte 0,255,161,118,93,76,65,57,50,45,41,37,34,32,30,28,26,25,23,22,21,20,19,18,18,17,16,16,15,15,14,14,13,13,13,12,12,12,11,11,11,10,10,10,10,10,9,9,9,9,9,8,8,8,8,8,8,8,7,7,7,7,7,7
 t_jb    !byte 0
 t_jc    !byte 0
 t_jn    !byte 0
@@ -1253,6 +1393,13 @@ e_bi    !byte 0
 e_gs    !byte 0
 e_gn    !byte 0
 e_gp    !word 0
+e_gm    !fill 10,0
+e_mp    !word 0
+e_mn    !byte 0
+e_ml    !word 0
+e_mw    !byte 0
+e_mr    !byte 0
+e_mc    !word 0
 ;@JOINEND@
 """
 KOPF="""        ldx j_first             ; Koepfe: Sprites 0 bis j_first-1
@@ -1406,10 +1553,15 @@ for n in BASE:
     def r(a,b):
         global t
         assert t.count(a)==1,(n,t.count(a),a);t=t.replace(a,b)
-    i=t.index('\nrewind ')+1;j=t.index('; Naechsten Schritt auspacken',i);t=t[:i]+REW+t[j:]
+    i=t.index('\nrewind ')+1;j=t.index('; Naechsten Schritt auspacken',i);ct='ppb' if n=='polyn' else 'b0'
+    rew=REW.replace(';@VORZ@\n',PVZ if poly else BVZ).replace(';@HALB@\n',HALB if poly else '').replace(';@STEUER@\n',STEUER.replace('@CT@',ct) if poly else '')
+    k=t.index('\nnextkey lda keys\n');e=rew.index('nextkey lda jmorph')
+    t=t[:i]+rew[:e]+t[j:k+1]+rew[e:]+t[k+len('\nnextkey '):]
+    r('        ora keys+1\n        bne +\n        jmp rewind','        ora keys+1\n        bne +\n        jsr jadd                ; noch bis zur letzten Pose\n        jmp rewind')
     r('        jsr rewind\n','        jsr jinit\n        jsr rewind\n')
     r('SCREEN = $cc00\n','SCREEN = $cc00\nTXT  = %-6s      ; Sprites fuer die Texte, 1 KB\n'%BASE[n])
     r('        lda #40\n        sta $d012\n','        lda #36\n        sta $d012\n')
+    r('+       lda paused\n        bne ++\n        inc ticks\n','+       lda paused\n        bne ++\n        lda warte               ; die erste Bewegung beginnt auf dem Schlag\n        beq +\n        dec warte\n        bne ++\n        beq ++\n+       inc ticks\n')
     m='splitr' if poly else 'split'
     r('irq2    +%s d018c, irq0, 254, 186'%m,'irq2    +%s d018c, irqt, 216, 186'%m)
     k='        lsr $d019\n        jsr sidslot\n';assert t.count(k)==(2 if poly else 1)

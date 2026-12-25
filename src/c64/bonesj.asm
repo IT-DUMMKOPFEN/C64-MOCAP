@@ -237,6 +237,7 @@ rast2   cmp $d012
 +       inx
         cpx #24
         bne --
+        jsr matrix
         ; Kopf-Sprite: Kreis, 21 Pixel
         ldx #62
 -       lda headspr,x
@@ -245,6 +246,7 @@ rast2   cmp $d012
         bpl -
         lda #(SPR & $3fff)/64
         sta SCREEN+$3f8
+        sta SCREEN+$3f9
         lda #$35
         sta $01
         ldx cfg_weg             ; Bones+: Schultern direkt mit der Huefte verbinden
@@ -258,10 +260,17 @@ rast2   cmp $d012
         bpl -
 ++      lda cfg_color
         sta $d027
+        sta $d028
         lda cfg_head
-        sta $d015
+        beq +
+        ldx x_dbl               ; doppelt: zwei Koepfe
+        cpx #2
+        bcc +
+        lda #3
++       sta $d015
         lda #0
         sta $d001
+        sta $d003
         sta $d017
         sta $d01b
         sta $d01c
@@ -313,6 +322,8 @@ rast2   cmp $d012
         inx
         stx back
         jsr sidstart
+        jsr eich
+        jsr wsuch
         jsr jinit
         jsr rewind
         ; Vektoren im RAM (letztes Zeichen, wird nie bemalt)
@@ -398,7 +409,7 @@ main
         lda #$80
         sta toflo+2
 
-        jsr clearbuf
+        jsr vorher
 prof1   ; --- Knochen ---
         lda #NB-1
         sta i
@@ -441,12 +452,12 @@ prof2   ; --- Gelenke ---
         lda segn
         sta segcnt,y
 
-prof3   ; --- umschalten ---
+prof3   jsr spiegel
+        ; --- umschalten ---
         lda back
         eor #1
         sta back
-        lda #1
-        sta flipreq
+        jsr umsch
 -       lda flipreq
         bne -
 frames_done
@@ -474,7 +485,7 @@ rewind  dec jrep                ; diese Bewegung noch einmal?
         lda j_ord,x
         sta jclip
         inx                     ; Effekte dieses Eintrags beim naechsten Bild
-        stx swreq
+        stx swnext
 jagain  ldx jinst               ; Laenge des Uebergangs aus der Tabelle
         inx
         cpx e_mn
@@ -663,6 +674,7 @@ cljnt   lda jph,x
 ++      ldy jpy,x
         lda #0
         sta jph,x
+        lda leer
         !for .n, 0, 6 {
         sta (p0),y
         sta (p1),y
@@ -696,7 +708,7 @@ clseg   lda segl,x
         sta vec
         ldy sege,x
         dey
-        lda #0
+        lda leer
         jmp (vec)
 clrts   rts
 !align 255,0
@@ -1074,6 +1086,7 @@ jtabf   !word fnr0,fnr1,fnr2,fnr3,fnr4,fnr5,fnr6,fnr7
         !word fnl0,fnl1,fnl2,fnl3,fnl4,fnl5,fnl6,fnl7
         !word fwr0,fwr1,fwr2,fwr3,fwr4,fwr5,fwr6,fwr7
         !word fwl0,fwl1,fwl2,fwl3,fwl4,fwl5,fwl6,fwl7
+WVON
 nr0     +st 0,0,0,jtab
 nr1     +st 0,0,1,jtab
 nr2     +st 0,0,2,jtab
@@ -1193,6 +1206,7 @@ shrec   ldy yc
 
 ; A = Maske bis zum aktuellen Bit
 flush   and lmask
+inv1    eor #0
         sta m
         ldy yc
         lda flag,y
@@ -1365,6 +1379,7 @@ joint   ldx i
         !if .r < 6 { iny }
         }
         lda jr+3*JS,x           ; ragt der Punkt ins naechste Byte?
+inv2    eor #0
         bne +
         rts
 +       !for .r, 6, 0 {
@@ -1410,6 +1425,7 @@ jslow   lda #7
         }
         
 }
+WBIS
 jl      +jrow $38,$00,0
         +jrow $7c,$38,0
         +jrow $fe,$7c,0
@@ -1436,25 +1452,31 @@ jr      +jrow $38,$00,1
 ; Nach dem Umschalten: Kopf-Sprite mitziehen
 flipdone
         lda flipreq
-        beq +
+        beq fd9
         lda #0
         sta flipreq
-        sta t_km
-        lda hx
-        clc
-        adc #46
+        jsr kopfpos
+        lda kx0
         sta t_kx
         sta $d000
-        rol t_km
         lda hy
         clc
         adc #48
         sta t_ky
         sta $d001
-        lda t_km
+        ldx j_first
+        cpx #2                  ; doppelte Figur: zweiter Kopf in Sprite 1
+        bne +
+        sta t_ky+1
+        sta $d003
+        lda kx1
+        sta t_kx+1
+        sta $d002
++       lda kxm
+        sta t_km
         ora zmsb
         sta $d010
-+       rts
+fd9     rts
 irq0    pha
         txa
         pha
@@ -1469,6 +1491,16 @@ irq0    pha
         bcs +
         lda $dc0d
         jmp irq0x
++
+        lda umreq               ; Bild, Farben und Effekte zugleich umschalten
+        beq +
+        lda swnext
+        sta swreq
+        lda #1
+        sta flipreq
+        lda #0
+        sta swnext
+        sta umreq
 +
         lda shown
         eor flipreq
@@ -1508,7 +1540,10 @@ irq0    pha
         sta ntscc
         beq ++
 +       lda paused
-        bne ++
+        beq +
+        jsr pausz
+        jmp ++
++
         lda warte               ; die erste Bewegung beginnt auf dem Schlag
         beq +
         dec warte
@@ -1525,14 +1560,19 @@ irq0    pha
         bne fdone
         inc firel
 
-        lda paused
-        eor #1
+        lda paused              ; 0 = laeuft, 1 = Pause, 2 = gleich weiter
+        beq +
+        eor #3
         sta paused
+        jmp fdone
++       inc paused
 
         jmp fdone
 nofire  lda #0
         sta firel
 fdone   jsr takt
+        lda #1                  ; hier ist Platz fuer die Musik
+        sta sidhier
         jsr sidslot
 
 irq0x   pla
@@ -1566,14 +1606,17 @@ nmi     rti
         tax
         lda .tab,x
 !if .wait > 0 {
-        ldx schnell             ; normale CPU: hier ist die Zeile gerade fertig
-        beq +
-        ldx #.wait              ; schnelle CPU: warten, bis sie fertig ist
+        ldx schnell
+        bne +
+        ldx #.wait-1            ; normale CPU: auf den Takt genau am Zeilenende
+        jsr genau
+        jmp ++
++       ldx #.wait              ; schnelle CPU: warten, bis die Zeile fertig ist
 -       cpx $d012
         bcs -
-+
 }
         sta $d018
+++
 !if .wait = 122 {
         lda sc3
 spl1    sta $d021
@@ -1592,6 +1635,8 @@ spl2    sta $d021
         lsr $d019
 !if .wait = 122 {
         jsr str4
+        lda #1
+        jsr flugy
         cli
         jsr lauf
         jsr leds
@@ -1599,8 +1644,15 @@ spl2    sta $d021
 }
 !if .wait = 186 {
         jsr str8
+        lda #2
+        jsr flugy
         cli
         jsr bfarb
+        tya
+        pha
+        jsr fliegen
+        pla
+        tay
         sei
 }
 !if .wait = 0 { jsr oben }
@@ -1612,7 +1664,7 @@ spl2    sta $d021
         pla
         rti
 }
-irq1    +split d018b, irq2, 186, 122
+irq1    +split d018b, irq2, 185, 122
 irq2    +split d018c, irqt, 216, 186
 irq3    +split d018a, irqm, 64, 0          ; oberer Rand: weitere Gelegenheit
 
@@ -1695,6 +1747,16 @@ fremd   pha
 
 sidslot lda x_rate
         beq sidrts
+        cmp #64                 ; einmal je Bild: nur im Interrupt 254 spielen,
+        bne +                   ; dann stoert die Musik die anderen nicht
+        lda sidhier
+        beq sidrts
+        lda #0
+        sta sidhier
+        lda #192
+        sta sidacc
+        lda x_rate
++
         ldx ntsc                ; NTSC: jedes 6. Bild aussetzen
         beq +
         ldx ntscc
@@ -1749,6 +1811,7 @@ sidswap ldx x_nzp
         dex
         bne -
 +       rts
+sidhier !byte 0
 sidacc  !byte 192               ; erster Aufruf gleich im ersten Bild
 bitb    !byte $80               ; angefangenes Byte des Bitstroms
 hsy     !byte 0
@@ -1757,6 +1820,188 @@ schnell !byte 0               ; 1 = CPU schneller als 1 MHz
 cbyt    !byte 0
 hroot   !for .n, 0, 15 { !byte .n*15 }
 zpsave  !fill 64,0
+
+; ============================================================
+;  Figur verdoppeln
+; ============================================================
+; Zeichenmatrix: welche Spalte des Bildpuffers steht wo auf dem Bildschirm?
+; Die Figur belegt die Pufferspalten 1-15, das Spiegelbild 16-30.
+matrix  ldx x_dbl
+        bne +
+        rts
++       lda #46                 ; Kopf-Sprite: Verschiebung der ersten Figur
+        ldy #1
+        cpx #1
+        bne +
+        lda #102                ; in der Mitte: 7 Spalten weiter rechts
+        ldy #8
++       sta kadd
+        sty mxa
+        lda #<(SCREEN+44)
+        sta p0
+        lda #>(SCREEN+44)
+        sta p0+1
+        ldx #0                  ; Zeile
+mx1     cpx mxr0
+        bcc mx5
+        cpx mxr1
+        bcs mx5
+        ldy #30                 ; Zeile leeren
+        lda leer
+        and #1
+-       sta (p0),y
+        dey
+        bpl -
+        txa
+        and #7
+        clc
+        adc #8                  ; Zeichen = Spalte*8 + Zeile, ab Spalte 1
+        sta mxz
+        ldy mxa
+        jsr mxs
+        lda x_dbl
+        cmp #2
+        bcc mx5
+        beq +
+        lda mxz                 ; Spiegelbild: eigene Spalten 16-30
+        clc
+        adc #120
+        jmp ++
++       lda mxz                 ; dieselben Zeichen noch einmal
+++      ldy #16
+        jsr mxs
+mx5     lda p0
+        clc
+        adc #40
+        sta p0
+        bcc +
+        inc p0+1
++       inx
+        cpx #24
+        bne mx1
+        rts
+; 15 Spalten ab Bildschirmspalte Y, erstes Zeichen in A
+mxs     sty mxe
+        pha
+        tya
+        clc
+        adc #15
+        sta mxe
+        pla
+-       sta (p0),y
+        clc
+        adc #8
+        iny
+        cpy mxe
+        bne -
+        rts
+; Kopf-Sprites: x der ersten und zweiten Figur, kxm = obere x-Bits
+kopfpos lda #0
+        sta kxm
+        ldx x_dbl
+        cpx #2
+        bcc ++
+        bne +
+        lda hx                  ; zweite Figur 120 Pixel weiter rechts
+        clc
+        adc #166
+        jmp kp1
++       lda #45                 ; Spiegelbild: 301 - x
+        sec
+        sbc hx
+kp1     sta kx1
+        rol kxm
+++      lda hx
+        clc
+        adc kadd
+        sta kx0
+        rol kxm
+        rts
+; Spiegelbild: die Spalten x_mc bis x_mn des fertigen Puffers seitenverkehrt
+; in die Spalten 31-x_mc bis 31-x_mn kopieren
+spiegel lda x_dbl
+        cmp #3
+        beq +
+        rts
++       lda x_rev
+        sta sg2+1
+        lda x_rev+1
+        sta sg2+2
+        lda #2                  ; drei Zeichensaetze je Puffer
+        sta sgt
+sg0     ldx sgt
+        lda x_mh,x
+        cmp #255
+        beq sg9
+        sta sgh
+        lda x_ml,x
+        sec
+        sbc #1
+        sta sg4+1
+        ldy back
+        txa
+        asl
+        asl
+        asl
+        clc
+        adc sgb,y
+        sta sgs                 ; Seite dieses Zeichensatzes
+        lda x_mc
+        sta sgc
+sg1     lda sgc                 ; Quelle: Spalte sgc
+        lsr
+        lsr
+        clc
+        adc sgs
+        sta sg5+2
+        lda sgc
+        and #3
+        tay
+        lda sg64,y
+        sta sg5+1
+        lda #31                 ; Ziel: Spalte 31 - sgc
+        sec
+        sbc sgc
+        pha
+        lsr
+        lsr
+        clc
+        adc sgs
+        sta sg3+2
+        pla
+        and #3
+        tay
+        lda sg64,y
+        sta sg3+1
+        ldy sgh
+sg5     ldx $ffff,y
+sg2     lda $ffff,x
+sg3     sta $ffff,y
+        dey
+sg4     cpy #255
+        bne sg5
+        lda sgc
+        inc sgc
+        cmp x_mn
+        bne sg1
+sg9     dec sgt
+        bpl sg0
+        rts
+sgb     !byte $d0,$e8
+sg64    !byte 0,64,128,192
+sgt     !byte 0
+sgh     !byte 0
+sgs     !byte 0
+sgc     !byte 0
+kadd    !byte 46
+kx0     !byte 0
+kx1     !byte 0
+kxm     !byte 0
+mxa     !byte 0
+mxe     !byte 0
+mxz     !byte 0
+mxr0    !byte 0                 ; Zeilen der Figur im Fenster
+mxr1    !byte 24
 
 ; ============================================================
 ;  Ablauf und Texte (Join)
@@ -1796,20 +2041,7 @@ jinit   lda #255
         sta sct+1
         lda j_txt+1
         sta sct+2
-        ; Lichtpunkt und Discokugel (Formen von der App)
-        lda e_sm
-        beq +
-        lda e_sp
-        sta p0
-        lda e_sp+1
-        sta p0+1
-        ldy #191
--       lda (p0),y
-        sta TXT+$400,y
-        dey
-        cpy #255
-        bne -
-+       ; Lauftext: 8 leere Sprites (mit laufenden Farben: ganz gefuellt)
+        ; Lauftext: 8 leere Sprites (mit laufenden Farben: ganz gefuellt)
         lda e_bi
         sta gxor+1
         lda j_bo
@@ -2185,14 +2417,26 @@ irqt    pha
         sta $d01d
         sta $d015
         lda e_fl
-        and #16
+        and #50
         beq irqt2
--       lda $d012               ; hinter dem Lauftext wieder dunkel
-        cmp #235
-        bcc -
-        lda hgf
-        sta $d021
-irqt2   jsr regen
+        lda #234                ; hinter dem Lauftext wieder dunkel
+        sta $d012
+        lda #<irqu
+        sta $fffe
+        lda #>irqu
+        sta $ffff
+irqt2   lda tlauf               ; Tunnel und Moire faerben selbst
+        beq +
+        lda j_bo
+        bne irqtx
+        lda #251                ; ohne Lauftext reicht das Bild bis Zeile 250
+        sta $d012
+        lda #<irqu
+        sta $fffe
+        lda #>irqu
+        sta $ffff
+        jmp irqtx
++       jsr regen
 irqtx   pla
         sta $01
         pla
@@ -2201,6 +2445,35 @@ irqtx   pla
         tax
         pla
         rti
+; Zeile 234/235: Hintergrund unter der Figur wieder schwarz, Tunnel malen
+irqu    pha
+        txa
+        pha
+        tya
+        pha
+        lda $01
+        pha
+        lda #$35
+        sta $01
+        lda $d019
+        lsr
+        bcs +
+        lda $dc0d
+        jmp iux
++       lda #254
+        sta $d012
+        lda #<irq0
+        sta $fffe
+        lda #>irq0
+        sta $ffff
+        lsr $d019
+-       lda $d012
+        cmp #235
+        bcc -
+        lda #0
+        sta $d021
+        jsr tmalen
+iux     jmp irqtx
 unten   txa
         asl
         tay
@@ -2262,8 +2535,14 @@ er2     lda e_tm                ; laufende Farben: Textzeilen voll
         bne er5
         cpx #23
         bcs er3
-er5     lda e_al                ; Farbstreifen: je eine schwarze Linie neben den
-        and #16                 ; Texten deckt den Farbwechsel mitten in der Zeile ab
+er5     cpx #24                 ; unter dem Lauftext gibt es keine Figur
+        bne +
+        lda j_bo
+        beq er4
+        lda #0
+        jmp er6
++       lda e_al                ; Farbstreifen, Puls: je eine schwarze Linie neben den
+        and #50                 ; Texten deckt den Farbwechsel mitten in der Zeile ab
         beq er4
         cpx #1
         bne +
@@ -2298,7 +2577,9 @@ er6     ldy #39
 er4     lda cfg_color
         sta rowc,x
         dec tmp
-        bpl er1
+        bmi +
+        jmp er1
++
         lda e_tp
         sta tt1+1
         lda e_tp+1
@@ -2323,14 +2604,46 @@ er4     lda cfg_color
         sta bcol
         lda e_sm
         sta smax
+        lda #0
+        sta e_sm
+        lda e_yb                ; Grenzen, an denen Objekte klein werden
+        sec
+        sbc #5
+        sta fyb1
+        sbc #5
+        sta fyb2
+        sbc #7
+        sta fyb3
+        lda e_et
+        sta flt2+1
+        lda e_et+1
+        sta flt2+2
+        lda e_lt
+        sta flt1+1
+        lda e_lt+1
+        sta flt1+2
         lda e_xl
         sta sx1+1
+        sta bu1+1
+        sta bu3+1
         lda e_xl+1
         sta sx1+2
+        sta bu1+2
+        sta bu3+2
         lda e_xh
         sta sx2+1
+        sta bu2+1
+        sta bu4+1
         lda e_xh+1
         sta sx2+2
+        sta bu2+2
+        sta bu4+2
+        ldx e_r0
+        dex
+        stx mxr0
+        ldx e_r1
+        dex
+        stx mxr1
         lda e_vs                ; Kopie der SID-Register 4 bis 6
         clc
         adc #4
@@ -2509,7 +2822,6 @@ tfx     rts
 ; Takt: fester Takt oder Anschlag der dritten Stimme, dann der Hintergrund
 takt    jsr szene
         lda e_al
-        and #27
         bne +
         rts
 +       tya
@@ -2579,8 +2891,11 @@ tk3     lda e_fl
 tk4     lda schnell
         beq +
         jsr farb
-+       lda hgf
-        sta $d021
++       lda hgf                 ; hinter dem oberen Text bleibt es dunkel
+        ldx j_tn
+        beq +
+        lda #0
++       sta $d021
         lda e_fl                ; Farbstreifen: Verlauf weiterschieben
         and #16
         bne +
@@ -2608,8 +2923,11 @@ tk4     lda schnell
         sta str1+2
         ldx #9                  ; Farben der 10 Streifen, e_gm legt die Richtung fest
 -       ldy e_gm,x
+        lda #0
+        cpy #255                ; dieser Streifen bleibt schwarz
+        beq +
 str1    lda $ffff,y
-        sta strf,x
++       sta strf,x
         dex
         bpl -
         lda strf+3
@@ -2821,7 +3139,7 @@ sz0     lda sz1+1
         sta szl
         lda sz1+2
         sta szh
-        ldy #18
+        ldy #25
 sz1     lda $ffff,y
         sta szn,y
         dey
@@ -2830,10 +3148,15 @@ sz1     lda $ffff,y
         sta szalt
         lda szn
         sta e_fl
-        and #4                  ; Discokugel
+        and #4                  ; fliegende Objekte
         beq +
-        lda smax
+        lda szn+24
+        ldy szn+25
+        jsr fstart
+        jmp ++
 +       sta e_sm
+        sta fpalt+1             ; spaeter neu laden
+++
         lda szn+1               ; Figur
         sta e_fn
         lda szn+2
@@ -2883,11 +3206,20 @@ sz1     lda $ffff,y
         lda e_fl
         and #8
         bne szx
-        lda szalt
-        and #8
-        beq szx
-        lda e_r1                ; Figur Zeile fuer Zeile zurueck in ihre Farbe
+        lda szn+19              ; Farbe der Figur
+        sta cfg_color
+        lda e_fl                ; Tunnel, Moire: sie kommt aus $D021
+        and #32
+        beq +
+        lda cfg_color
+        sta hgf
++
+        lda e_fl                ; Zeile fuer Zeile umfaerben, ausser im Tunnel
+        and #32
+        bne +
+        lda e_r1
         sta rfe
++
 szx     rts
 ; Regenbogen ist aus: je Bild zwei Zeilen der Figur zuruecksetzen
 regweg  lda rfe
@@ -2916,6 +3248,1317 @@ rwx     rts
 rw3     lda #0
         sta rfe
         rts
+; ============================================================
+;  Fliegende Objekte: Pixelsterne, Sterne, Herzen, Disketten
+;  Jedes der bis zu 8 Sprites traegt ein Objekt und, wo Platz ist,
+;  weiter unten im selben Bild ein zweites. Umgeschaltet wird in den
+;  Interrupts 122 und 186, wenn das obere fertig gezeichnet ist.
+; ============================================================
+; Den Zeichensatz am Ende der Zeile X+1 umschalten, A = Wert. Sprites
+; halten die CPU verschieden lange an, darum zaehlt CIA 2, Timer A, im
+; Takt der Rasterzeilen mit und sagt, wie viele Takte noch fehlen.
+GN = 32
+GK = 3
+!if (* & 255) > 160 { !align 255,0 }
+genau   sta gzw+1
+-       cpx $d012
+        bcs -
+gzc      lda #255                ; stellt eich ein
+        sec
+        sbc $dd04
+        cmp #GN+2
+        bcs gzw                  ; schon zu spaet
+        sta gzj+1
+        sec
+gzj      bcs gzs                  ; je Byte weiter vorn einen Takt laenger
+gzs      !fill GN,$c9
+        !byte $c5,$ea
+gzw      lda #0
+gzr     sta $d018
+        rts
+!if >gzs != >(gzs+GN+2) { !error "genau: Seitengrenze" }
+; Einmal am Anfang: Timer so starten, dass er am Zeilenende nahe 0 steht
+eich    lda #$35
+        sta $01
+        lda #62                 ; eine Zeile: PAL 63, NTSC 65 Takte
+        ldx ntsc
+        beq +
+        lda #64
++       sta $dd04
+        lda #0
+        sta $dd05
+        lda #60
+        sta gver
+ei1     lda #$11
+        sta $dd0e
+ei2     lda $d012               ; im Rand, dort stoert nichts
+        cmp #251
+        bne ei2
+        lda #0
+        sta gmax
+        lda #255
+        sta gmin
+        ldy #40
+        ldx #$ff
+ei3     lda $d012               ; Zeilenwechsel suchen, der frueheste zaehlt
+-       cmp $cf13,x
+        beq -
+        lda $dd04
+        cmp gmax
+        bcc +
+        sta gmax
++       cmp gmin
+        bcs +
+        sta gmin
++       dey
+        bne ei3
+        lda gmax
+        sec
+        sbc gmin
+        cmp #14
+        bcs ei4
+        lda gmax
+        cmp #50
+        bcc ei4
+        cmp #62
+        bcs ei4
+        clc
+        adc #GK
+        sta gzc+1
+ei5     lda #$34
+        sta $01
+        rts
+ei4     ldx gver                ; passt nicht: spaeter noch einmal starten
+-       dex
+        bne -
+        dec gver
+        bne ei1
+        beq ei5
+gver    !byte 0
+gmax    !byte 0
+gmin    !byte 0
+
+; Zweites Objekt einschalten, A = Zone 1 oder 2
+flugy   sta fwz
+        tya
+        pha
+        jsr flugs
+        pla
+        tay
+        rts
+flugs
+        lda e_sm
+        beq fl9
+        lda fplan+2
+        and #2
+        beq fl9
+        ldx #7
+fl1     lda fsw,x
+        cmp fwz
+        bne fl2
+        txa
+        asl
+        tay
+        lda sbx,x
+        sta $d000,y
+        lda sby,x
+        sta $d001,y
+        lda sbp,x
+        sta SCREEN+$3f8,x
+fl2     dex
+        bmi fl3
+        cpx j_first
+        bcs fl1
+fl3     ldx fwz
+        lda fmsb,x
+        sta zmsb
+        ora t_km
+        sta $d010
+fl9     rts
+
+; Nie zweimal zugleich
+fliegen lda trig                ; Schlag merken
+        beq +
+        sta ftrig
++       lda fbusy
+        bne flg9
+        inc fbusy
+        jsr flieg
+        lda #0
+        sta fbusy
+flg9    rts
+; Naechstes Bild vorbereiten: laden oder bewegen
+flieg   lda e_fl
+        and #4
+        beq fl9
+        lda fsn
+        beq fg1
+        jmp flade
+fg1     lda fplan
+        beq fl9                 ; Discokugel: siehe irqm
+        inc ftime
+        lda ftrig               ; Schlag: Herzen gross, Sterne mit Schub
+        beq +
+        lda #3
+        sta fhb
+        sta fhc
+        lda #8
+        sta fbo
+        lda #0
+        sta ftrig
+        beq ++
++       lda fhb
+        beq ++
+        dec fhc
+        bne ++
+        lda #3
+        sta fhc
+        dec fhb
+++      jsr fbeweg
+        lda fplan+2
+        and #4
+        beq fg2
+        lda fbo
+        beq fg2
+        dec fbo
+        jsr fbeweg              ; doppelter Schritt
+fg2     ldx fstart2             ; je Bild nur jedes zweite Sprite
+fg3     jsr fort
+        dex
+        dex
+        bmi fg4
+        cpx j_first
+        bcs fg3
+fg4     lda fstart2
+        eor #1
+        sta fstart2
+        lda #0                  ; obere x-Bits der drei Zonen
+        sta fmsb
+        sta fmsb+1
+        sta fmsb+2
+        ldx #7
+fg5     lda fua,x               ; oberes Objekt
+        lsr
+        rol fmsb
+        ldy fsw,x
+        cpy #1
+        beq +
+        lda fua,x
+        jmp ++
++       lda fub,x
+++      lsr
+        rol fmsb+1
+        lda fua,x
+        cpy #0
+        beq +
+        lda fub,x
++       lsr
+        rol fmsb+2
+        dex
+        bpl fg5
+        lda fmsb
+        sta smsb
+        lda fsn                 ; kam gerade ein neuer Flugplan?
+        bne +
+        lda e_fl                ; oder ein Eintrag ohne Objekte?
+        and #4
+        beq +
+        lda smax
+        sta e_sm
++       rts
+
+; Alle Objekte einen Schritt weiter
+fbeweg  ldx fstart2
+fb1     lda fplan
+        cmp #2
+        beq fb5
+        lda fxl,x               ; geradeaus: x = 0-367, 24 Bit
+        clc
+        adc fvxl,x
+        sta fxl,x
+        lda fxm,x
+        adc fvxm,x
+        sta fxm,x
+        lda fxh,x
+        adc fvxh,x
+        sta fxh,x
+        bpl fb2
+        lda fxm,x               ; links hinaus: + 368
+        clc
+        adc #112
+        sta fxm,x
+        lda fxh,x
+        adc #1
+        sta fxh,x
+        jmp fb3
+fb2     beq fb3
+        lda fxm,x
+        cmp #112
+        bcc fb3
+        sbc #112                ; rechts hinaus: - 368
+        sta fxm,x
+        lda #0
+        sta fxh,x
+fb3     lda fyl,x               ; y = 46-233
+        clc
+        adc fvyl,x
+        sta fyl,x
+        lda fym,x
+        adc fvym,x
+        cmp #46
+        bcs +
+        adc #188
+        bne ++
++       cmp #234
+        bcc ++
+        sbc #188
+++      sta fym,x
+fb4     dex
+        dex
+        bmi fb9
+        cpx j_first
+        bcs fb1
+fb9     rts
+fb5     lda fyl,x               ; aus der Mitte oder in die Mitte: fym = Winkel
+        clc
+        adc fvyl,x
+        sta fyl,x
+        lda fym,x
+        adc fvym,x
+        sta fym,x
+        lda fxl,x               ; fxm = Logarithmus der Entfernung
+        clc
+        adc fvxl,x
+        sta fxl,x
+        lda fxm,x
+        adc fvxm,x
+        sta fxm,x
+        lda fplan+2
+        and #8
+        bne fb6
+        bcc fb4                 ; nach aussen: ganz draussen, neu in der Mitte
+        jsr fneu
+        jmp fb4
+fb6     lda fxm,x               ; nach innen: angekommen, neu am Rand
+        cmp #24
+        bcs fb4
+        jsr fneu
+        jmp fb4
+; neuer Anfang, 137 Grad weiter
+fneu    ldy #0
+        lda fplan+2
+        and #8
+        beq +
+        ldy #255
++       tya
+        sta fxm,x
+        lda fym,x
+        clc
+        adc #97
+        sta fym,x
+        rts
+
+; Objekt X: Ort, Groesse, Form und Farbe
+fort    lda #255
+        sta fby
+        lda fplan
+        cmp #2
+        beq fo5
+        lda fxm,x
+        sta fax
+        lda fxh,x
+        sta fah
+        lda fym,x
+        sta fay
+        lda fplan+2
+        and #2
+        bne +
+        jmp fo9
++       lda fax                 ; zweites Objekt: fester Abstand
+        clc
+        adc foxl,x
+        sta fbx
+        lda fah
+        adc foxh,x
+        sta fbh
+        beq +
+        cmp #2
+        bcs ++
+        lda fbx
+        cmp #112
+        bcc +
+++      lda fbx
+        sec
+        sbc #112
+        sta fbx
+        lda fbh
+        sbc #1
+        sta fbh
++       lda fay
+        clc
+        adc foy,x
+        bcs +
+        cmp #234
+        bcc ++
++       sec
+        sbc #188
+++      sta fby
+        jmp fo9
+; Kreisbahn: x = Mitte + r * cos, gerechnet mit Logarithmen
+fo5     lda fym,x
+        jsr fcos
+        sta fay                 ; |dx|
+        bcs +
+        lda #172
+        adc fay
+        sta fax
+        lda #0
+        adc #0
+        sta fah
+        jmp ++
++       lda #172
+        sbc fay
+        sta fax
+        lda #0
+        sta fah
+        bcs ++
+        lda #255
+        sta fah
+++      lda fym,x
+        sec
+        sbc #64
+        jsr fcos
+        sta fay                 ; |dy|
+        bcs +
+        lda fplan+6
+        adc fay
+        bcc fo6
+        lda #255
+        bne fo6
++       lda fplan+6
+        sbc fay
+        bcs fo6
+        lda #255
+fo6     sta fay
+        lda fah
+        bmi fo7
+        beq +
+        lda fax
+        cmp #88                 ; rechts hinaus
+        bcs fo7
++       lda fay
+        cmp #78
+        bcc fo7
+        cmp e_yb
+        bcc fo8
+fo7     lda #255                ; nicht zu sehen
+        sta fay
+        lda fplan+2
+        and #8
+        bne fo9
+        jsr fneu
+        jmp fo9
+fo8     lda fplan+2
+        and #2
+        beq fo9
+        lda #88                 ; zweites Objekt: gegenueber
+        sec
+        sbc fax
+        sta fbx
+        lda #1
+        sbc fah
+        sta fbh
+        lda fplan+6
+        asl
+        sec
+        sbc fay
+        sta fby
+; Grenzen, dann nach oben und unten sortieren
+fo9     lda fay
+        jsr fgrenz
+        sta fay
+        lda fby
+        jsr fgrenz
+        sta fby
+        cmp fay
+        bcs +
+        ldy fay                 ; tauschen
+        sta fay
+        sty fby
+        lda fax
+        ldy fbx
+        sty fax
+        sta fbx
+        lda fah
+        ldy fbh
+        sty fah
+        sta fbh
++       ldy #0
+        lda fby
+        cmp #255
+        beq fo11
+        lda fay
+        cmp #103
+        bcs +
+        lda fby
+        cmp #140
+        bcc +
+        iny
+        bne fo11
++       lda fay
+        cmp #165
+        bcs fo11
+        lda fby
+        cmp #200
+        bcc fo11
+        ldy #2
+fo11    tya
+        sta fsw,x
+        lda fax
+        sta spx,x
+        lda fah
+        sta fua,x
+        lda fay
+        sta spy,x
+        jsr fform
+        sta spp,x
+        lda fsw,x
+        beq fo12
+        lda fbx
+        sta sbx,x
+        lda fbh
+        sta fub,x
+        lda fby
+        sta sby,x
+        jsr fform
+        sta sbp,x
+fo12    lda fcol,x              ; Farbe
+        ldy fplan+1
+        beq fo14
+        dey
+        bne +
+        ldy fhb                 ; Herzen leuchten auf dem Schlag
+        cpy #2
+        bcc fo14
+        lda #10
+        bne fo14
++       ldy fplan
+        cpy #2
+        bne fo14
+        ldy fgr                 ; Pixelsterne: in der Mitte dunkler
+        lda fgrau,y
+fo14    sta spc,x
+        rts
+fgrenz  cmp #78
+        bcc +
+        cmp e_yb
+        bcc ++
++       lda #255
+++      rts
+; Form fuer Hoehe A: Groesse 0-3, dann das passende Bild
+fform   tay
+        lda fplan
+        cmp #2
+        beq ff2
+        lda fplan+2
+        and #1
+        beq ff1
+        lda #0                  ; am oberen und unteren Rand klein
+        cpy #82
+        bcc ff3
+        cpy fyb1
+        bcs ff3
+        lda #1
+        cpy #87
+        bcc ff3
+        cpy fyb2
+        bcs ff3
+        lda #2
+        cpy #94
+        bcc ff3
+        cpy fyb3
+        bcs ff3
+ff1     lda #3
+        bne ff3
+ff2     lda fxm,x               ; je weiter weg von der Mitte, desto groesser
+        rol
+        rol
+        rol
+        and #3
+ff3     sta fgr
+        cmp #2
+        bcs +
+        eor #7                  ; 1 -> 6, 0 -> 7
+        tay
+        lda fpv,y
+        rts
++       ldy fplan+1
+        bne +
+        lda ftime               ; drehen
+        lsr
+        lsr
+        stx fby2
+        clc
+        adc fby2
+        jmp ff4
++       dey
+        bne +
+        lda fhb                 ; im Takt
+        ldy fgr
+        cpy #3
+        beq ff4
+        lsr
+        jmp ff4
++       txa                     ; feste Form je Sprite
+ff4     ldy fgr
+        cpy #3
+        beq +
+        and #1
+        ora #4
+        bne ++
++       and #3
+++      tay
+        lda fpv,y
+        rts
+; A = Winkel: A = r * |cos|, Carry = negativ
+fcos    pha
+        tay
+        sec
+        lda fxm,x
+flt1    sbc $ffff,y
+        bcs +
+        lda #0
++       tay
+        pla
+        clc
+        adc #64
+        asl                     ; Winkel 64-191: negativ
+flt2    lda $ffff,y
+        rts
+
+; je Bild eine Form in ihr Sprite kopieren
+flade   ldy fsn
+        dey
+        lda fslo,y
+        sta fd2+1
+        lda fshi,y
+        sta fd2+2
+        tya                     ; Quelle = Formen + 64 * Nummer
+        ldx #0
+        stx fd1+2
+        asl
+        asl
+        asl
+        asl
+        rol fd1+2
+        asl
+        rol fd1+2
+        asl
+        rol fd1+2
+        clc
+        adc fplan+4
+        sta fd1+1
+        lda fd1+2
+        adc fplan+5
+        sta fd1+2
+        lda $01
+        pha
+        lda #$34                ; vier Formen liegen im Bildpuffer
+        sta $01
+        ldy #63
+fd1     lda $ffff,y
+fd2     sta $ffff,y
+        dey
+        bpl fd1
+        pla
+        sta $01
+        dec fsn
+        bne +
+        lda fplan
+        bne +
+        lda smax                ; Discokugel: gleich zeigen
+        sta e_sm
++       rts
+; neuer Flugplan ab A/Y: Tabellen holen, Formen nachladen
+fstart  cmp fpalt
+        bne +
+        cpy fpalt+1
+        beq fs9                 ; derselbe: einfach weiterfliegen
++       sta fpalt
+        sty fpalt+1
+        sta fs1+1
+        sty fs1+2
+        ldy #103
+fs1     lda $ffff,y
+        sta fplan,y
+        dey
+        bpl fs1
+        lda #0
+        sta e_sm
+        ldx #7
+-       lda #255                ; noch nicht zu sehen
+        sta spy,x
+        lda #0
+        sta fxl,x
+        sta fyl,x
+        sta fsw,x
+        dex
+        bpl -
+        lda fplan+3
+        sta fsn
+        lda fplan
+        bne fs9
+        ldx #7                  ; Discokugel: Anfangsorte
+-       lda bax,x
+        sta spx,x
+        lda bay,x
+        sta spy,x
+        lda bac,x
+        sta spc,x
+        ldy #0
+        cpx #7
+        bne +
+        iny
++       lda fpv,y
+        sta spp,x
+        dex
+        bpl -
+        lda #0
+        sta smsb
+fs9     rts
+
+; ============================================================
+;  Farbtunnel und Moire-Ringe hinter der Figur
+;  (nach TUNNEL.ASM: die Animation entsteht nur im Farb-RAM)
+;
+;  Die Figur wird dafuer ausgestanzt gezeichnet: Der Hintergrund besteht
+;  aus gesetzten Pixeln und nimmt die Farbe aus dem Farb-RAM, die Figur
+;  aus geloeschten Pixeln und nimmt die Farbe aus $D021.
+;    Tunnel:  Farbe = Verlauf[Zeiger + Tiefe der Zelle]
+;    Moire:   ebenso, aber nur auf den Ringen, sonst schwarz
+; ============================================================
+; Zeichenbefehle umstellen: ORA (setzen) <-> AND (ausstanzen). Die Stellen
+; sucht wsuch einmal am Anfang: LDA (zp),y / ORA ... / STA (zp),y
+wende   lda leer
+        eor #255
+        sta leer
+        sta inv1+1
+        sta inv2+1
+        ldx #111                ; Masken der Gelenkpunkte
+-       lda jl,x
+        eor #255
+        sta jl,x
+        dex
+        bpl -
+        ldx wn
+we1     dex
+        lda wlo,x
+        sta p1
+        lda whi,x
+        sta p1+1
+        ldy #0
+        lda (p1),y
+        eor #$20                ; ORA $09/$05/$1D <-> AND $29/$25/$3D
+        sta (p1),y
+        and #$0f
+        cmp #$09
+        bne +
+        iny
+        lda (p1),y              ; Maske steht im Befehl
+        eor #255
+        sta (p1),y
++       cpx #0
+        bne we1
+        rts
+wsuch   lda #<WVON
+        sta p1
+        lda #>WVON
+        sta p1+1
+        ldx #0
+ws1     ldy #0
+        lda (p1),y
+        cmp #$b1
+        bne ws3
+        ldy #2
+        lda (p1),y
+        ldy #4
+        cmp #$05
+        beq ws2
+        cmp #$09
+        beq ws2
+        cmp #$1d
+        bne ws3
+        iny
+ws2     lda (p1),y
+        cmp #$91
+        bne ws3
+        lda p1
+        clc
+        adc #2
+        sta wlo,x
+        lda p1+1
+        adc #0
+        sta whi,x
+        inx
+ws3     inc p1
+        bne +
+        inc p1+1
++       lda p1
+        cmp #<WBIS
+        lda p1+1
+        sbc #>WBIS
+        bcc ws1
+        stx wn
+        rts
+wn      !byte 0
+wlo     !fill 180,0
+whi     !fill 180,0
+; Vor dem Zeichnen: Hat ein neuer Eintrag begonnen, Puffer umstellen
+vorher  lda swnext
+        beq vo5
+        ldx jpos                ; p0 = Datensatz des Eintrags
+bu1     lda $ffff,x
+        sta p0
+bu2     lda $ffff,x
+        sta p0+1
+        ldy #22
+        lda (p0),y
+        sta buz
+        ldy #0
+        lda (p0),y
+        and #32
+        sta but
+        lda buz
+        cmp x_dbl
+        beq bu7
+        sta x_dbl
+        ldx j_first             ; zweiter Kopf nur bei zwei Figuren
+        cpx #2
+        bne +
+        ldx #1
+        cmp #2
+        bcc ++
+        ldx #3
+++      stx j_hm
++       inc mtneu
+bu7
+        lda but
+        cmp invan
+        bne vo2
+        lda but                 ; Tunnel nach Tunnel: nur neu einstellen
+        beq +
+        jsr tunan
++       lda swnext              ; Effekte gleich im naechsten Bild
+        sta swreq
+        lda #0
+        sta swnext
+        beq vo5
+vo2     sta invan               ; Zeichnen umstellen, beide Puffer neu fuellen
+        jsr wende
+        lda #2
+        sta fuell
+        sta pend2
+vo5     lda fuell
+        beq vo9
+        dec fuell
+        jsr fuelle
+vo9     jmp clearbuf
+
+; Puffer ganz mit dem Loeschwert fuellen, Spalten 1 bis 30
+fuelle  ldy back
+        ldx sgbj,y
+        lda #3
+        sta t_fu
+fu1     txa
+        sta fu3+2
+        clc
+        adc #1
+        !for .n, 0, 5 {
+        sta fu2+2+3*.n
+        adc #1
+        }
+        sta fu4+2
+        dec fu4+2
+        lda leer
+        ldx #0
+fu2     !for .n, 0, 5 { sta $ff00,x }
+        dex
+        bne fu2
+        ldx #$c0
+fu3     sta $ff3f,x
+fu4     sta $feff,x
+        dex
+        bne fu3
+        lda fu3+2
+        clc
+        adc #8
+        tax
+        dec t_fu
+        bne fu1
+        ldy back                ; nichts mehr zu loeschen
+        lda segbase,y
+        sta segcnt,y
+        ldx jbase,y
+        ldy #NJ
+        lda #0
+-       sta jph,x
+        inx
+        dey
+        bne -
+        rts
+sgbj    !byte $d0,$e8
+
+; Fertiges Bild zeigen. Beim Wechsel von oder zu Tunnel und Moire muessen
+; Bild, Hintergrundfarbe und Farb-RAM genau zusammen umschalten
+umsch   lda pend2
+        bne um1
+        lda #1
+        sta flipreq
+        lda mtneu
+        beq um0
+-       lda flipreq
+        bne -
+        jmp um4
+um0     rts
+um1     lda #0
+        sta pend2
+        sta tlauf
+        lda invan
+        beq +
+        jsr tunan               ; Farben schon einmal ganz malen
++
+-       lda flipreq
+        bne -
+        lda #1                  ; der Interrupt 254 schaltet alles zugleich um
+        sta umreq
+-       lda umreq
+        bne -
+-       lda flipreq
+        bne -
+        lda leer                ; Zeichen fuer den Rand: 0 leer, 1 voll
+        and #1
+        sta rzc
+        jsr rand
+        lda invan
+        bne um4
+        jsr fneu2
+um4     lda #0
+        sta mtneu
+        jsr matrix
+        rts
+
+; Rand neben der Figur mit Zeichen rzc fuellen
+rand    ldx e_ra
+ra1     jsr zeiger
+        lda rzc
+        ldy #4
+-       sta (p0),y
+        dey
+        bpl -
+        ldy #39
+-       sta (p0),y
+        dey
+        cpy #34
+        bne -
+        cpx #0
+        bne +
+-       sta (p0),y              ; Zeile 0 liegt ganz ueber der Figur
+        dey
+        bpl -
++       inx
+        cpx e_rz
+        bcc ra1
+        rts
+; Farb-RAM der Figur wieder einfarbig
+fneu2   ldx e_ra
+fn1     lda zlo,x
+        sta fn2+1
+        lda zhi,x
+        sta fn2+2
+        lda #$35
+        sta $01
+        lda cfg_color
+        ldy #34
+fn2     sta $ffff,y
+        dey
+        cpy #4
+        bne fn2
+        lda #$34
+        sta $01
+        inx
+        cpx e_rz
+        bcc fn1
+        rts
+
+; Tunnel oder Moire aus dem Datensatz p0 des Eintrags jpos einstellen
+tunan   lda #0
+        sta tlauf
+-       lda tbusy               ; ein laufender Durchgang endet zuerst
+        bne -
+        ldx jpos
+bu3     lda $ffff,x
+        sta p0
+bu4     lda $ffff,x
+        sta p0+1
+        ldy #18
+-       lda (p0),y
+        sta tun,y
+        dey
+        cpy #2
+        bne -
+        jsr tadr
+        lda tun+7               ; Zeiger auf den Anfang des Verlaufs
+        sta tptr
+        lda tun+8
+        sta tptr+1
+        lda #0
+        sta win1
+        sta win2
+        lda #1
+        sta tzeit
+        lda #$35
+        sta $01
+        lda tun+13
+        beq +
+        jsr tunnel
+        jsr moire
+        jsr mofarb
+        jsr tschub
+        jsr tunnel
+        jsr moire
+        jmp ++
++       jsr tunnel
+++      lda #$34
+        sta $01
+        lda #1
+        sta tlauf
+        rts
+
+; Im Interrupt 64: Ist es Zeit fuer den naechsten Schritt? Der Tunnel ist
+; schneller als der Strahl und malt darum erst unter dem Bild (tmalen in irqu),
+; Moire ist langsamer und laeuft gleich ab hier hinter ihm her
+ttakt   lda tlauf
+        beq ttx
+        dec tzeit
+        bne ttx
+        lda tun+12
+        sta tzeit
+        lda tbusy               ; noch nicht fertig: im naechsten Bild wieder fragen
+        beq +
+        lda #1
+        sta tzeit
+        rts
++       lda #1
+        sta tfaell
+        lda tun+13
+        beq ttx
+        lda schnell
+        bne ttx
+-       lda $d012               ; der Strahl muss die erste Zeile verlassen haben
+        cmp #75
+        bcc -
+tmalen  lda tfaell
+        beq ttx
+        lda tlauf
+        beq ttx
+        lda #0
+        sta tfaell
+        inc tbusy
+        cli
+        lda tun+13
+        beq +
+        jsr mofarb              ; zeigen, dann das naechste rechnen
+        jsr tschub
+        jsr tunnel
+        jsr moire
+        jmp ++
++       jsr tschub
+        jsr tunnel
+tfertig
+++      sei
+        lda #0
+        sta tbusy
+ttx     rts
+; Zeiger um tun+11 weiter oder zurueck, am Ende von vorn
+tschub  lda tun+14
+        bne ts2
+        lda tptr
+        clc
+        adc tun+11
+        sta tptr
+        bcc +
+        inc tptr+1
++       lda tptr                ; hinter dem Ende?
+        sec
+        sbc tun+9
+        tax
+        lda tptr+1
+        sbc tun+10
+        bcc tsend
+        sta tptr+1
+        txa
+        clc
+        adc tun+7
+        sta tptr
+        lda tptr+1
+        adc tun+8
+        sta tptr+1
+tsend   rts
+ts2     lda tptr
+        sec
+        sbc tun+11
+        sta tptr
+        bcs +
+        dec tptr+1
++       lda tptr                ; vor dem Anfang?
+        sec
+        sbc tun+7
+        tax
+        lda tptr+1
+        sbc tun+8
+        bcs tsend
+        sta tptr+1
+        txa
+        clc
+        adc tun+9
+        sta tptr
+        lda tptr+1
+        adc tun+10
+        sta tptr+1
+        rts
+
+; ---- Farbtunnel. Zuerst die Farbe jeder Tiefe nachschlagen, dann malt der
+; Code, den die App aus der Karte der Tiefen erzeugt hat (LDA Farbe, STA Zelle,
+; STA Zelle ...), alle Zellen, eine Farbe nach der anderen
+tunnel  lda tptr
+        sta tn1+1
+        lda tptr+1
+        sta tn1+2
+        lda e_tc
+        sta tn2+1
+        lda e_tc+1
+        sta tn2+2
+        ldx tun+17              ; Zahl der Tiefen - 1
+tn1     lda $ffff,x
+tn2     sta $ffff,x
+        dex
+        bpl tn1
+tnc     jmp $ffff               ; endet mit RTS
+; Anfang: X = 40 * erste Zeile, tz = Anzahl Zeilen
+tzeile  lda e_rz
+        sec
+        sbc e_ra
+        sta tz
+        ldx e_ra
+        lda zlo,x
+        tax
+        rts
+
+; ---- Moire: Die Farben des Tunnels liegen in einem Puffer. Ins Farb-RAM
+; kommt Farbe UND Maske, die Maske zeigt die Ringe: hinter dem Strahl her
+mofarb  lda #0
+        sta tzu
+        jsr tzeile
+mf0     ldy tzu
+        inc tzu
+        lda moy,y               ; Anteil dieser Zeile
+        tay
+mf1     !for .n, 0, 39 {
+        lda mring,y             ; Maske: Anteil der Spalte im Befehl
+        and $ffff,x             ; Puffer
+        sta $d800+.n,x
+        }
+        dec tz
+        bne +
+        jmp mf3
++
+        txa
+        clc
+        adc #40
+        tax
+        bcs +
+        jmp mf0
++       jsr ms1                 ; X laeuft ueber: Adressen eine Seite weiter
+        jmp mf0
+mf3     lda #$ce                ; wieder zurueck auf Seite $d8: DEC statt INC
+        jsr mseite
+-       jsr ms1
+        lda mf1+8
+        cmp #$d8
+        bne -
+        lda #$ee
+mseite  ldy #0
+-       sta ms1,y
+        iny
+        iny
+        iny
+        cpy #240
+        bne -
+        rts
+ms1     !for .n, 0, 39 {
+        inc mf1+9*.n+5
+        inc mf1+9*.n+8
+        }
+        rts
+
+; ---- Moire: Zwei Punkte wandern; aus der Summe der Abstandsquadrate zeigt
+; Bit 4 die Ringe. Anteil der Spalten und Zeilen fuer das naechste Bild
+moire   lda win1                ; Lage der beiden Mittelpunkte
+        clc
+        adc tun+15
+        and #63
+        sta win1
+        lda win2
+        clc
+        adc tun+16
+        and #63
+        sta win2
+        lda e_mo                ; Tabellen: 81 Quadrate, 64 x, 64 y
+        sta mo1+1
+        sta mo2+1
+        sta mo5+1
+        sta mo6+1
+        lda e_mo+1
+        sta mo1+2
+        sta mo2+2
+        sta mo5+2
+        sta mo6+2
+        ldx win1
+        ldy win2
+        lda #81
+        jsr motab
+        lda #39                 ; Anteil je Spalte
+        sta tz
+mo0     lda tz
+        clc
+        adc mcx1
+        tax
+        lda tz
+        clc
+        adc mcx2
+        tay
+mo1     lda $ffff,x
+        clc
+mo2     adc $ffff,y
+        and #31
+        clc
+        adc #<mring
+        ldx tz
+        sta mox,x
+        dec tz
+        bpl mo0
+        !for .n, 0, 39 {        ; in den Code eintragen
+        lda mox+.n
+        sta mf1+9*.n+1
+        }
+        ldx win1
+        lda win2
+        clc
+        adc #32
+        and #63
+        tay
+        lda #145
+        jsr motab
+        lda #24                 ; Anteil je Zeile
+        sta tz
+mo4     lda tz
+        clc
+        adc mcx1
+        tax
+        lda tz
+        clc
+        adc mcx2
+        tay
+mo5     lda $ffff,x
+        clc
+mo6     adc $ffff,y
+        and #31
+        ldx tz
+        sta moy,x
+        dec tz
+        bpl mo4
+        rts
+; Einmal je Szene im Hauptprogramm: Adressen in die Malroutinen eintragen
+tadr    lda tun+3
+        sta tnc+1
+        lda tun+4
+        sta tnc+2
+        lda tun+13
+        bne +
+        rts
++
+        lda #<(mf1+4)           ; Puffer + Spalte
+        sta p0
+        lda #>(mf1+4)
+        sta p0+1
+        ldx #0
+ta1     txa
+        clc
+        adc e_mb
+        ldy #0
+        sta (p0),y
+        lda e_mb+1
+        adc #0
+        iny
+        sta (p0),y
+        lda p0
+        clc
+        adc #9
+        sta p0
+        bcc +
+        inc p0+1
++       inx
+        cpx #40
+        bne ta1
+        rts
+!if (* & 255) > 190 { !align 255,0 }
+mring   !for .n, 0, 63 { !byte ((.n >> 4) & 1) * (255-0) + 0 }
+!if >mring != >(mring+63) { !error "mring: Seitengrenze" }
+; zwei Werte der Bahntabelle: Versatz A, Winkel X und Y
+motab   clc
+        adc e_mo
+        sta mt1+1
+        sta mt2+1
+        lda e_mo+1
+        adc #0
+        sta mt1+2
+        sta mt2+2
+mt1     lda $ffff,x
+        eor #255                ; Quadrat 40 gehoert zum Abstand 0: 40 - Wert
+        clc
+        adc #41
+        sta mcx1
+mt2     lda $ffff,y
+        eor #255
+        clc
+        adc #41
+        sta mcx2
+        rts
+
+; Pause: Bilder zaehlen, damit es genau auf dem Takt weitergeht
+pausz   lda e_bl
+        ora e_bl+1
+        bne +
+        lda paused              ; ohne Takt sofort
+        cmp #2
+        bne pz9
+        beq pz8
++       inc pzh
+        lda pzl
+        sec
+        sbc e_bl
+        tax
+        lda pzh
+        sbc e_bl+1
+        bcc pz9
+        sta pzh
+        stx pzl
+        lda paused
+        cmp #2
+        bne pz9
+pz8     lda #0
+        sta paused
+pz9     rts
 ; Segment Y von Balken X links und rechts in Farbe A
 ledz    pha
         tya
@@ -3014,7 +4657,7 @@ irqm    pha
         bcs +
         lda $dc0d
         jmp irqtx
-+       lda #122
++       lda #121
         sta $d012
         lda #<irq1
         sta $fffe
@@ -3022,16 +4665,23 @@ irqm    pha
         sta $ffff
         lsr $d019
         lda e_fl
-        and #16
+        and #50
         beq +
+        ldx hgf                 ; Puls, Tunnel: erst unter dem Text
+        and #16
+        beq ++
         lda #88                 ; naechster Farbstreifen
         ldx #1
         jsr strnext
         ldx strf
+++
+        lda e_tm                ; laufende Farben decken den Wechsel ganz ab
+        cmp #2
+        beq im0
 -       lda $d012               ; in Zeile 67 haelt der VIC die CPU an
         cmp #66
         bcc -
-        stx $d021
+im0     stx $d021
 +
         lda e_sm
         bne +
@@ -3046,8 +4696,13 @@ irqm    pha
         sta $d010
         lda #0
         sta $d01d
+        lda e_fl                ; hinter der Figur; im Tunnel davor
+        and #32
+        eor #32
+        beq +
         lda e_sm
-        sta $d01b               ; hinter der Figur
++       sta $d01b
+        lda e_sm
         ora j_hm
         sta $d015
         ldx #7
@@ -3070,7 +4725,10 @@ im1     txa
         cpx j_first
         bcs im1
 +       cli                     ; Farbstreifen duerfen jetzt dazwischen
-        inc spz
+        lda fplan
+        beq +
+        jmp im9
++       inc spz
         lda spz                 ; Kugel glitzert: zwei Formen im Wechsel
         and #8
         lsr
@@ -3128,6 +4786,7 @@ im2     lda spx,x
 im8     cli
 im9     jsr pend
         jsr tfarb
+        jsr ttakt
         jmp irqtx
 
 ; Farbstreifen: am Zeilenanfang die Hintergrundfarbe wechseln
@@ -3190,7 +4849,7 @@ str8    lda e_fl
         jmp strnext
 +       rts
 snt     !byte 0,89,105,0,137,153,169,0,201
-snl     !byte 0,104,122,0,152,168,186,0,216
+snl     !byte 0,104,121,0,152,168,185,0,216
 svl     !byte 0,<irqs,<irq1,0,<irqs,<irqs,<irq2,0,<irqt
 svh     !byte 0,>irqs,>irq1,0,>irqs,>irqs,>irq2,0,>irqt
 strn    !byte 0
@@ -3228,7 +4887,7 @@ vt2     !byte 0
 swreq   !byte 0                 ; Eintrag + 1, dessen Effekte jetzt gelten sollen
 szl     !byte 0
 szh     !byte 0
-szn     !fill 19,0
+szn     !fill 26,0
 szalt   !byte 0
 smax    !byte 0
 rfe     !byte 0
@@ -3256,11 +4915,89 @@ rfa     !byte 0
 zmsb    !byte 0                 ; obere x-Bits in der aktuellen Zone
 smsb    !byte 0                 ; Lichtpunkte: x, y, Form, Farbe, Tempo
 spz     !byte 0
-spx     !byte 40,130,220,10,170,90,240,66
-spy     !byte 160,86,150,190,144,128,96,75
-spp     !fill 7,(TXT & $3fff)/64+16
-        !byte (TXT & $3fff)/64+17
-spc     !byte 1,7,3,13,15,14,10,15
+spx     !fill 8,0
+spy     !fill 8,0
+spp     !fill 8,0
+spc     !fill 8,0
+fpv     !byte 43,44,45,46,95,127,159,191
+fslo    !byte 192,0,64,128,192,192,192,192
+fshi    !byte 202,203,203,203,215,223,231,239
+fgrau   !byte 11,12,15,1
+fwz     !byte 0
+fsn     !byte 0                 ; Formen, die noch geladen werden
+fpalt   !word 0
+ftime   !byte 0
+fhb     !byte 0                 ; Herzschlag 3-0
+fhc     !byte 0
+fbo     !byte 0                 ; Schub
+fgr     !byte 0
+fby2    !byte 0
+fax     !byte 0
+fah     !byte 0
+fay     !byte 0
+fbx     !byte 0
+fbh     !byte 0
+fby     !byte 0
+fyb1    !byte 0
+fyb2    !byte 0
+fyb3    !byte 0
+fmsb    !fill 3,0
+fua     !fill 8,0
+fub     !fill 8,0
+fsw     !fill 8,0
+sbx     !fill 8,0
+sby     !fill 8,0
+sbp     !fill 8,0
+fxl     !fill 8,0
+fyl     !fill 8,0
+fplan   !fill 8,0               ; Flugplan: Art, Form, Schalter, Formen, Adresse, Mitte
+fcol    !fill 8,0
+fxm     !fill 8,0
+fxh     !fill 8,0
+fym     !fill 8,0
+fvxl    !fill 8,0
+fvxm    !fill 8,0
+fvxh    !fill 8,0
+fvyl    !fill 8,0
+fvym    !fill 8,0
+foxl    !fill 8,0
+foxh    !fill 8,0
+foy     !fill 8,0
+bax     !byte 40,130,220,10,170,90,240,66
+bay     !byte 160,86,150,190,144,128,96,75
+bac     !byte 1,7,3,13,15,14,10,15
+rzc     !byte 0
+swnext  !byte 0                 ; naechster Eintrag + 1, wartet auf das Umschalten
+invan   !byte 0                 ; 32 = Figur wird ausgestanzt gezeichnet
+leer    !byte 0                 ; Loeschwert der Puffer: 0 oder 255
+fuell   !byte 0                 ; so viele Puffer noch ganz fuellen
+pend2   !byte 0
+umreq   !byte 0
+mtneu   !byte 0
+t_fu    !byte 0
+buz     !byte 0
+but     !byte 0
+tlauf   !byte 0                 ; 1 = Tunnel oder Moire laeuft
+tbusy   !byte 0
+tfaell  !byte 0
+fbusy   !byte 0
+fstart2 !byte 7                 ; 7 oder 6
+ftrig   !byte 0
+tzeit   !byte 0
+tz      !byte 0
+tzu     !byte 0
+tq      !word 0
+tptr    !word 0
+win1    !byte 0
+win2    !byte 0
+mcx1    !byte 0
+mcx2    !byte 0
+tun     !fill 19,0              ; Kopie des Datensatzes: 3 Karte, 7 Anfang, 9 Ende,
+                                ; 11 Schritt, 12 Bilder, 13 Art, 14 Richtung, 15 Moire-Tempo
+mox     !fill 40,0
+moy     !fill 25,0
+pzl     !byte 0
+pzh     !byte 0
 spv     !byte 2,1,3,2,1,2,1,0
 spf     !byte 1,7,3,13,1,14,10,15
 
@@ -3364,6 +5101,16 @@ e_vs    !word 0
 e_al    !byte 0
 e_xl    !word 0
 e_xh    !word 0
+e_yb    !byte 0
+e_et    !word 0
+e_lt    !word 0
+e_bl    !word 0
+e_ra    !byte 0
+e_rs    !byte 0
+e_rz    !byte 0
+e_mo    !word 0
+e_mb    !word 0
+e_tc    !word 0
 ;@JOINEND@
 ; ============================================================
 ;  Angaben zu Musik und Packung (von der App)
@@ -3381,6 +5128,12 @@ x_nb    !byte 0                 ; Steuerbytes je Schritt
 x_zp    !fill 64,0              ; benutzte Zeropage der Musik
 hch0    !fill 240,0             ; 16 Baeume zu 15 Knoten: Ziel bei Bit 0
 hch1    !fill 240,0             ; Ziel bei Bit 1, ab 240 = fertige Stufe
+x_dbl   !byte 0                 ; 0 = eine Figur, 1 = Mitte, 2 = doppelt, 3 = gespiegelt
+x_rev   !word 0                 ; Tabelle: Byte von links nach rechts gedreht
+x_mc    !byte 0                 ; Spiegelbild: erste und letzte Spalte
+x_mn    !byte 0
+x_ml    !fill 3,0               ; erste und letzte Zeile je Drittel, 255 = leer
+x_mh    !fill 3,255
 ;@EXTEND@
 ; ============================================================
 ;  Ab hier: Einstellungen und Bewegungsdaten (von der App)

@@ -191,8 +191,8 @@ $('hear').onclick = async () => { if (voice) return quiet(); const s = sid; if (
 
 // ---- Umrechnung ----
 const pick = n => document.querySelector('[name=' + n + ']:checked').value, plus = () => pick('d') === 'bonesp', kind = () => /^bones/.test(pick('d')) ? 'bones' : 'poly', box = () => pick('d') === 'box';
-function mode() { const p = kind() === 'poly'; document.querySelectorAll('.p').forEach(e => e.hidden = !p); document.querySelectorAll('.b').forEach(e => e.hidden = p); $('fal').hidden = box(); $('mode').textContent = box() ? '– ' + t('poly39') : p ? '– Low Poly' : plus() ? '– Bones+' : '– Bones'; }
-const opts = () => ({ kind: kind(), plus: plus(), np, sexes, sex: sexes[0], fast: box() ? 2 : +$('fa').value, theme: $('th').value, color, bigHead: $('hd').value === '1', level: $('lv').checked, flat: $('ff').checked, follow: $('fo').checked, mirror: $('mi').checked, size: +$('sz').value, up: +$('up').value, smooth: +$('sm').value });
+function mode() { const p = kind() === 'poly'; document.querySelectorAll('.p').forEach(e => e.hidden = !p); document.querySelectorAll('.b').forEach(e => e.hidden = p); $('fal').hidden = box(); $('dblr').hidden = np > 1; $('mode').textContent = box() ? '– ' + t('poly39') : p ? '– Low Poly' : plus() ? '– Bones+' : '– Bones'; }
+const opts = () => ({ kind: kind(), plus: plus(), np, sexes, sex: sexes[0], fast: box() ? 2 : +$('fa').value, theme: $('th').value, color, bigHead: $('hd').value === '1', level: $('lv').checked, flat: $('ff').checked, follow: $('fo').checked, mirror: $('mi').checked, size: +$('sz').value, up: +$('up').value, dbl: np === 1 ? $('dbl').value : '', smooth: +$('sm').value });
 let timer = 0, worker = null, job = null, next = false, jobId = 0, sentSig = '', waiters = [], calc = false;
 function rebuild() { clearTimeout(timer); timer = setTimeout(convert, 80); }
 const settle = () => { const w = waiters; waiters = []; w.forEach(f => f()); };
@@ -225,7 +225,7 @@ function result(r) {
 }
 for (const e of document.querySelectorAll('[name=d]')) e.onchange = () => { mode(); rebuild(); };
 for (const e of document.querySelectorAll('[name=sx]')) e.onchange = () => { sexes[per] = e.value; if (np === 1) sexes.fill(e.value); rebuild(); };
-for (const i of ['sm', 'sz', 'up', 'fo', 'mi', 'lv', 'ff', 'hd', 'fa']) $(i).onchange = rebuild;
+for (const i of ['sm', 'sz', 'up', 'fo', 'mi', 'lv', 'ff', 'hd', 'fa', 'dbl']) $(i).onchange = rebuild;
 $('th').onchange = () => { if (enc) Core.setLook(enc, opts()); };
 function info() {
   const rows = enc ? [[t('i_len'), de(enc.seconds, 1) + ' s'], [t('i_poses'), t('i_poses_v', { n: de(Core.PAL / enc.k, 1) })], [t('i_fps'), t('i_fps_v', { n: de(enc.fps, enc.fps < 10 ? 1 : 0) })], [t('i_size'), t('i_size_v', { n: de(enc.size / 1024, 1), p: Math.round(enc.bits.length / enc.stream.length * 100) })], [t('i_mem'), enc.bits.length > .97 * enc.room ? t('i_full') : t('i_mem_v', { t: short(enc.seconds * enc.room / enc.bits.length) })], [t('i_dev'), t('i_dev_v', { n: de(enc.rms, 2) })], ...($('lv').checked ? [[t('i_jumps'), String(trk.jumps)]] : [])]

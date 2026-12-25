@@ -2601,6 +2601,12 @@ x_nb    !byte 0                 ; control bytes per step
 x_zp    !fill 64,0              ; zero page used by the music
 hch0    !fill 240,0             ; 16 trees of 15 nodes: target for bit 0
 hch1    !fill 240,0             ; target for bit 1, 240 and up = finished level
+x_dbl   !byte 0                 ; 0 = one figure, 1 = centre, 2 = twice, 3 = mirrored
+x_rev   !word 0                 ; table: byte turned from left to right
+x_mc    !byte 0                 ; mirror image: first and last column
+x_mn    !byte 0
+x_ml    !fill 3,0               ; first and last line per third, 255 = empty
+x_mh    !fill 3,255
 ;@EXTEND@
 ; ============================================================
 ;  From here on: settings, model and motion data (from the app)

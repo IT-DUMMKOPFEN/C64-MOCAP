@@ -324,6 +324,8 @@ rast2   cmp $d012
         inx
         stx back
         jsr sidstart
+        jsr eich
+        jsr wsuch
         jsr jinit
         jsr rewind
         ; vectors in RAM (last character, never painted)
@@ -404,7 +406,7 @@ main
         lda #$80
         sta toflo+2
 
-        jsr clearbuf
+        jsr vorher
         ldx cfg_np
         dex
         stx pn
@@ -487,8 +489,7 @@ prof3   ; --- switch over ---
         lda back
         eor #1
         sta back
-        lda #1
-        sta flipreq
+        jsr umsch
 -       lda flipreq
         bne -
 frames_done
@@ -516,7 +517,7 @@ rewind  dec jrep                ; this motion once more?
         lda j_ord,x
         sta jclip
         inx                     ; effects of this entry from the next frame on
-        stx swreq
+        stx swnext
 jagain  ldx jinst               ; length of the transition from the table
         inx
         cpx e_mn
@@ -709,6 +710,7 @@ cljnt   lda jph,x
 ++      ldy jpy,x
         lda #0
         sta jph,x
+        lda leer
         !for .n, 0, 6 {
         sta (p0),y
         sta (p1),y
@@ -763,7 +765,7 @@ sm2_0   sbc segs,x              ; number of lines 1-64
         sta vec
 sm3_1   ldy sege,x
         dey
-        lda #0
+        lda leer
         jmp (vec)
 clrts   rts
 !align 255,0
@@ -1142,6 +1144,7 @@ jtabf   !word fnr0,fnr1,fnr2,fnr3,fnr4,fnr5,fnr6,fnr7
         !word fnl0,fnl1,fnl2,fnl3,fnl4,fnl5,fnl6,fnl7
         !word fwr0,fwr1,fwr2,fwr3,fwr4,fwr5,fwr6,fwr7
         !word fwl0,fwl1,fwl2,fwl3,fwl4,fwl5,fwl6,fwl7
+WVON
 nr0     +st 0,0,0,jtab
 nr1     +st 0,0,1,jtab
 nr2     +st 0,0,2,jtab
@@ -1261,6 +1264,7 @@ shrec   ldy yc
 
 ; A = mask up to the current bit
 flush   and lmask
+inv1    eor #0
         sta m
         ldy yc
         lda flag,y
@@ -1433,6 +1437,7 @@ joint   ldx i
         !if .r < 6 { iny }
         }
         lda jr+3*JS,x           ; does the dot reach the next byte?
+inv2    eor #0
         bne +
         rts
 +       !for .r, 6, 0 {
@@ -1478,6 +1483,7 @@ jslow   lda #7
         }
         
 }
+WBIS
 jl      +jrow $38,$00,0
         +jrow $7c,$38,0
         +jrow $fe,$7c,0
@@ -1560,6 +1566,16 @@ irq0    pha
         lda $dc0d
         jmp irq0x
 +
+        lda umreq               ; switch frame, colours and effects at the same time
+        beq +
+        lda swnext
+        sta swreq
+        lda #1
+        sta flipreq
+        lda #0
+        sta swnext
+        sta umreq
++
         lda shown
         eor flipreq
         sta shown
@@ -1598,7 +1614,10 @@ irq0    pha
         sta ntscc
         beq ++
 +       lda paused
-        bne ++
+        beq +
+        jsr pausz
+        jmp ++
++
         lda warte               ; the first motion starts on the beat
         beq +
         dec warte
@@ -1615,14 +1634,19 @@ irq0    pha
         bne fdone
         inc firel
 
-        lda paused
-        eor #1
+        lda paused              ; 0 = running, 1 = pause, 2 = about to go on
+        beq +
+        eor #3
         sta paused
+        jmp fdone
++       inc paused
 
         jmp fdone
 nofire  lda #0
         sta firel
 fdone   jsr takt
+        lda #1                  ; there is room for the music here
+        sta sidhier
         jsr sidslot
 
 irq0x   pla
@@ -1656,14 +1680,17 @@ nmi     rti
         tax
         lda .tab,x
 !if .wait > 0 {
-        ldx schnell             ; normal CPU: the line has just finished here
-        beq +
-        ldx #.wait              ; fast CPU: wait until it has finished
+        ldx schnell
+        bne +
+        ldx #.wait-1            ; normal CPU: at the end of the line, exact to the cycle
+        jsr genau
+        jmp ++
++       ldx #.wait              ; fast CPU: wait until the line is finished
 -       cpx $d012
         bcs -
-+
 }
         sta $d018
+++
 !if .wait = 122 {
         lda sc3
 spl1    sta $d021
@@ -1682,6 +1709,8 @@ spl2    sta $d021
         lsr $d019
 !if .wait = 122 {
         jsr str4
+        lda #1
+        jsr flugy
         cli
         jsr lauf
         jsr leds
@@ -1689,8 +1718,15 @@ spl2    sta $d021
 }
 !if .wait = 186 {
         jsr str8
+        lda #2
+        jsr flugy
         cli
         jsr bfarb
+        tya
+        pha
+        jsr fliegen
+        pla
+        tay
         sei
 }
 !if .wait = 0 { jsr oben }
@@ -1702,7 +1738,7 @@ spl2    sta $d021
         pla
         rti
 }
-irq1    +split d018b, irq2, 186, 122
+irq1    +split d018b, irq2, 185, 122
 irq2    +split d018c, irqt, 216, 186
 irq3    +split d018a, irqm, 64, 0          ; upper border: another chance
 
@@ -1790,6 +1826,16 @@ fremd   pha
 
 sidslot lda x_rate
         beq sidrts
+        cmp #64                 ; once per frame: only play in interrupt 254,
+        bne +                   ; then the music does not disturb the others
+        lda sidhier
+        beq sidrts
+        lda #0
+        sta sidhier
+        lda #192
+        sta sidacc
+        lda x_rate
++
         ldx ntsc                ; NTSC: skip every 6th frame
         beq +
         ldx ntscc
@@ -1844,6 +1890,7 @@ sidswap ldx x_nzp
         dex
         bne -
 +       rts
+sidhier !byte 0
 sidacc  !byte 192               ; first call in the very first frame
 bitb    !byte $80               ; current byte of the bit stream
 hsy     !byte 0
@@ -1891,20 +1938,7 @@ jinit   lda #255
         sta sct+1
         lda j_txt+1
         sta sct+2
-        ; light spot and mirror ball (shapes from the app)
-        lda e_sm
-        beq +
-        lda e_sp
-        sta p0
-        lda e_sp+1
-        sta p0+1
-        ldy #191
--       lda (p0),y
-        sta TXT+$400,y
-        dey
-        cpy #255
-        bne -
-+       ; scroller: 8 empty sprites (with running colours: completely filled)
+        ; scroller: 8 empty sprites (with running colours: completely filled)
         lda e_bi
         sta gxor+1
         lda j_bo
@@ -2280,14 +2314,26 @@ irqt    pha
         sta $d01d
         sta $d015
         lda e_fl
-        and #16
+        and #50
         beq irqt2
--       lda $d012               ; dark again behind the scroller
-        cmp #235
-        bcc -
-        lda hgf
-        sta $d021
-irqt2   jsr regen
+        lda #234                ; dark again behind the scroller
+        sta $d012
+        lda #<irqu
+        sta $fffe
+        lda #>irqu
+        sta $ffff
+irqt2   lda tlauf               ; tunnel and moire do their own colouring
+        beq +
+        lda j_bo
+        bne irqtx
+        lda #251                ; without a scroller the picture reaches down to line 250
+        sta $d012
+        lda #<irqu
+        sta $fffe
+        lda #>irqu
+        sta $ffff
+        jmp irqtx
++       jsr regen
 irqtx   pla
         sta $01
         pla
@@ -2296,6 +2342,35 @@ irqtx   pla
         tax
         pla
         rti
+; line 234/235: background below the figure black again, paint the tunnel
+irqu    pha
+        txa
+        pha
+        tya
+        pha
+        lda $01
+        pha
+        lda #$35
+        sta $01
+        lda $d019
+        lsr
+        bcs +
+        lda $dc0d
+        jmp iux
++       lda #254
+        sta $d012
+        lda #<irq0
+        sta $fffe
+        lda #>irq0
+        sta $ffff
+        lsr $d019
+-       lda $d012
+        cmp #235
+        bcc -
+        lda #0
+        sta $d021
+        jsr tmalen
+iux     jmp irqtx
 unten   txa
         asl
         tay
@@ -2357,8 +2432,14 @@ er2     lda e_tm                ; running colours: text rows solid
         bne er5
         cpx #23
         bcs er3
-er5     lda e_al                ; colour stripes: one black line next to each text
-        and #16                 ; hides the colour change in the middle of the line
+er5     cpx #24                 ; there is no figure below the scroller
+        bne +
+        lda j_bo
+        beq er4
+        lda #0
+        jmp er6
++       lda e_al                ; stripes, pulse: one black line each next to the
+        and #50                 ; hides the colour change in the middle of the line
         beq er4
         cpx #1
         bne +
@@ -2393,7 +2474,9 @@ er6     ldy #39
 er4     lda cfg_color
         sta rowc,x
         dec tmp
-        bpl er1
+        bmi +
+        jmp er1
++
         lda e_tp
         sta tt1+1
         lda e_tp+1
@@ -2418,14 +2501,40 @@ er4     lda cfg_color
         sta bcol
         lda e_sm
         sta smax
+        lda #0
+        sta e_sm
+        lda e_yb                ; limits at which objects become small
+        sec
+        sbc #5
+        sta fyb1
+        sbc #5
+        sta fyb2
+        sbc #7
+        sta fyb3
+        lda e_et
+        sta flt2+1
+        lda e_et+1
+        sta flt2+2
+        lda e_lt
+        sta flt1+1
+        lda e_lt+1
+        sta flt1+2
         lda e_xl
         sta sx1+1
+        sta bu1+1
+        sta bu3+1
         lda e_xl+1
         sta sx1+2
+        sta bu1+2
+        sta bu3+2
         lda e_xh
         sta sx2+1
+        sta bu2+1
+        sta bu4+1
         lda e_xh+1
         sta sx2+2
+        sta bu2+2
+        sta bu4+2
         lda e_vs                ; copy of the SID registers 4 to 6
         clc
         adc #4
@@ -2604,7 +2713,6 @@ tfx     rts
 ; beat: fixed tempo or attack of the third voice, then the background
 takt    jsr szene
         lda e_al
-        and #27
         bne +
         rts
 +       tya
@@ -2674,8 +2782,11 @@ tk3     lda e_fl
 tk4     lda schnell
         beq +
         jsr farb
-+       lda hgf
-        sta $d021
++       lda hgf                 ; it stays dark behind the top text
+        ldx j_tn
+        beq +
+        lda #0
++       sta $d021
         lda e_fl                ; colour stripes: move the gradient on
         and #16
         bne +
@@ -2703,8 +2814,11 @@ tk4     lda schnell
         sta str1+2
         ldx #9                  ; colours of the 10 stripes, e_gm sets the direction
 -       ldy e_gm,x
+        lda #0
+        cpy #255                ; this stripe stays black
+        beq +
 str1    lda $ffff,y
-        sta strf,x
++       sta strf,x
         dex
         bpl -
         lda strf+3
@@ -2916,7 +3030,7 @@ sz0     lda sz1+1
         sta szl
         lda sz1+2
         sta szh
-        ldy #18
+        ldy #25
 sz1     lda $ffff,y
         sta szn,y
         dey
@@ -2925,10 +3039,15 @@ sz1     lda $ffff,y
         sta szalt
         lda szn
         sta e_fl
-        and #4                  ; mirror ball
+        and #4                  ; flying objects
         beq +
-        lda smax
+        lda szn+24
+        ldy szn+25
+        jsr fstart
+        jmp ++
 +       sta e_sm
+        sta fpalt+1             ; load again later
+++
         lda szn+1               ; figure
         sta e_fn
         lda szn+2
@@ -2978,11 +3097,20 @@ sz1     lda $ffff,y
         lda e_fl
         and #8
         bne szx
-        lda szalt
-        and #8
-        beq szx
-        lda e_r1                ; figure back to its colour row by row
+        lda szn+19              ; colour of the figure
+        sta cfg_color
+        lda e_fl                ; tunnel, moire: it comes from $D021
+        and #32
+        beq +
+        lda cfg_color
+        sta hgf
++
+        lda e_fl                ; recolour row by row, except in the tunnel
+        and #32
+        bne +
+        lda e_r1
         sta rfe
++
 szx     rts
 ; Rainbow is off: reset two rows of the figure per frame
 regweg  lda rfe
@@ -3011,6 +3139,1302 @@ rwx     rts
 rw3     lda #0
         sta rfe
         rts
+; ============================================================
+;  Flying objects: pixel stars, stars, hearts, floppy disks
+;  Each of the up to 8 sprites carries one object and, where there is room,
+;  a second one further down in the same frame. They are switched in the
+;  interrupts 122 and 186, when the upper one has been drawn.
+; ============================================================
+; Switch the character set at the end of line X+1, A = value. Sprites
+; stop the CPU for varying times, so CIA 2, timer A, counts along with
+; the raster lines and tells how many cycles are still missing.
+GN = 32
+GK = 3
+!if (* & 255) > 160 { !align 255,0 }
+genau   sta gzw+1
+-       cpx $d012
+        bcs -
+gzc      lda #255                ; set by eich
+        sec
+        sbc $dd04
+        cmp #GN+2
+        bcs gzw                  ; already too late
+        sta gzj+1
+        sec
+gzj      bcs gzs                  ; each byte further to the front takes one cycle more
+gzs      !fill GN,$c9
+        !byte $c5,$ea
+gzw      lda #0
+gzr     sta $d018
+        rts
+!if >gzs != >(gzs+GN+2) { !error "genau: Seitengrenze" }
+; Once at the start: start the timer so that it is near 0 at the end of a line
+eich    lda #$35
+        sta $01
+        lda #62                 ; one line: PAL 63, NTSC 65 cycles
+        ldx ntsc
+        beq +
+        lda #64
++       sta $dd04
+        lda #0
+        sta $dd05
+        lda #60
+        sta gver
+ei1     lda #$11
+        sta $dd0e
+ei2     lda $d012               ; in the border, nothing disturbs there
+        cmp #251
+        bne ei2
+        lda #0
+        sta gmax
+        lda #255
+        sta gmin
+        ldy #40
+        ldx #$ff
+ei3     lda $d012               ; look for the change of line, the earliest one counts
+-       cmp $cf13,x
+        beq -
+        lda $dd04
+        cmp gmax
+        bcc +
+        sta gmax
++       cmp gmin
+        bcs +
+        sta gmin
++       dey
+        bne ei3
+        lda gmax
+        sec
+        sbc gmin
+        cmp #14
+        bcs ei4
+        lda gmax
+        cmp #50
+        bcc ei4
+        cmp #62
+        bcs ei4
+        clc
+        adc #GK
+        sta gzc+1
+ei5     lda #$34
+        sta $01
+        rts
+ei4     ldx gver                ; does not fit: start again later
+-       dex
+        bne -
+        dec gver
+        bne ei1
+        beq ei5
+gver    !byte 0
+gmax    !byte 0
+gmin    !byte 0
+
+; switch on the second object, A = zone 1 or 2
+flugy   sta fwz
+        tya
+        pha
+        jsr flugs
+        pla
+        tay
+        rts
+flugs
+        lda e_sm
+        beq fl9
+        lda fplan+2
+        and #2
+        beq fl9
+        ldx #7
+fl1     lda fsw,x
+        cmp fwz
+        bne fl2
+        txa
+        asl
+        tay
+        lda sbx,x
+        sta $d000,y
+        lda sby,x
+        sta $d001,y
+        lda sbp,x
+        sta SCREEN+$3f8,x
+fl2     dex
+        bmi fl3
+        cpx j_first
+        bcs fl1
+fl3     ldx fwz
+        lda fmsb,x
+        sta zmsb
+        ora t_km
+        sta $d010
+fl9     rts
+
+; Never twice at once
+fliegen lda trig                ; remember the beat
+        beq +
+        sta ftrig
++       lda fbusy
+        bne flg9
+        inc fbusy
+        jsr flieg
+        lda #0
+        sta fbusy
+flg9    rts
+; prepare the next frame: load or move
+flieg   lda e_fl
+        and #4
+        beq fl9
+        lda fsn
+        beq fg1
+        jmp flade
+fg1     lda fplan
+        beq fl9                 ; mirror ball: see irqm
+        inc ftime
+        lda ftrig               ; beat: big hearts, stars get a push
+        beq +
+        lda #3
+        sta fhb
+        sta fhc
+        lda #8
+        sta fbo
+        lda #0
+        sta ftrig
+        beq ++
++       lda fhb
+        beq ++
+        dec fhc
+        bne ++
+        lda #3
+        sta fhc
+        dec fhb
+++      jsr fbeweg
+        lda fplan+2
+        and #4
+        beq fg2
+        lda fbo
+        beq fg2
+        dec fbo
+        jsr fbeweg              ; double step
+fg2     ldx fstart2             ; only every other sprite per frame
+fg3     jsr fort
+        dex
+        dex
+        bmi fg4
+        cpx j_first
+        bcs fg3
+fg4     lda fstart2
+        eor #1
+        sta fstart2
+        lda #0                  ; high x bits of the three zones
+        sta fmsb
+        sta fmsb+1
+        sta fmsb+2
+        ldx #7
+fg5     lda fua,x               ; upper object
+        lsr
+        rol fmsb
+        ldy fsw,x
+        cpy #1
+        beq +
+        lda fua,x
+        jmp ++
++       lda fub,x
+++      lsr
+        rol fmsb+1
+        lda fua,x
+        cpy #0
+        beq +
+        lda fub,x
++       lsr
+        rol fmsb+2
+        dex
+        bpl fg5
+        lda fmsb
+        sta smsb
+        lda fsn                 ; did a new flight plan just arrive?
+        bne +
+        lda e_fl                ; or an entry without objects?
+        and #4
+        beq +
+        lda smax
+        sta e_sm
++       rts
+
+; move all objects one step
+fbeweg  ldx fstart2
+fb1     lda fplan
+        cmp #2
+        beq fb5
+        lda fxl,x               ; straight on: x = 0-367, 24 bits
+        clc
+        adc fvxl,x
+        sta fxl,x
+        lda fxm,x
+        adc fvxm,x
+        sta fxm,x
+        lda fxh,x
+        adc fvxh,x
+        sta fxh,x
+        bpl fb2
+        lda fxm,x               ; out on the left: + 368
+        clc
+        adc #112
+        sta fxm,x
+        lda fxh,x
+        adc #1
+        sta fxh,x
+        jmp fb3
+fb2     beq fb3
+        lda fxm,x
+        cmp #112
+        bcc fb3
+        sbc #112                ; out on the right: - 368
+        sta fxm,x
+        lda #0
+        sta fxh,x
+fb3     lda fyl,x               ; y = 46-233
+        clc
+        adc fvyl,x
+        sta fyl,x
+        lda fym,x
+        adc fvym,x
+        cmp #46
+        bcs +
+        adc #188
+        bne ++
++       cmp #234
+        bcc ++
+        sbc #188
+++      sta fym,x
+fb4     dex
+        dex
+        bmi fb9
+        cpx j_first
+        bcs fb1
+fb9     rts
+fb5     lda fyl,x               ; out of the centre or into it: fym = angle
+        clc
+        adc fvyl,x
+        sta fyl,x
+        lda fym,x
+        adc fvym,x
+        sta fym,x
+        lda fxl,x               ; fxm = logarithm of the distance
+        clc
+        adc fvxl,x
+        sta fxl,x
+        lda fxm,x
+        adc fvxm,x
+        sta fxm,x
+        lda fplan+2
+        and #8
+        bne fb6
+        bcc fb4                 ; outwards: completely out, start again in the centre
+        jsr fneu
+        jmp fb4
+fb6     lda fxm,x               ; inwards: arrived, start again at the edge
+        cmp #24
+        bcs fb4
+        jsr fneu
+        jmp fb4
+; new start, 137 degrees further on
+fneu    ldy #0
+        lda fplan+2
+        and #8
+        beq +
+        ldy #255
++       tya
+        sta fxm,x
+        lda fym,x
+        clc
+        adc #97
+        sta fym,x
+        rts
+
+; object X: position, size, shape and colour
+fort    lda #255
+        sta fby
+        lda fplan
+        cmp #2
+        beq fo5
+        lda fxm,x
+        sta fax
+        lda fxh,x
+        sta fah
+        lda fym,x
+        sta fay
+        lda fplan+2
+        and #2
+        bne +
+        jmp fo9
++       lda fax                 ; second object: fixed distance
+        clc
+        adc foxl,x
+        sta fbx
+        lda fah
+        adc foxh,x
+        sta fbh
+        beq +
+        cmp #2
+        bcs ++
+        lda fbx
+        cmp #112
+        bcc +
+++      lda fbx
+        sec
+        sbc #112
+        sta fbx
+        lda fbh
+        sbc #1
+        sta fbh
++       lda fay
+        clc
+        adc foy,x
+        bcs +
+        cmp #234
+        bcc ++
++       sec
+        sbc #188
+++      sta fby
+        jmp fo9
+; orbit: x = centre + r * cos, calculated with logarithms
+fo5     lda fym,x
+        jsr fcos
+        sta fay                 ; |dx|
+        bcs +
+        lda #172
+        adc fay
+        sta fax
+        lda #0
+        adc #0
+        sta fah
+        jmp ++
++       lda #172
+        sbc fay
+        sta fax
+        lda #0
+        sta fah
+        bcs ++
+        lda #255
+        sta fah
+++      lda fym,x
+        sec
+        sbc #64
+        jsr fcos
+        sta fay                 ; |dy|
+        bcs +
+        lda fplan+6
+        adc fay
+        bcc fo6
+        lda #255
+        bne fo6
++       lda fplan+6
+        sbc fay
+        bcs fo6
+        lda #255
+fo6     sta fay
+        lda fah
+        bmi fo7
+        beq +
+        lda fax
+        cmp #88                 ; out on the right
+        bcs fo7
++       lda fay
+        cmp #78
+        bcc fo7
+        cmp e_yb
+        bcc fo8
+fo7     lda #255                ; not visible
+        sta fay
+        lda fplan+2
+        and #8
+        bne fo9
+        jsr fneu
+        jmp fo9
+fo8     lda fplan+2
+        and #2
+        beq fo9
+        lda #88                 ; second object: on the opposite side
+        sec
+        sbc fax
+        sta fbx
+        lda #1
+        sbc fah
+        sta fbh
+        lda fplan+6
+        asl
+        sec
+        sbc fay
+        sta fby
+; check the limits, then sort into upper and lower
+fo9     lda fay
+        jsr fgrenz
+        sta fay
+        lda fby
+        jsr fgrenz
+        sta fby
+        cmp fay
+        bcs +
+        ldy fay                 ; swap
+        sta fay
+        sty fby
+        lda fax
+        ldy fbx
+        sty fax
+        sta fbx
+        lda fah
+        ldy fbh
+        sty fah
+        sta fbh
++       ldy #0
+        lda fby
+        cmp #255
+        beq fo11
+        lda fay
+        cmp #103
+        bcs +
+        lda fby
+        cmp #140
+        bcc +
+        iny
+        bne fo11
++       lda fay
+        cmp #165
+        bcs fo11
+        lda fby
+        cmp #200
+        bcc fo11
+        ldy #2
+fo11    tya
+        sta fsw,x
+        lda fax
+        sta spx,x
+        lda fah
+        sta fua,x
+        lda fay
+        sta spy,x
+        jsr fform
+        sta spp,x
+        lda fsw,x
+        beq fo12
+        lda fbx
+        sta sbx,x
+        lda fbh
+        sta fub,x
+        lda fby
+        sta sby,x
+        jsr fform
+        sta sbp,x
+fo12    lda fcol,x              ; colour
+        ldy fplan+1
+        beq fo14
+        dey
+        bne +
+        ldy fhb                 ; hearts light up on the beat
+        cpy #2
+        bcc fo14
+        lda #10
+        bne fo14
++       ldy fplan
+        cpy #2
+        bne fo14
+        ldy fgr                 ; pixel stars: darker in the centre
+        lda fgrau,y
+fo14    sta spc,x
+        rts
+fgrenz  cmp #78
+        bcc +
+        cmp e_yb
+        bcc ++
++       lda #255
+++      rts
+; shape for height A: size 0-3, then the matching image
+fform   tay
+        lda fplan
+        cmp #2
+        beq ff2
+        lda fplan+2
+        and #1
+        beq ff1
+        lda #0                  ; small at the upper and lower edge
+        cpy #82
+        bcc ff3
+        cpy fyb1
+        bcs ff3
+        lda #1
+        cpy #87
+        bcc ff3
+        cpy fyb2
+        bcs ff3
+        lda #2
+        cpy #94
+        bcc ff3
+        cpy fyb3
+        bcs ff3
+ff1     lda #3
+        bne ff3
+ff2     lda fxm,x               ; the further from the centre, the bigger
+        rol
+        rol
+        rol
+        and #3
+ff3     sta fgr
+        cmp #2
+        bcs +
+        eor #7                  ; 1 -> 6, 0 -> 7
+        tay
+        lda fpv,y
+        rts
++       ldy fplan+1
+        bne +
+        lda ftime               ; rotate
+        lsr
+        lsr
+        stx fby2
+        clc
+        adc fby2
+        jmp ff4
++       dey
+        bne +
+        lda fhb                 ; on the beat
+        ldy fgr
+        cpy #3
+        beq ff4
+        lsr
+        jmp ff4
++       txa                     ; fixed shape per sprite
+ff4     ldy fgr
+        cpy #3
+        beq +
+        and #1
+        ora #4
+        bne ++
++       and #3
+++      tay
+        lda fpv,y
+        rts
+; A = angle: A = r * |cos|, carry = negative
+fcos    pha
+        tay
+        sec
+        lda fxm,x
+flt1    sbc $ffff,y
+        bcs +
+        lda #0
++       tay
+        pla
+        clc
+        adc #64
+        asl                     ; angle 64-191: negative
+flt2    lda $ffff,y
+        rts
+
+; copy one shape per frame into its sprite
+flade   ldy fsn
+        dey
+        lda fslo,y
+        sta fd2+1
+        lda fshi,y
+        sta fd2+2
+        tya                     ; source = shapes + 64 * number
+        ldx #0
+        stx fd1+2
+        asl
+        asl
+        asl
+        asl
+        rol fd1+2
+        asl
+        rol fd1+2
+        asl
+        rol fd1+2
+        clc
+        adc fplan+4
+        sta fd1+1
+        lda fd1+2
+        adc fplan+5
+        sta fd1+2
+        lda $01
+        pha
+        lda #$34                ; four shapes are inside the picture buffer
+        sta $01
+        ldy #63
+fd1     lda $ffff,y
+fd2     sta $ffff,y
+        dey
+        bpl fd1
+        pla
+        sta $01
+        dec fsn
+        bne +
+        lda fplan
+        bne +
+        lda smax                ; mirror ball: show at once
+        sta e_sm
++       rts
+; new flight plan at A/Y: fetch the tables, load the shapes
+fstart  cmp fpalt
+        bne +
+        cpy fpalt+1
+        beq fs9                 ; the same one: just fly on
++       sta fpalt
+        sty fpalt+1
+        sta fs1+1
+        sty fs1+2
+        ldy #103
+fs1     lda $ffff,y
+        sta fplan,y
+        dey
+        bpl fs1
+        lda #0
+        sta e_sm
+        ldx #7
+-       lda #255                ; not visible yet
+        sta spy,x
+        lda #0
+        sta fxl,x
+        sta fyl,x
+        sta fsw,x
+        dex
+        bpl -
+        lda fplan+3
+        sta fsn
+        lda fplan
+        bne fs9
+        ldx #7                  ; mirror ball: start positions
+-       lda bax,x
+        sta spx,x
+        lda bay,x
+        sta spy,x
+        lda bac,x
+        sta spc,x
+        ldy #0
+        cpx #7
+        bne +
+        iny
++       lda fpv,y
+        sta spp,x
+        dex
+        bpl -
+        lda #0
+        sta smsb
+fs9     rts
+
+; ============================================================
+;  Colour tunnel and moire rings behind the figure
+;  (after TUNNEL.ASM: the animation only happens in the colour RAM)
+;
+;  For this the figure is drawn cut out: the background consists of
+;  set pixels and takes its colour from the colour RAM, the figure of
+;  cleared pixels and takes its colour from $D021.
+;    tunnel:  colour = gradient[pointer + depth of the cell]
+;    moire:   the same, but only on the rings, black elsewhere
+; ============================================================
+; Switch the drawing instructions: ORA (set) <-> AND (cut out). The places
+; are found once at the start by wsuch: LDA (zp),y / ORA ... / STA (zp),y
+wende   lda leer
+        eor #255
+        sta leer
+        sta inv1+1
+        sta inv2+1
+        ldx #111                ; masks of the joint dots
+-       lda jl,x
+        eor #255
+        sta jl,x
+        dex
+        bpl -
+        ldx wn
+we1     dex
+        lda wlo,x
+        sta p1
+        lda whi,x
+        sta p1+1
+        ldy #0
+        lda (p1),y
+        eor #$20                ; ORA $09/$05/$1D <-> AND $29/$25/$3D
+        sta (p1),y
+        and #$0f
+        cmp #$09
+        bne +
+        iny
+        lda (p1),y              ; the mask is inside the instruction
+        eor #255
+        sta (p1),y
++       cpx #0
+        bne we1
+        rts
+wsuch   lda #<WVON
+        sta p1
+        lda #>WVON
+        sta p1+1
+        ldx #0
+ws1     ldy #0
+        lda (p1),y
+        cmp #$b1
+        bne ws3
+        ldy #2
+        lda (p1),y
+        ldy #4
+        cmp #$05
+        beq ws2
+        cmp #$09
+        beq ws2
+        cmp #$1d
+        bne ws3
+        iny
+ws2     lda (p1),y
+        cmp #$91
+        bne ws3
+        lda p1
+        clc
+        adc #2
+        sta wlo,x
+        lda p1+1
+        adc #0
+        sta whi,x
+        inx
+ws3     inc p1
+        bne +
+        inc p1+1
++       lda p1
+        cmp #<WBIS
+        lda p1+1
+        sbc #>WBIS
+        bcc ws1
+        stx wn
+        rts
+wn      !byte 0
+wlo     !fill 180,0
+whi     !fill 180,0
+; Before drawing: has a new entry begun, switch the buffers over
+vorher  lda swnext
+        beq vo5
+        ldx jpos                ; p0 = record of the entry
+bu1     lda $ffff,x
+        sta p0
+bu2     lda $ffff,x
+        sta p0+1
+        ldy #22
+        lda (p0),y
+        sta buz
+        ldy #0
+        lda (p0),y
+        and #32
+        sta but
+        lda but
+        cmp invan
+        bne vo2
+        lda but                 ; tunnel after tunnel: only set it up again
+        beq +
+        jsr tunan
++       lda swnext              ; effects right in the next frame
+        sta swreq
+        lda #0
+        sta swnext
+        beq vo5
+vo2     sta invan               ; switch the drawing over, refill both buffers
+        jsr wende
+        lda #2
+        sta fuell
+        sta pend2
+vo5     lda fuell
+        beq vo9
+        dec fuell
+        jsr fuelle
+vo9     jmp clearbuf
+
+; Fill the whole buffer with the clear value, columns 1 to 30
+fuelle  ldy back
+        ldx sgbj,y
+        lda #3
+        sta t_fu
+fu1     txa
+        sta fu3+2
+        clc
+        adc #1
+        !for .n, 0, 5 {
+        sta fu2+2+3*.n
+        adc #1
+        }
+        sta fu4+2
+        dec fu4+2
+        lda leer
+        ldx #0
+fu2     !for .n, 0, 5 { sta $ff00,x }
+        dex
+        bne fu2
+        ldx #$c0
+fu3     sta $ff3f,x
+fu4     sta $feff,x
+        dex
+        bne fu3
+        lda fu3+2
+        clc
+        adc #8
+        tax
+        dec t_fu
+        bne fu1
+        ldy back                ; nothing left to clear
+        lda #0
+        sta segcnt,y
+        ldx jbase,y
+        ldy #3*NJ
+        lda #0
+-       sta jph,x
+        inx
+        dey
+        bne -
+        rts
+sgbj    !byte $d0,$e8
+
+; Show the finished frame. When changing from or to tunnel and moire,
+; frame, background colour and colour RAM have to switch exactly together
+umsch   lda pend2
+        bne um1
+        lda #1
+        sta flipreq
+        lda mtneu
+        beq um0
+-       lda flipreq
+        bne -
+        jmp um4
+um0     rts
+um1     lda #0
+        sta pend2
+        sta tlauf
+        lda invan
+        beq +
+        jsr tunan               ; paint all colours once in advance
++
+-       lda flipreq
+        bne -
+        lda #1                  ; interrupt 254 switches everything at the same time
+        sta umreq
+-       lda umreq
+        bne -
+-       lda flipreq
+        bne -
+        lda leer                ; character for the edge: 0 empty, 1 solid
+        and #1
+        sta rzc
+        jsr rand
+        lda invan
+        bne um4
+        jsr fneu2
+um4     lda #0
+        sta mtneu
+        rts
+
+; Fill the edge beside the figure with character rzc
+rand    ldx e_ra
+ra1     jsr zeiger
+        lda rzc
+        ldy #4
+-       sta (p0),y
+        dey
+        bpl -
+        ldy #39
+-       sta (p0),y
+        dey
+        cpy #34
+        bne -
+        cpx #0
+        bne +
+-       sta (p0),y              ; row 0 lies completely above the figure
+        dey
+        bpl -
++       inx
+        cpx e_rz
+        bcc ra1
+        rts
+; Colour RAM of the figure in one colour again
+fneu2   ldx e_ra
+fn1     lda zlo,x
+        sta fn2+1
+        lda zhi,x
+        sta fn2+2
+        lda #$35
+        sta $01
+        lda cfg_color
+        ldy #34
+fn2     sta $ffff,y
+        dey
+        cpy #4
+        bne fn2
+        lda #$34
+        sta $01
+        inx
+        cpx e_rz
+        bcc fn1
+        rts
+
+; Set up tunnel or moire from the record p0 of entry jpos
+tunan   lda #0
+        sta tlauf
+-       lda tbusy               ; a pass that is running ends first
+        bne -
+        ldx jpos
+bu3     lda $ffff,x
+        sta p0
+bu4     lda $ffff,x
+        sta p0+1
+        ldy #18
+-       lda (p0),y
+        sta tun,y
+        dey
+        cpy #2
+        bne -
+        jsr tadr
+        lda tun+7               ; pointer to the start of the gradient
+        sta tptr
+        lda tun+8
+        sta tptr+1
+        lda #0
+        sta win1
+        sta win2
+        lda #1
+        sta tzeit
+        lda #$35
+        sta $01
+        lda tun+13
+        beq +
+        jsr tunnel
+        jsr moire
+        jsr mofarb
+        jsr tschub
+        jsr tunnel
+        jsr moire
+        jmp ++
++       jsr tunnel
+++      lda #$34
+        sta $01
+        lda #1
+        sta tlauf
+        rts
+
+; In interrupt 64: is it time for the next step? The tunnel is faster
+; than the beam and therefore only paints below the picture (tmalen in irqu),
+; moire is slower and follows it right from here
+ttakt   lda tlauf
+        beq ttx
+        dec tzeit
+        bne ttx
+        lda tun+12
+        sta tzeit
+        lda tbusy               ; not finished yet: ask again in the next frame
+        beq +
+        lda #1
+        sta tzeit
+        rts
++       lda #1
+        sta tfaell
+        lda tun+13
+        beq ttx
+        lda schnell
+        bne ttx
+-       lda $d012               ; the beam must have left the first row
+        cmp #75
+        bcc -
+tmalen  lda tfaell
+        beq ttx
+        lda tlauf
+        beq ttx
+        lda #0
+        sta tfaell
+        inc tbusy
+        cli
+        lda tun+13
+        beq +
+        jsr mofarb              ; show it, then calculate the next one
+        jsr tschub
+        jsr tunnel
+        jsr moire
+        jmp ++
++       jsr tschub
+        jsr tunnel
+tfertig
+++      sei
+        lda #0
+        sta tbusy
+ttx     rts
+; Pointer tun+11 forwards or backwards, wraps around at the end
+tschub  lda tun+14
+        bne ts2
+        lda tptr
+        clc
+        adc tun+11
+        sta tptr
+        bcc +
+        inc tptr+1
++       lda tptr                ; behind the end?
+        sec
+        sbc tun+9
+        tax
+        lda tptr+1
+        sbc tun+10
+        bcc tsend
+        sta tptr+1
+        txa
+        clc
+        adc tun+7
+        sta tptr
+        lda tptr+1
+        adc tun+8
+        sta tptr+1
+tsend   rts
+ts2     lda tptr
+        sec
+        sbc tun+11
+        sta tptr
+        bcs +
+        dec tptr+1
++       lda tptr                ; before the start?
+        sec
+        sbc tun+7
+        tax
+        lda tptr+1
+        sbc tun+8
+        bcs tsend
+        sta tptr+1
+        txa
+        clc
+        adc tun+9
+        sta tptr
+        lda tptr+1
+        adc tun+10
+        sta tptr+1
+        rts
+
+; ---- Colour tunnel. First look up the colour of each depth, then the code that
+; the app made from the map of the depths (LDA colour, STA cell,
+; STA cell ...) paints all cells, one colour after the other
+tunnel  lda tptr
+        sta tn1+1
+        lda tptr+1
+        sta tn1+2
+        lda e_tc
+        sta tn2+1
+        lda e_tc+1
+        sta tn2+2
+        ldx tun+17              ; number of depths - 1
+tn1     lda $ffff,x
+tn2     sta $ffff,x
+        dex
+        bpl tn1
+tnc     jmp $ffff               ; ends with RTS
+; start: X = 40 * first row, tz = number of rows
+tzeile  lda e_rz
+        sec
+        sbc e_ra
+        sta tz
+        ldx e_ra
+        lda zlo,x
+        tax
+        rts
+
+; ---- Moire: the colours of the tunnel are kept in a buffer. The colour RAM
+; gets colour AND mask, the mask shows the rings: behind the beam
+mofarb  lda #0
+        sta tzu
+        jsr tzeile
+mf0     ldy tzu
+        inc tzu
+        lda moy,y               ; share of this row
+        tay
+mf1     !for .n, 0, 39 {
+        lda mring,y             ; mask: share of the column inside the instruction
+        and $ffff,x             ; buffer
+        sta $d800+.n,x
+        }
+        dec tz
+        bne +
+        jmp mf3
++
+        txa
+        clc
+        adc #40
+        tax
+        bcs +
+        jmp mf0
++       jsr ms1                 ; X overflows: addresses one page further
+        jmp mf0
+mf3     lda #$ce                ; back to page $d8: DEC instead of INC
+        jsr mseite
+-       jsr ms1
+        lda mf1+8
+        cmp #$d8
+        bne -
+        lda #$ee
+mseite  ldy #0
+-       sta ms1,y
+        iny
+        iny
+        iny
+        cpy #240
+        bne -
+        rts
+ms1     !for .n, 0, 39 {
+        inc mf1+9*.n+5
+        inc mf1+9*.n+8
+        }
+        rts
+
+; ---- Moire: two points wander; from the sum of the squared distances
+; bit 4 shows the rings. Share of columns and rows for the next picture
+moire   lda win1                ; position of the two centres
+        clc
+        adc tun+15
+        and #63
+        sta win1
+        lda win2
+        clc
+        adc tun+16
+        and #63
+        sta win2
+        lda e_mo                ; tables: 81 squares, 64 x, 64 y
+        sta mo1+1
+        sta mo2+1
+        sta mo5+1
+        sta mo6+1
+        lda e_mo+1
+        sta mo1+2
+        sta mo2+2
+        sta mo5+2
+        sta mo6+2
+        ldx win1
+        ldy win2
+        lda #81
+        jsr motab
+        lda #39                 ; share of each column
+        sta tz
+mo0     lda tz
+        clc
+        adc mcx1
+        tax
+        lda tz
+        clc
+        adc mcx2
+        tay
+mo1     lda $ffff,x
+        clc
+mo2     adc $ffff,y
+        and #31
+        clc
+        adc #<mring
+        ldx tz
+        sta mox,x
+        dec tz
+        bpl mo0
+        !for .n, 0, 39 {        ; put into the code
+        lda mox+.n
+        sta mf1+9*.n+1
+        }
+        ldx win1
+        lda win2
+        clc
+        adc #32
+        and #63
+        tay
+        lda #145
+        jsr motab
+        lda #24                 ; share of each row
+        sta tz
+mo4     lda tz
+        clc
+        adc mcx1
+        tax
+        lda tz
+        clc
+        adc mcx2
+        tay
+mo5     lda $ffff,x
+        clc
+mo6     adc $ffff,y
+        and #31
+        ldx tz
+        sta moy,x
+        dec tz
+        bpl mo4
+        rts
+; Once per scene in the main program: put the addresses into the painting routines
+tadr    lda tun+3
+        sta tnc+1
+        lda tun+4
+        sta tnc+2
+        lda tun+13
+        bne +
+        rts
++
+        lda #<(mf1+4)           ; buffer + column
+        sta p0
+        lda #>(mf1+4)
+        sta p0+1
+        ldx #0
+ta1     txa
+        clc
+        adc e_mb
+        ldy #0
+        sta (p0),y
+        lda e_mb+1
+        adc #0
+        iny
+        sta (p0),y
+        lda p0
+        clc
+        adc #9
+        sta p0
+        bcc +
+        inc p0+1
++       inx
+        cpx #40
+        bne ta1
+        rts
+!if (* & 255) > 190 { !align 255,0 }
+mring   !for .n, 0, 63 { !byte ((.n >> 4) & 1) * (255-0) + 0 }
+!if >mring != >(mring+63) { !error "mring: Seitengrenze" }
+; two values of the orbit table: offset A, angles X and Y
+motab   clc
+        adc e_mo
+        sta mt1+1
+        sta mt2+1
+        lda e_mo+1
+        adc #0
+        sta mt1+2
+        sta mt2+2
+mt1     lda $ffff,x
+        eor #255                ; square 40 belongs to distance 0: 40 - value
+        clc
+        adc #41
+        sta mcx1
+mt2     lda $ffff,y
+        eor #255
+        clc
+        adc #41
+        sta mcx2
+        rts
+
+; pause: count frames so that it goes on exactly on the beat
+pausz   lda e_bl
+        ora e_bl+1
+        bne +
+        lda paused              ; at once if there is no beat
+        cmp #2
+        bne pz9
+        beq pz8
++       inc pzh
+        lda pzl
+        sec
+        sbc e_bl
+        tax
+        lda pzh
+        sbc e_bl+1
+        bcc pz9
+        sta pzh
+        stx pzl
+        lda paused
+        cmp #2
+        bne pz9
+pz8     lda #0
+        sta paused
+pz9     rts
 ; segment Y of bar X left and right in colour A
 ledz    pha
         tya
@@ -3109,7 +4533,7 @@ irqm    pha
         bcs +
         lda $dc0d
         jmp irqtx
-+       lda #122
++       lda #121
         sta $d012
         lda #<irq1
         sta $fffe
@@ -3117,16 +4541,23 @@ irqm    pha
         sta $ffff
         lsr $d019
         lda e_fl
-        and #16
+        and #50
         beq +
+        ldx hgf                 ; pulse, tunnel: only below the text
+        and #16
+        beq ++
         lda #88                 ; next colour stripe
         ldx #1
         jsr strnext
         ldx strf
+++
+        lda e_tm                ; running colours hide the change completely
+        cmp #2
+        beq im0
 -       lda $d012               ; in line 67 the VIC stops the CPU
         cmp #66
         bcc -
-        stx $d021
+im0     stx $d021
 +
         lda e_sm
         bne +
@@ -3141,8 +4572,13 @@ irqm    pha
         sta $d010
         lda #0
         sta $d01d
+        lda e_fl                ; behind the figure; in the tunnel in front of it
+        and #32
+        eor #32
+        beq +
         lda e_sm
-        sta $d01b               ; behind the figure
++       sta $d01b
+        lda e_sm
         ora j_hm
         sta $d015
         ldx #7
@@ -3165,7 +4601,10 @@ im1     txa
         cpx j_first
         bcs im1
 +       cli                     ; colour stripes may interrupt from here on
-        inc spz
+        lda fplan
+        beq +
+        jmp im9
++       inc spz
         lda spz                 ; the ball glitters: two shapes take turns
         and #8
         lsr
@@ -3223,6 +4662,7 @@ im2     lda spx,x
 im8     cli
 im9     jsr pend
         jsr tfarb
+        jsr ttakt
         jmp irqtx
 
 ; colour stripes: change the background colour at the start of a line
@@ -3285,7 +4725,7 @@ str8    lda e_fl
         jmp strnext
 +       rts
 snt     !byte 0,89,105,0,137,153,169,0,201
-snl     !byte 0,104,122,0,152,168,186,0,216
+snl     !byte 0,104,121,0,152,168,185,0,216
 svl     !byte 0,<irqs,<irq1,0,<irqs,<irqs,<irq2,0,<irqt
 svh     !byte 0,>irqs,>irq1,0,>irqs,>irqs,>irq2,0,>irqt
 strn    !byte 0
@@ -3323,7 +4763,7 @@ vt2     !byte 0
 swreq   !byte 0                 ; entry + 1 whose effects shall apply now
 szl     !byte 0
 szh     !byte 0
-szn     !fill 19,0
+szn     !fill 26,0
 szalt   !byte 0
 smax    !byte 0
 rfe     !byte 0
@@ -3351,11 +4791,89 @@ rfa     !byte 0
 zmsb    !byte 0                 ; upper x bits in the current zone
 smsb    !byte 0                 ; light spots: x, y, shape, colour, speed
 spz     !byte 0
-spx     !byte 40,130,220,10,170,90,240,66
-spy     !byte 160,86,150,190,144,128,96,75
-spp     !fill 7,(TXT & $3fff)/64+16
-        !byte (TXT & $3fff)/64+17
-spc     !byte 1,7,3,13,15,14,10,15
+spx     !fill 8,0
+spy     !fill 8,0
+spp     !fill 8,0
+spc     !fill 8,0
+fpv     !byte 16,17,18,19,95,127,159,191
+fslo    !byte 0,64,128,192,192,192,192,192
+fshi    !byte 196,196,196,196,215,223,231,239
+fgrau   !byte 11,12,15,1
+fwz     !byte 0
+fsn     !byte 0                 ; shapes still to be loaded
+fpalt   !word 0
+ftime   !byte 0
+fhb     !byte 0                 ; heartbeat 3-0
+fhc     !byte 0
+fbo     !byte 0                 ; push
+fgr     !byte 0
+fby2    !byte 0
+fax     !byte 0
+fah     !byte 0
+fay     !byte 0
+fbx     !byte 0
+fbh     !byte 0
+fby     !byte 0
+fyb1    !byte 0
+fyb2    !byte 0
+fyb3    !byte 0
+fmsb    !fill 3,0
+fua     !fill 8,0
+fub     !fill 8,0
+fsw     !fill 8,0
+sbx     !fill 8,0
+sby     !fill 8,0
+sbp     !fill 8,0
+fxl     !fill 8,0
+fyl     !fill 8,0
+fplan   !fill 8,0               ; flight plan: type, shape, switches, number of shapes, address, centre
+fcol    !fill 8,0
+fxm     !fill 8,0
+fxh     !fill 8,0
+fym     !fill 8,0
+fvxl    !fill 8,0
+fvxm    !fill 8,0
+fvxh    !fill 8,0
+fvyl    !fill 8,0
+fvym    !fill 8,0
+foxl    !fill 8,0
+foxh    !fill 8,0
+foy     !fill 8,0
+bax     !byte 40,130,220,10,170,90,240,66
+bay     !byte 160,86,150,190,144,128,96,75
+bac     !byte 1,7,3,13,15,14,10,15
+rzc     !byte 0
+swnext  !byte 0                 ; next entry + 1, waits for the switch-over
+invan   !byte 0                 ; 32 = the figure is drawn cut out
+leer    !byte 0                 ; clear value of the buffers: 0 or 255
+fuell   !byte 0                 ; this many buffers still to be filled completely
+pend2   !byte 0
+umreq   !byte 0
+mtneu   !byte 0
+t_fu    !byte 0
+buz     !byte 0
+but     !byte 0
+tlauf   !byte 0                 ; 1 = tunnel or moire is running
+tbusy   !byte 0
+tfaell  !byte 0
+fbusy   !byte 0
+fstart2 !byte 7                 ; 7 or 6
+ftrig   !byte 0
+tzeit   !byte 0
+tz      !byte 0
+tzu     !byte 0
+tq      !word 0
+tptr    !word 0
+win1    !byte 0
+win2    !byte 0
+mcx1    !byte 0
+mcx2    !byte 0
+tun     !fill 19,0              ; copy of the record: 3 map, 7 start, 9 end,
+                                ; 11 step, 12 frames, 13 kind, 14 direction, 15 moire speed
+mox     !fill 40,0
+moy     !fill 25,0
+pzl     !byte 0
+pzh     !byte 0
 spv     !byte 2,1,3,2,1,2,1,0
 spf     !byte 1,7,3,13,1,14,10,15
 
@@ -3459,6 +4977,16 @@ e_vs    !word 0
 e_al    !byte 0
 e_xl    !word 0
 e_xh    !word 0
+e_yb    !byte 0
+e_et    !word 0
+e_lt    !word 0
+e_bl    !word 0
+e_ra    !byte 0
+e_rs    !byte 0
+e_rz    !byte 0
+e_mo    !word 0
+e_mb    !word 0
+e_tc    !word 0
 ;@JOINEND@
 ; ============================================================
 ;  data about music and packing (from the app)
@@ -3476,6 +5004,12 @@ x_nb    !byte 0                 ; control bytes per step
 x_zp    !fill 64,0              ; zero page used by the music
 hch0    !fill 240,0             ; 16 trees of 15 nodes: target for bit 0
 hch1    !fill 240,0             ; target for bit 1, 240 and up = finished level
+x_dbl   !byte 0                 ; 0 = one figure, 1 = centre, 2 = twice, 3 = mirrored
+x_rev   !word 0                 ; table: byte turned from left to right
+x_mc    !byte 0                 ; mirror image: first and last column
+x_mn    !byte 0
+x_ml    !fill 3,0               ; first and last line per third, 255 = empty
+x_mh    !fill 3,255
 ;@EXTEND@
 ; ============================================================
 ;  From here on: settings and motion data (from the app)

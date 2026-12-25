@@ -227,6 +227,7 @@ rast2   cmp $d012
 +       inx
         cpx #24
         bne --
+        jsr matrix
         ; Quadrattabellen: Index i+256 mit i = -256..255
         lda #0
         sta p0                  ; i*i
@@ -403,7 +404,8 @@ main    sei
         jsr drawlegs
         lda #1
         jsr drawarms
-prof3   lda back
+prof3   jsr spiegel
+        lda back
         eor #1
         sta back
         lda #1
@@ -2475,6 +2477,165 @@ hroot   !for .n, 0, 15 { !byte .n*15 }
 zpsave  !fill 64,0
 
 ; ============================================================
+;  Figur verdoppeln
+; ============================================================
+; Zeichenmatrix: welche Spalte des Bildpuffers steht wo auf dem Bildschirm?
+; Die Figur belegt die Pufferspalten 1-15, das Spiegelbild 16-30.
+matrix  ldx x_dbl
+        bne +
+        rts
++       lda #46                 ; Kopf-Sprite: Verschiebung der ersten Figur
+        ldy #1
+        cpx #1
+        bne +
+        lda #102                ; in der Mitte: 7 Spalten weiter rechts
+        ldy #8
++       sta kadd
+        sty mxa
+        lda #<(SCREEN+44)
+        sta p0
+        lda #>(SCREEN+44)
+        sta p0+1
+        ldx #0                  ; Zeile
+mx1     cpx mxr0
+        bcc mx5
+        cpx mxr1
+        bcs mx5
+        ldy #30                 ; Zeile leeren
+        lda #0
+-       sta (p0),y
+        dey
+        bpl -
+        txa
+        and #7
+        clc
+        adc #8                  ; Zeichen = Spalte*8 + Zeile, ab Spalte 1
+        sta mxz
+        ldy mxa
+        jsr mxs
+        lda x_dbl
+        cmp #2
+        bcc mx5
+        beq +
+        lda mxz                 ; Spiegelbild: eigene Spalten 16-30
+        clc
+        adc #120
+        jmp ++
++       lda mxz                 ; dieselben Zeichen noch einmal
+++      ldy #16
+        jsr mxs
+mx5     lda p0
+        clc
+        adc #40
+        sta p0
+        bcc +
+        inc p0+1
++       inx
+        cpx #24
+        bne mx1
+        rts
+; 15 Spalten ab Bildschirmspalte Y, erstes Zeichen in A
+mxs     sty mxe
+        pha
+        tya
+        clc
+        adc #15
+        sta mxe
+        pla
+-       sta (p0),y
+        clc
+        adc #8
+        iny
+        cpy mxe
+        bne -
+        rts
+; Spiegelbild: die Spalten x_mc bis x_mn des fertigen Puffers seitenverkehrt
+; in die Spalten 31-x_mc bis 31-x_mn kopieren
+spiegel lda x_dbl
+        cmp #3
+        beq +
+        rts
++       lda x_rev
+        sta sg2+1
+        lda x_rev+1
+        sta sg2+2
+        lda #2                  ; drei Zeichensaetze je Puffer
+        sta sgt
+sg0     ldx sgt
+        lda x_mh,x
+        cmp #255
+        beq sg9
+        sta sgh
+        lda x_ml,x
+        sec
+        sbc #1
+        sta sg4+1
+        ldy back
+        txa
+        asl
+        asl
+        asl
+        clc
+        adc sgb,y
+        sta sgs                 ; Seite dieses Zeichensatzes
+        lda x_mc
+        sta sgc
+sg1     lda sgc                 ; Quelle: Spalte sgc
+        lsr
+        lsr
+        clc
+        adc sgs
+        sta sg5+2
+        lda sgc
+        and #3
+        tay
+        lda sg64,y
+        sta sg5+1
+        lda #31                 ; Ziel: Spalte 31 - sgc
+        sec
+        sbc sgc
+        pha
+        lsr
+        lsr
+        clc
+        adc sgs
+        sta sg3+2
+        pla
+        and #3
+        tay
+        lda sg64,y
+        sta sg3+1
+        ldy sgh
+sg5     ldx $ffff,y
+sg2     lda $ffff,x
+sg3     sta $ffff,y
+        dey
+sg4     cpy #255
+        bne sg5
+        lda sgc
+        inc sgc
+        cmp x_mn
+        bne sg1
+sg9     dec sgt
+        bpl sg0
+        rts
+sgb     !byte $d0,$e8
+sg64    !byte 0,64,128,192
+sgt     !byte 0
+sgh     !byte 0
+sgs     !byte 0
+sgc     !byte 0
+kadd    !byte 46
+kx0     !byte 0
+kx1     !byte 0
+kxm     !byte 0
+mxa     !byte 0
+mxe     !byte 0
+mxz     !byte 0
+mxr0    !byte 0                 ; Zeilen der Figur im Fenster
+mxr1    !byte 24
+
+; ============================================================
 ;  Angaben zu Musik und Packung (von der App)
 ; ============================================================
 ext
@@ -2490,6 +2651,12 @@ x_nb    !byte 0                 ; Steuerbytes je Schritt
 x_zp    !fill 64,0              ; benutzte Zeropage der Musik
 hch0    !fill 240,0             ; 16 Baeume zu 15 Knoten: Ziel bei Bit 0
 hch1    !fill 240,0             ; Ziel bei Bit 1, ab 240 = fertige Stufe
+x_dbl   !byte 0                 ; 0 = eine Figur, 1 = Mitte, 2 = doppelt, 3 = gespiegelt
+x_rev   !word 0                 ; Tabelle: Byte von links nach rechts gedreht
+x_mc    !byte 0                 ; Spiegelbild: erste und letzte Spalte
+x_mn    !byte 0
+x_ml    !fill 3,0               ; erste und letzte Zeile je Drittel, 255 = leer
+x_mh    !fill 3,255
 ;@EXTEND@
 ; ============================================================
 ;  Ab hier: Einstellungen, Modell und Bewegungsdaten (von der App)

@@ -1713,6 +1713,12 @@ x_nb    !byte 0                 ; Steuerbytes je Schritt
 x_zp    !fill 64,0              ; benutzte Zeropage der Musik
 hch0    !fill 240,0             ; 16 Baeume zu 15 Knoten: Ziel bei Bit 0
 hch1    !fill 240,0             ; Ziel bei Bit 1, ab 240 = fertige Stufe
+x_dbl   !byte 0                 ; 0 = eine Figur, 1 = Mitte, 2 = doppelt, 3 = gespiegelt
+x_rev   !word 0                 ; Tabelle: Byte von links nach rechts gedreht
+x_mc    !byte 0                 ; Spiegelbild: erste und letzte Spalte
+x_mn    !byte 0
+x_ml    !fill 3,0               ; erste und letzte Zeile je Drittel, 255 = leer
+x_mh    !fill 3,255
 ;@EXTEND@
 ; ============================================================
 ;  Ab hier: Einstellungen und Bewegungsdaten (von der App)

@@ -1,7 +1,7 @@
 {
   "name": "c64-mocap",
   "productName": "C64-MOCAP",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Motion from videos as a bones or low-poly figure on the C64",
   "author": "IT-DUMMKOPFEN <it-dummkopfen@users.noreply.github.com>",
   "license": "MIT",

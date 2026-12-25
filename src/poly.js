@@ -31,6 +31,8 @@ const THEMES = {
 };
 // Fassungen für wechselnde Farbstimmungen, nicht in der Auswahl
 Object.defineProperty(THEMES, 'blau2', { value: { c: [6, 14, 1], code: [1, 2, 3] } }); Object.defineProperty(THEMES, 'gruen2', { value: { c: [11, 5, 7], code: [1, 2, 3] } });
+// Dunkle Farben für Einträge mit hellem Hintergrund, nur in Join
+const DARK = { nacht: [0, 6, 4], rot: [0, 9, 2], schwarz: [0, 0, 0] }; for (const k in DARK) Object.defineProperty(THEMES, k, { value: { c: DARK[k], code: [1, 2, 3] } });
 const LIGHT = (() => { const l = [-.55, -.62, -.56], n = Math.hypot(...l); return l.map(v => v / n); })();
 const TCEN = [null, .02, .30, .62, .98, 1.22];                 // Ringlage zwischen Schulter- und Hüftmitte
 const HCEN = [.98, .66, .02, -.70];                            // entlang Hals->Kopf, ab Kopfmitte
@@ -144,6 +146,6 @@ function raster(F, buf, keep) {
       y0 = Math.min(y0, t[1]); y1 = Math.max(y1, u[1]); for (let y = t[1]; y < u[1]; y++) if (y >= 0 && y < 96) (dn ? R : L)[y] = Math.floor(t[0] + .5 + sl * (y - t[1])); }
     for (let y = Math.max(0, y0); y < Math.min(96, y1); y++) for (let x = Math.max(0, L[y]); x < Math.min(128, R[y]); x++) buf[y*128+x] = s + 1; }
 }
-root.Poly = { MODELS, THEMES, retarget, modelData, faces, raster };
+root.Poly = { DARK: Object.keys(DARK), MODELS, THEMES, retarget, modelData, faces, raster };
 if (typeof module !== 'undefined') module.exports = root.Poly;
 })(typeof window !== 'undefined' ? window : globalThis);

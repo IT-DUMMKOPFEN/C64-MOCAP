@@ -7,7 +7,7 @@ C64-MOCAP detects the motion of people in a video and turns it into an animation
 1. Click **Open video** or drop a video into the window.
 2. Choose the number of **People** (1 to 3).
 3. Click **Detect motion** and wait until the bar is full.
-4. The preview plays on the right. Under **Figure** choose between Bones, Bones+, Low Poly, 39 and 31 polygons.
+4. The preview plays on the right. Under **Figure** choose between Bones, Bones+, Low Poly, 39 and 31 polygons and the shadow.
 5. Click **Save PRG** and start the file in VICE, on an Ultimate 64 or on a real C64.
 
 ## Choosing a video
@@ -53,24 +53,25 @@ A frame tells the app where in the picture to look. Drag it with the mouse right
 | **Bones+** | like Bones, but without the spine: shoulders connected directly to the hips | like Bones |
 | **Low Poly** | shaded body, man or woman | calm, few frames per second |
 | **39 polygons** (button “39 poly”) | blocky body with 39 faces, man or woman | a little smoother than Low Poly |
-| **31 polygons** (button “31 poly”) | like 39 polygons, but arms and legs in one colour | the fastest body model |
+| **31 polygons** (button “31 poly”) | like 39 polygons, but arms and legs in one colour | smoother than 39 polygons |
+| **Shadow** | only the outline of the body in one colour | the smoothest body model |
 
 ### Settings
 
 - **Joints** (Bones): the head as a large circle, or all joints small.
-- **Man/Woman** (Low Poly): can be set for each person.
+- **Man/Woman** (all body figures): can be set for each person.
 - **Keep on floor**: the feet always stand at the bottom of the screen, and the figure only leaves the floor when it jumps. Without the tick the figure follows the height in the video.
 - **Flat feet**: standing feet rest on the whole sole. Switch it off if the dancer really is on tiptoe.
 - **Even out camera zoom** (Bones): keeps the figure the same size when the camera zooms.
 - **mirror**: swaps left and right.
 - **every 2nd line blank**: the figure only uses every other screen line, like scanlines on an old monitor. The background shows in between, so in front of colour stripes and the tunnel the figure looks half transparent. Low Poly, 39 and 31 polygons run a little faster this way (about 5 to 15 %, mirrored up to 25 %), Bones and Bones+ usually a little slower (about 10 to 15 %). In Join the setting applies to the whole sequence.
-- **half height** (Low Poly, 39 and 31 polygons): the C64 calculates only half as many rows and shows each one twice. The figure keeps its size but gets coarser and runs about 15 % faster. Together with **every 2nd line blank** it is fastest, about a third faster than normal.
+- **half height** (all body figures): the C64 calculates only half as many rows and shows each one twice. The figure keeps its size but gets coarser and runs about 15 % faster. Together with **every 2nd line blank** it is fastest, about a third faster than normal.
 - **Double the figure**: shows the same figure twice side by side, **twice the same** or **mirrored** as in a partner dance. The figure is made narrow enough for both to fit. This costs almost no computing time and no memory, but only works with one person.
 - **Size**: smaller figures run more smoothly.
 - **Height**: moves the figure up. At the far left it stands at the bottom, at the far right it touches the top. At full size there is hardly any room to move.
 - **Smoothing**: more smoothing calms jittery motion, less makes fast moves look crisper.
 - **Faces** (Low Poly): fine, or simpler and therefore smoother.
-- **Colours**: one of the C64 colours for Bones, seven colour schemes for Low Poly. **Night**, **Dark red** and **Black** are dark and meant for bright backgrounds in Join.
+- **Colours**: one of the C64 colours for Bones and the shadow, seven colour schemes for the other body figures. **Night**, **Dark red** and **Black** are dark and meant for bright backgrounds in Join.
 
 ### Frames per second
 
@@ -79,6 +80,7 @@ Approximate values on a standard C64. Music costs a little speed.
 | Figure | 1 person | 2 people | 3 people |
 |---|---|---|---|
 | Bones | 20 | 10 | 7 |
+| Shadow | 10 | 5 | 3 |
 | 31 polygons | 9 | 5 | 3 |
 | 39 polygons | 8 | 4 | 3 |
 | Low Poly | 7 | 3 | 2 |
@@ -87,6 +89,7 @@ With the faster settings, for one person in the main window and in Join with tex
 
 | Figure | normal | half height | plus every 2nd line blank |
 |---|---|---|---|
+| Shadow | 10, Join 8 | 11, Join 9 | 13, Join 10 |
 | 31 polygons | 9, Join 7 | 11, Join 8 | 13, Join 10 |
 | 39 polygons | 8, Join 6 | 9, Join 7 | 11, Join 8 |
 | Low Poly | 7, Join 5 | 8, Join 6 | 9, Join 7 |
@@ -189,7 +192,26 @@ You can also simply drag any of the four into the window.
 
 ### Figure
 
-Figure, size, height, colours and all other settings work as in the main window (see **Figure** above) and apply to the whole sequence. So you can output the same data as Bones, Bones+, Low Poly, 39 or 31 polygons.
+Figure, size, height, colours and all other settings work as in the main window (see **Figure** above) and apply to the whole sequence. So you can output the same data as Bones, Bones+, Low Poly, 39 or 31 polygons or as a shadow.
+
+### A different figure for each entry
+
+Every entry in the sequence can have its own figure, for example first 31 polygons, then two mirrored stick figures, then a shadow in the tunnel:
+
+1. Click the entry in the sequence, or choose it in the **Background** box under **Applies to**.
+2. **Figure**: Bones, Bones+, Low Poly, 39 poly, 31 poly or Shadow. **as in 2. Figure** uses the figure of the whole sequence.
+3. **Lines**: all, **every 2nd line blank**, **half height** or both, for this entry only. Stick figures have no half height.
+4. Colour, doubling and background can also be set for each entry, as before.
+
+The sequence shows the figure next to the name. As usual it glides into the next motion, and it changes its look at the start of the transition.
+
+Good to know:
+
+- If you mix stick figures and bodies (or Bones and Bones+), the stick figures are made from the same data as the body. So each motion is stored only once, but the stick figures have the proportions of the body model. **Man/Woman** then affects them too.
+- A mixed sequence needs about 3.5 KB more because both drawing programs are in the PRG. About 25 seconds less motion fits in.
+- In a mixed sequence stick figures run at about 12 instead of 15 frames per second.
+- With stick figures in a mixed sequence and with the shadow, the rainbow does not run through the figure, the whole figure changes its colour to the beat.
+- In the colour tunnel, stick figures in a mixed sequence use the same eight colours as the bodies.
 
 ### Background
 
@@ -311,7 +333,7 @@ What Join cannot do:
 | Two people get mixed up | set the frames so that they overlap as little as possible |
 | Figure stands on tiptoe | switch on “Flat feet” |
 | Figure floats or slides | switch on “Keep on floor” |
-| Jerky on the C64 | smaller size, 31 polygons or Bones, **half height**, fewer people |
+| Jerky on the C64 | smaller size, shadow, 31 polygons or Bones, **half height**, fewer people |
 | Figure cannot be seen | choose another figure colour, black needs a bright background |
 | An effect cannot be clicked | it does not go with another one, see **What can be combined** |
 | Movement looks slightly uneven in the emulator | The C64 shows 50 frames per second, many monitors 60. On a monitor with 50 or 100 Hz it is steady |

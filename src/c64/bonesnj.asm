@@ -244,6 +244,9 @@
 ;       255 = dieser Streifen bleibt schwarz
 ;   19-21 Farbe der Figur: Farb-RAM, $D022, $D023
 ;   22  1 = Figur in der Mitte, 2 = doppelt, 3 = gespiegelt
+;   23  Figur (nur Low Poly): Bits 0-2 0 fein, 1 einfacher, 2 39 Polygone,
+;       3 31 Polygone, 5 Schatten, 6 Bones, 7 Bones+; Bit 3 jede zweite
+;       Zeile frei, Bit 4 halbe Hoehe
 ;   24-25 Adresse des Flugplans
 ;   Bei Tunnel und Moire bedeuten diese Bytes etwas anderes:
 ;    3-4 Malcode, 7-8 Anfang und 9-10 Ende des Verlaufs,
@@ -3494,6 +3497,7 @@ sz1     lda $ffff,y
         lda e_fl
         and #8
         bne szx
+szfarb
         lda szn+19              ; Farbe der Figur
         sta cfg_color
         lda e_fl                ; Tunnel, Moire: sie kommt aus $D021
@@ -4258,6 +4262,7 @@ vo1     lda swnext              ; Effekte gleich im naechsten Bild
         beq vo5
 vo2     sta invan               ; Zeichnen umstellen, beide Puffer neu fuellen
         jsr wende
+vo3
         lda #2
         sta fuell
         sta pend2
@@ -5333,6 +5338,13 @@ e_rz    !byte 0
 e_mo    !word 0
 e_mb    !word 0
 e_tc    !word 0
+e_r0f   !word 0
+e_r1f   !word 0
+e_r2f   !word 0
+e_sa    !word 0
+e_sf    !byte 0
+e_kr    !byte 0
+e_frei  !byte 0
 ;@JOINEND@
 ; ============================================================
 ;  Angaben zu Musik und Packung (von der App)

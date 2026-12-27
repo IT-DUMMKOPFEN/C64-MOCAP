@@ -14,7 +14,7 @@ const el = (n, cls, text) => { const e = document.createElement(n); if (cls) e.c
 const btn = (text, title, f, off) => { const b = el('button', 'sm', text); b.title = title; b.setAttribute('aria-label', title); b.disabled = !!off; b.onclick = e => { e.stopPropagation(); f(); }; return b; };
 
 (async () => {
-  for (const k of ['bonesj', 'polyj', 'bonesnj', 'polynj']) { tpl[k] = new Uint8Array(await (await fetch('c64/' + k + '.bin')).arrayBuffer()); src[k] = { de: await (await fetch('c64/' + k + '.asm')).text(), en: await (await fetch('c64/' + k + '.en.asm')).text() }; }
+  for (const k of ['bonesj', 'polyj', 'bonesnj', 'polynj', 'polyjx', 'polynjx']) { tpl[k] = new Uint8Array(await (await fetch('c64/' + k + '.bin')).arrayBuffer()); src[k] = { de: await (await fetch('c64/' + k + '.asm')).text(), en: await (await fetch('c64/' + k + '.en.asm')).text() }; }
   for (const k of [...Object.keys(Poly.THEMES), ...Poly.DARK]) $('th').add(new Option('', k)); for (const k of Objects.ROUTES) $('fd').add(new Option('', k));
   for (const id in colors) { for (let i = low(id); i < 16; i++) { const b = el('button'); b.style.background = PAL16[i]; b.setAttribute('role', 'radio'); b.onclick = () => { setCol(id, i); if (id === 'cols') { mode(); fxChanged(); } rebuild(); }; $(id).append(b); } setCol(id, colors[id]); }
   for (const id in grads) $(id).onclick = () => choose(id);
@@ -40,7 +40,7 @@ function lists() {
     btn(t('j_add'), t('j_add_t'), () => { order.push({ id: c.id, n: 1 }); lists(); rebuild(); }, full), btn('✕', t('j_del'), () => { clips = clips.filter(q => q !== c); order = order.filter(q => q.id !== c.id); lists(); rebuild(); })); return l; }));
   $('order').replaceChildren(...order.map((o, i) => { const c = clip(o.id), l = el('li'), n = el('input'); l.draggable = true; n.type = 'number'; n.min = 1; n.max = 255; n.value = o.n; n.setAttribute('aria-label', t('j_rep')); n.title = t('j_rep');
     n.onchange = () => { o.n = Math.max(1, Math.min(255, Math.round(+n.value) || 1)); n.value = o.n; total(); rebuild(); };
-    const star = el('span', 'fxm', '★'); star.title = t('j_own'); star.hidden = !o.own; l.append(el('span', 'num', i + 1 + '.'), el('b', '', c.name), star, el('span', 'grow'), n, el('span', 'mut', '×'), btn('↑', t('j_up'), () => move(i, i - 1), !i), btn('↓', t('j_down'), () => move(i, i + 1), i === order.length - 1), btn('✕', t('j_out'), () => { order.splice(i, 1); lists(); rebuild(); }));
+    const star = el('span', 'fxm', '★'); star.title = t('j_own'); star.hidden = !o.own; l.append(el('span', 'num', i + 1 + '.'), el('b', '', c.name), star, el('span', 'mut fig', o.own && o.own.set.ef ? looks()[o.own.set.ef] : ''), el('span', 'grow'), n, el('span', 'mut', '×'), btn('↑', t('j_up'), () => move(i, i - 1), !i), btn('↓', t('j_down'), () => move(i, i + 1), i === order.length - 1), btn('✕', t('j_out'), () => { order.splice(i, 1); lists(); rebuild(); }));
     l.onclick = e => { if (e.target === n) return; jump(i); if (edit !== o) forWhom(o); }; l.ondragstart = e => { drag = i; e.dataTransfer.effectAllowed = 'move'; }; l.ondragover = e => { if (drag >= 0) { e.preventDefault(); l.classList.add('over'); } }; l.ondragleave = () => l.classList.remove('over'); l.ondragend = () => { drag = -1; }; l.ondrop = e => { if (drag < 0) return; e.preventDefault(); e.stopPropagation(); const a = drag; drag = -1; move(a, i); }; return l; }));
   total(); sexRow(); fxList(); $('hint').hidden = clips.length > 0; mode();
 }
@@ -49,10 +49,15 @@ function sexRow() { $('sexes').replaceChildren(...Array.from({ length: np() }, (
 
 // ---- Einstellungen ----
 const pick = () => document.querySelector('[name=d]:checked').value, kind = () => /^bones/.test(pick()) ? 'bones' : 'poly';
-function mode() { const p = kind() === 'poly'; document.querySelectorAll('.p').forEach(e => e.hidden = !p); document.querySelectorAll('.b').forEach(e => e.hidden = p); $('fal').hidden = pick() === 'box' || pick() === 'mini'; $('mode').textContent = '– ' + { bones: 'Bones', bonesp: 'Bones+', poly: 'Low Poly', box: t('poly39'), mini: t('poly31') }[pick()];
-  const m = Core.topMax(kind(), np(), $('hd').value === '1', $('tw').checked, $('tm').value === 'run'); $('tt').maxLength = m; $('tleft').textContent = t('j_max', { n: m });
+const looks = () => ({ bones: 'Bones', bonesp: 'Bones+', poly: 'Low Poly', box: t('poly39s'), mini: t('poly31s'), shadow: t('shadow') });
+// Figur des Eintrags, der gerade im Kasten steht, und alle Figuren des Ablaufs
+const shape = () => edit && $('ef').value || pick(), shapes = () => { const S = order.map(o => (o === edit ? $('ef').value : o.own && o.own.set.ef) || pick()); return S.length ? S : [pick()]; };
+function mode() { const e0 = shape(), p = !/^bones/.test(e0) && e0 !== 'shadow'; document.querySelectorAll('.pe').forEach(e => e.hidden = !p); document.querySelectorAll('.be').forEach(e => e.hidden = p);
+  const S = shapes(), knob = S.some(q => /^bones/.test(q)), pure = knob && new Set(S).size === 1; $('efr').hidden = !edit; $('sexes').hidden = pure; $('hdr').hidden = !knob; $('fol').hidden = !pure; $('hhl').hidden = kind() === 'bones'; $('falr').hidden = pick() !== 'poly'; for (const o of $('ez').options) o.disabled = /^bones/.test(e0) && (o.value === 'half' || o.value === 'both');
+  $('mode').textContent = '– ' + (new Set(S).size > 1 ? t('j_mix') : { ...looks(), box: t('poly39'), mini: t('poly31') }[S[0]]);
+  const m = Core.topMax(pure ? 'bones' : 'poly', np(), $('hd').value === '1', $('tw').checked, $('tm').value === 'run'); $('tt').maxLength = m; $('tleft').textContent = t('j_max', { n: m });
   for (const [k, c] of [['t', 'tc'], ['b', 'bc']]) { const q = $(k + 'm').value, g = q === 'pulse' || q === 'run'; $(k + 'g').hidden = !g; $(c).hidden = g; $(k + 'vl').hidden = q === 'solid'; }
-  $('g_rainbow_s').hidden = !$('g_rainbow').checked; $('rg').hidden = p; 
+  $('g_rainbow_s').hidden = !$('g_rainbow').checked; $('rg').hidden = p;
   const tun = $('g_tunnel').value, fly = $('g_fly').value, str = $('g_stripes').checked && !tun; // was sich nicht verträgt, ist gesperrt
   for (const i of ['g_organ', 'g_rainbow', 'g_stripes']) $(i).disabled = !!tun; $('g_pulse').disabled = !!tun || str; for (const i of ['rg', 'rv', 'sg', 'sv', 'sd']) $(i).disabled = !!tun; $('g_stripes_s').hidden = !str; if (tun) $('g_rainbow_s').hidden = true;
   $('g_tunnel_s').hidden = !tun; $('ug').hidden = $('ua').checked; $('g_fly_s').hidden = !fly || fly === 'ball'; $('fpr').hidden = !/^whirl/.test($('fd').value); $('dblr').hidden = np() > 1;
@@ -70,7 +75,7 @@ $('chl').onclick = () => $('chf').click(); $('chf').onchange = e => { const f = 
 // ---- Arbeitsdatei ----
 const FIELDS = ['tt', 'bt', 'tw', 'ts', 'tm', 'tv', 'bs', 'bm', 'bv', 'hd', 'lv', 'ff', 'fo', 'mi', 'sc', 'hh', 'sz', 'up', 'sm', 'fa', 'th', 'bk', 'bp', 'g_organ', 'g_pulse', 'g_rainbow', 'rv', 'g_stripes', 'sv', 'sd', 'dbl', 'g_tunnel', 'ua', 'uv', 'ud', 'g_fly', 'fd', 'fp', 'fv', 'mo', 'fit'];
 // Vorgaben für Dateien vor 1.1, dort gab es nur die Discokugel
-const since11 = s => ({ sc: false, hh: false, dbl: '', g_tunnel: '', ua: true, uv: 4, ud: 'out', g_fly: s.g_ball ? 'ball' : '', fd: 'down', fp: 'right', fv: 4, ...s });
+const since11 = s => ({ ef: '', ez: '', sc: false, hh: false, dbl: '', g_tunnel: '', ua: true, uv: 4, ud: 'out', g_fly: s.g_ball ? 'ball' : '', fd: 'down', fp: 'right', fv: 4, ...s });
 const project = () => Project.pack({ clips, order: order.map(o => [clips.findIndex(c => c.id === o.id), o.n, o.own ? { set: o.own.set, rg: o.own.rg, sg: o.own.sg, ug: o.own.ug, col: o.own.col } : null]), set: { ...Object.fromEntries([['d', pick()], ...FIELDS.map(i => [i, val(i)])]), ...(edit ? base.set : {}) }, colors: edit ? { ...colors, cols: base.col } : colors, grads: edit ? { ...grads, rg: base.rg, sg: base.sg, ug: base.ug } : grads, sexes, sid: sidRaw ? { name: sidName, bytes: sidRaw, song: +$('song').value } : null, font });
 async function openProject(f) {
   let p; try { p = Project.unpack(await f.text()); } catch (e) { return oops('lmsg', e); } if (dirty && clips.length && !await (host.confirm || confirm)(t('j_replace'))) return;
@@ -92,18 +97,18 @@ $('mo').oninput = morphInfo; $('mo').onchange = () => { morphInfo(); rebuild(); 
 function beatInfo() { morphInfo();  const m = $('bk').value === 'music', b = sid && sid.beat, s = enc && enc.join.scene; $('bpl').hidden = m && !!b; $('beati').textContent = m ? b ? (s && s.live ? t('j_beat_v3') : t('j_beat_bpm', { n: de(b.bpm, 0) })) + (s && s.all & 1 ? ' ' + t(s.voices ? 'j_voices' : 'j_voices_no') : '') : t('j_beat_no', { n: $('bp').value }) : t('j_beat_n', { n: $('bp').value }); }
 const fx = k => ({ mode: $(k + 'm').value, speed: +$(k + 'v').value, ramp: grads[k + 'g'][0], pattern: grads[k + 'g'][1] }), part = (id, v, g) => $(id).checked && { speed: +$(v).value, ramp: grads[g][0], pattern: grads[g][1] };
 const back = () => { const tun = $('g_tunnel').value, fly = $('g_fly').value, on = i => $(i).checked && !$(i).disabled; return { organ: on('g_organ'), pulse: on('g_pulse'), rainbow: on('g_rainbow') && part('g_rainbow', 'rv', 'rg'), stripes: on('g_stripes') && { ...part('g_stripes', 'sv', 'sg'), dir: $('sd').value },
-  tunnel: tun ? { kind: tun, speed: +$('uv').value, ramp: $('ua').checked ? 'all' : grads.ug[0], pattern: $('ua').checked ? 'dither4' : grads.ug[1], dir: $('ud').value } : false, fly: fly ? { kind: fly, dir: $('fd').value, spin: $('fp').value, speed: +$('fv').value } : false, dbl: np() > 1 ? '' : $('dbl').value, color: colors.cols, theme: $('th').value }; };
+  tunnel: tun ? { kind: tun, speed: +$('uv').value, ramp: $('ua').checked ? 'all' : grads.ug[0], pattern: $('ua').checked ? 'dither4' : grads.ug[1], dir: $('ud').value } : false, fly: fly ? { kind: fly, dir: $('fd').value, spin: $('fp').value, speed: +$('fv').value } : false, dbl: np() > 1 ? '' : $('dbl').value, color: colors.cols, theme: $('th').value, figure: $('ef').value, lines: $('ez').value }; };
 // ---- Effekte je Eintrag: Der Kasten zeigt entweder die des ganzen Ablaufs (base) oder die eigenen eines Eintrags (order[i].own) ----
-const FXF = ['g_organ', 'g_pulse', 'g_rainbow', 'rv', 'g_stripes', 'sv', 'sd', 'th', 'dbl', 'g_tunnel', 'ua', 'uv', 'ud', 'g_fly', 'fd', 'fp', 'fv'], val = i => $(i).type === 'checkbox' ? $(i).checked : $(i).value;
+const FXF = ['ef', 'ez', 'g_organ', 'g_pulse', 'g_rainbow', 'rv', 'g_stripes', 'sv', 'sd', 'th', 'dbl', 'g_tunnel', 'ua', 'uv', 'ud', 'g_fly', 'fd', 'fp', 'fv'], val = i => $(i).type === 'checkbox' ? $(i).checked : $(i).value;
 const grab = () => ({ set: Object.fromEntries(FXF.map(i => [i, val(i)])), rg: grads.rg.slice(), sg: grads.sg.slice(), ug: grads.ug.slice(), col: colors.cols, bg: back() });
 let base = null, edit = null; // edit: Eintrag, dessen Effekte gerade im Kasten stehen, null = ganzer Ablauf
 function showFx(f) { for (const i of FXF) if (f.set[i] !== undefined) { if ($(i).type === 'checkbox') $(i).checked = !!f.set[i]; else $(i).value = String(f.set[i]); } grads.rg = f.rg.slice(); grads.sg = f.sg.slice(); grads.ug = f.ug.slice(); setCol('cols', f.col); mode(); }
 function forWhom(o) { if (!edit) base = grab(); edit = o; paled = null; showFx(o && o.own || base); fxList(); }
 function fxChanged() { if (edit) edit.own = grab(); else base = grab(); fxList(); marks(); }
 function fxList() { if (edit && !order.includes(edit)) { edit = null; showFx(base); } $('fxe').replaceChildren(new Option(t('j_forall'), ''), ...order.map((o, i) => new Option(i + 1 + '. ' + clip(o.id).name + (o.own ? ' ★' : ''), i))); $('fxe').value = edit ? order.indexOf(edit) : ''; $('fxe').disabled = !order.length; $('fxx').hidden = !(edit && edit.own); }
-function marks() { [...$('order').children].forEach((l, i) => { l.querySelector('.fxm').hidden = !order[i].own; }); }
+function marks() { const L = looks(); [...$('order').children].forEach((l, i) => { const w = order[i].own; l.querySelector('.fxm').hidden = !w; l.querySelector('.fig').textContent = w && w.set.ef ? L[w.set.ef] : ''; }); }
 $('fxe').onchange = () => { const v = $('fxe').value; forWhom(v === '' ? null : order[+v]); if (v !== '') jump(+v); }; $('fxx').onclick = () => { if (edit) { edit.own = null; showFx(base); fxList(); marks(); rebuild(); } };
-const opts = () => ({ kind: kind(), plus: pick() === 'bonesp', np: np(), sexes: sexes.slice(), sex: sexes[0], fast: { box: 2, mini: 3 }[pick()] || +$('fa').value, low: $('hh').checked, theme: (edit ? base.set.th : $('th').value), color: edit ? base.col : colors.cols, bigHead: $('hd').value === '1', level: $('lv').checked, flat: $('ff').checked, follow: $('fo').checked, mirror: $('mi').checked, scan: $('sc').checked, size: +$('sz').value, up: +$('up').value, smooth: +$('sm').value });
+const opts = () => ({ kind: kind(), plus: pick() === 'bonesp', np: np(), sexes: sexes.slice(), sex: sexes[0], fast: { box: 2, mini: 3, shadow: 5 }[pick()] || +$('fa').value, low: $('hh').checked, theme: (edit ? base.set.th : $('th').value), color: edit ? base.col : colors.cols, bigHead: $('hd').value === '1', level: $('lv').checked, flat: $('ff').checked, follow: $('fo').checked, mirror: $('mi').checked, scan: $('sc').checked, size: +$('sz').value, up: +$('up').value, smooth: +$('sm').value });
 for (const e of document.querySelectorAll('[name=d]')) e.onchange = () => { mode(); rebuild(); };
 for (const i of ['sm', 'sz', 'up', 'fo', 'mi', 'sc', 'hh', 'lv', 'ff', 'fa', 'ts', 'bs', 'tv', 'bv', 'fit']) $(i).onchange = () => rebuild();
 // Vor dem Farbtunnel tanzt die Figur schwarz, beim Ausschalten kommt die alte Farbe wieder
@@ -147,7 +152,7 @@ async function convert() {
     else { calc = true; buttons(); say('out', 'calc'); const o = opts(), sections = [], sig = JSON.stringify([used.map(c => c.id)]);
       used.forEach((c, k) => c.m.sections.forEach(s => sections.push({ start: s.start, end: s.end, aspect: c.m.aspect, clip: k })));
       Object.assign(o, { sections, aspect: 1, sid: sid ? { ...sid, pcm: undefined } : null, join: { n: used.length, morph: +$('mo').value, fit: $('fit').value, font: font && font.chars, order: order.map(q => [used.findIndex(c => c.id === q.id), q.n, q.own ? q.own.bg : null]), top: { text: $('tt').value, color: colors.tc, wide: $('tw').checked, speed: +$('ts').value, fx: fx('t') }, bottom: { text: $('bt').value, color: colors.bc, speed: +$('bs').value, fx: fx('b') }, bg: { ...(edit ? base : grab()).bg, beat: $('bk').value, bpm: +$('bp').value } } });
-      o.tpl = tpl[Core.tplName(o.kind, o.np, o.join)].length; const S = sig === sent ? null : used.flatMap(c => c.m.sections).flatMap((s, sec) => s.people.flatMap((P, per) => P.map(q => ({ ...q, sec, per })))); sent = sig;
+      Object.assign(o, Core.settle(o)); o.tpl = tpl[Core.tplName(o.kind, o.np, o.join)].length; const S = sig === sent ? null : used.flatMap(c => c.m.sections).flatMap((s, sec) => s.people.flatMap((P, per) => P.map(q => ({ ...q, sec, per })))); sent = sig;
       try { const r = await ask({ job: 'convert', o, S }, 120000); if (v === version) { const f = place(); enc = r.enc; sim = new Core.Sim(enc); const n = stage ? stage.n : 0; stage = new Core.Stage(enc); stage.n = n; clock = f(); beatInfo(); $('total').textContent = '– ' + short(enc.join.ticks / Core.PAL); say('out', ''); } }
       catch (e) { if (v === version) { enc = sim = null; if (e && e.key === 'shortclip') e.vars = { n: used[e.vars.n - 1].name }; oops('out', e); } } }
     if (v === version) break; }

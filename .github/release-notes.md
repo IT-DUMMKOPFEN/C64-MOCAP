@@ -1,10 +1,9 @@
 C64-MOCAP – Bewegung aus Videos auf dem C64 / motion from videos on the C64.
 
-**Neu in 1.3 / New in 1.3**
-- Neue Figur „31 Polygone“: Arme und Beine einfarbig, das schnellste Körpermodell / new figure "31 polygons": arms and legs in one colour, the fastest body model
-- Neue Option „halbe Höhe“ für Low Poly, 39 und 31 Polygone: gröber, aber etwa 15 % schneller, zusammen mit „jede 2. Zeile frei“ etwa ein Drittel / new option "half height" for Low Poly, 39 and 31 polygons: coarser, but about 15 % faster, together with "every 2nd line blank" about a third
-- Alle Körpermodelle laufen etwas schneller, weil gezielter gelöscht und Rückseiten einfacher erkannt werden / all body models run a little faster thanks to more precise clearing and a simpler test for hidden faces
-- Die angezeigten Bilder je Sekunde stimmen in Join besser / the frames per second shown in Join are more accurate
+**Neu in 1.4 / New in 1.4**
+- Neue Figur „Schatten“: nur der Umriss in einer frei wählbaren Farbe, das flüssigste Körpermodell / new figure "shadow": only the outline in any colour, the smoothest body model
+- Join: eigene Figur für jeden Eintrag im Ablauf, auch Strichmännchen und Körper gemischt / Join: its own figure for every entry in the sequence, stick figures and bodies can be mixed
+- Join: „halbe Höhe“ und „jede 2. Zeile frei“ ebenfalls je Eintrag / Join: "half height" and "every 2nd line blank" for each entry as well
 
 **Downloads**
 - Windows: `…_Windows_x64_Setup.exe` (Installer) oder/or `…_Windows_x64_Portable.exe` (ohne Installation / no install)

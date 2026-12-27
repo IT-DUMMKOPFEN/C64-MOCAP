@@ -213,6 +213,15 @@
 :mkpoint    one corner point of a ring
 :fill       fill one polygon, X = brightness, corners in qx/qy
 :fills      the same, but the left edge is that of the last polygon
+:schatt     shadow: one polygon from the outermost corners of two rings
+@if join
+:stil       set the figure of the next entry (byte 23, see 8.)
+:sttau      swap the shading of two body models
+@end
+@if mix
+:knochen    draw the stick figure from the points of the body
+:k_line     thick line, k_joint one joint, k_kreis the head
+@end
 @end
 @if single
 :matrix     arrange the characters: one figure, centred, twice, mirrored
@@ -298,6 +307,9 @@
 ;       255 = this stripe stays black
 ;   19-21 colour of the figure: colour RAM, $D022, $D023
 ;   22  1 = figure in the centre, 2 = twice, 3 = mirrored
+;   23  figure (low poly only): bits 0-2 0 fine, 1 simpler, 2 39 polygons,
+;       3 31 polygons, 5 shadow, 6 Bones, 7 Bones+; bit 3 every other
+;       line blank, bit 4 half height
 ;   24-25 address of the flight plan
 ;   With tunnel or moire these bytes have another meaning:
 ;    3-4 painting code, 7-8 start and 9-10 end of the gradient,

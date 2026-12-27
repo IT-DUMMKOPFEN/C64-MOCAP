@@ -705,6 +705,13 @@ rfull   lda ux,x
         lda ring6,x
         sta j
         !for .c, 0, 5 {
+        !if .c%3 = 2 {          ; vorn und hinten Mitte: der Schatten braucht sie nicht
+        lda cfg_fast
+        cmp #5
+        bne +
+        jmp ++
++
+        }
         ldx j
         lda cfg_rings+.c,x
         +setfac
@@ -714,6 +721,7 @@ rfull   lda ux,x
         !if .c < 2 { ldy qx+1 } else { ldy qx+3 }
         +mul
         sta ky+.c
+++
         }
         ldx rr
         lda gx,x
@@ -907,6 +915,322 @@ s6s     dec i
         jmp s6l
 +       rts
 
+; Streifen zeichnen: schattiert oder als Schatten
+streif  lda cfg_fast
+        cmp #5
+        beq schatt
+        jmp strip6
+; Schatten: Vom oberen und vom unteren Ring nur die beiden aeussersten
+; Ecken nehmen, das ergibt ein einziges Viereck. Steht der Streifen eher
+; aufrecht, sind es links und rechts, liegt er quer, oben und unten
+schatt  ldx rc
+        lda uoff,x
+        clc
+        adc j
+        sta shu                 ; der andere Ring
+        tay
+        ldx j
+        lda vy+1,x             ; Mitte = halbe Summe zweier Gegenecken
+        clc
+        adc vy+4,x
+        sta tmp
+        sta shm
+        lda vy+1,y
+        clc
+        adc vy+4,y
+        sta shm+1
+        ldx #0
+        sec
+        sbc tmp
+        bcs +
+        eor #$ff
+        adc #1
+        inx
++       stx shd
+        sta shy
+        lda cfg_scan            ; halbe Hoehe: y zaehlt doppelt
+        and #2
+        beq +
+        asl shy
++       ldx j
+        lda vx+1,x             ; Mitte = halbe Summe zweier Gegenecken
+        clc
+        adc vx+4,x
+        sta tmp
+        lda vx+1,y
+        clc
+        adc vx+4,y
+        ldx #0
+        sec
+        sbc tmp
+        bcs +
+        eor #$ff
+        adc #1
+        inx
++       stx shr
+        sta shx
+        cmp shy
+        bcc +
+        jmp shq
++
+        ldx j
+        lda vx+1,x
+        sta tmp
+        sta tmp2
+        ldy #1
+        sty sha
+        sty shb
+        ldy #2
+        lda vx+2,x
+        cmp tmp
+        bcs +
+        sta tmp
+        sty sha
++       cmp tmp2
+        bcc +
+        sta tmp2
+        sty shb
++
+        ldy #4
+        lda vx+4,x
+        cmp tmp
+        bcs +
+        sta tmp
+        sty sha
++       cmp tmp2
+        bcc +
+        sta tmp2
+        sty shb
++
+        ldy #5
+        lda vx+5,x
+        cmp tmp
+        bcs +
+        sta tmp
+        sty sha
++       cmp tmp2
+        bcc +
+        sta tmp2
+        sty shb
++
+        txa
+        clc
+        adc sha
+        sta sha
+        txa
+        clc
+        adc shb
+        sta shb
+        ldx shu
+        lda vx+1,x
+        sta tmp
+        sta tmp2
+        ldy #1
+        sty shc+1
+        sty shc
+        ldy #2
+        lda vx+2,x
+        cmp tmp
+        bcs +
+        sta tmp
+        sty shc+1
++       cmp tmp2
+        bcc +
+        sta tmp2
+        sty shc
++
+        ldy #4
+        lda vx+4,x
+        cmp tmp
+        bcs +
+        sta tmp
+        sty shc+1
++       cmp tmp2
+        bcc +
+        sta tmp2
+        sty shc
++
+        ldy #5
+        lda vx+5,x
+        cmp tmp
+        bcs +
+        sta tmp
+        sty shc+1
++       cmp tmp2
+        bcc +
+        sta tmp2
+        sty shc
++
+        txa
+        clc
+        adc shc+1
+        sta shc+1
+        txa
+        clc
+        adc shc
+        sta shc
+        ldx sha                 ; beide Paare auf die Hoehe ihrer Ringmitte
+        ldy shb
+        lda shm
+        jsr shmit
+        sta shv
+        sta shv+1
+        ldx shc
+        ldy shc+1
+        lda shm+1
+        jsr shmit
+        sta shv+2
+        sta shv+3
+        lda #3                  ; nach unten: links oben, rechts oben, ...
+        ldx shd
+        beq +
+        lda #7
++       jmp shz
+shq
+        ldx j
+        lda vy+1,x
+        sta tmp
+        sta tmp2
+        ldy #1
+        sty sha
+        sty shb
+        ldy #2
+        lda vy+2,x
+        cmp tmp
+        bcs +
+        sta tmp
+        sty sha
++       cmp tmp2
+        bcc +
+        sta tmp2
+        sty shb
++
+        ldy #4
+        lda vy+4,x
+        cmp tmp
+        bcs +
+        sta tmp
+        sty sha
++       cmp tmp2
+        bcc +
+        sta tmp2
+        sty shb
++
+        ldy #5
+        lda vy+5,x
+        cmp tmp
+        bcs +
+        sta tmp
+        sty sha
++       cmp tmp2
+        bcc +
+        sta tmp2
+        sty shb
++
+        txa
+        clc
+        adc sha
+        sta sha
+        txa
+        clc
+        adc shb
+        sta shb
+        ldx shu
+        lda vy+1,x
+        sta tmp
+        sta tmp2
+        ldy #1
+        sty shc+1
+        sty shc
+        ldy #2
+        lda vy+2,x
+        cmp tmp
+        bcs +
+        sta tmp
+        sty shc+1
++       cmp tmp2
+        bcc +
+        sta tmp2
+        sty shc
++
+        ldy #4
+        lda vy+4,x
+        cmp tmp
+        bcs +
+        sta tmp
+        sty shc+1
++       cmp tmp2
+        bcc +
+        sta tmp2
+        sty shc
++
+        ldy #5
+        lda vy+5,x
+        cmp tmp
+        bcs +
+        sta tmp
+        sty shc+1
++       cmp tmp2
+        bcc +
+        sta tmp2
+        sty shc
++
+        txa
+        clc
+        adc shc+1
+        sta shc+1
+        txa
+        clc
+        adc shc
+        sta shc
+        lda #0
+        sta shv
+        sta shv+1
+        sta shv+2
+        sta shv+3
+        lda #11
+        ldx shr
+        beq shz
+        lda #15
+shz     tax
+        ldy #3
+-       stx tmp
+        lda shp,x
+        tax
+        lda shv,x
+        sta tmp2
+        lda sha,x
+        tax
+        lda vx,x
+        sta qx,y
+        lda vy,x
+        clc
+        adc tmp2
+        sta qy,y
+        ldx tmp
+        dex
+        dey
+        bpl -
+        ldx #0
+        jmp fill
+shmit   sec                     ; (Summe - y von X - y von Y) / 2
+        sbc vy,x
+        sec
+        sbc vy,y
+        cmp #$80
+        ror
+        rts
+shm     !byte 0,0
+shv     !byte 0,0,0,0
+sha     !byte 0                 ; Ecken: Ring 1 klein, gross, Ring 2 gross, klein
+shb     !byte 0
+shc     !byte 0,0
+shu     !byte 0
+shx     !byte 0
+shy     !byte 0
+shd     !byte 0
+shr     !byte 0
+shp     !byte 0,1,2,3, 1,0,3,2, 0,3,2,1, 3,0,1,2 ; Reihenfolge im Uhrzeigersinn
 ; A = Drehung 0-15, Y = Streifen 0-7 -> ptr
 shadeptr
         asl
@@ -975,7 +1299,7 @@ drawtorso
         sta j
         jsr ustrip
         bcs +
-        jsr strip6
+        jsr streif
 +       inc rc
         lda rc
         cmp #5
@@ -1025,7 +1349,7 @@ drawhead
         sta j
         jsr ustrip
         bcs +
-        jsr strip6
+        jsr streif
 +       inc rc
         lda rc
         cmp #8
@@ -1188,11 +1512,11 @@ strip1  lda vx,x
         lsr
         and #$fe
         tay
-        ldx cfg_limb,y
+sl1     ldx cfg_limb,y          ; Schatten: ldx #0
         jmp fill
 
 ; zwei Flaechen zwischen Ring X und Ring X+3, Licht nach Winkel sa
-strip2  lda cfg_fast            ; Stufe 1 und 3: Glieder einfarbig
+strip2  lda cfg_fast            ; Stufe 1, 3 und 5: Glieder einfarbig
         and #1
         beq +
         jmp strip1
@@ -1880,20 +2204,120 @@ fills   lda #1
 ;  Zeilen wird uebersprungen, das Loeschen nimmt nur die geraden, und
 ;  Punktmuster wechseln von Zeile zu Zeile
 ; ============================================================
-scan    lda cfg_scan
+scan    ldy #$bd                ; Schatten: Arme und Beine immer mit Muster 0
+        ldx #<cfg_limb
+        lda cfg_fast
+        cmp #5
+        bne +
+        ldy #$a2                ; ldx #0
+        ldx #0
++       lda #>cfg_limb
+        cpy #$a2
+        bne +
+        lda #$ea
++       sta sl1+2
+        stx sl1+1
+        cpy #$bd
+        bne +
+        ldy #$be                ; ldx cfg_limb,y
++       sty sl1
+        ldy #$ea                ; nop
+        lda cfg_scan
         and #2
-        beq sc1
-        ldx #11-1              ; alle y-Werte noch einmal halbieren
+        beq +
+        ldy #$4a                ; lsr: alle y-Werte noch einmal halbieren
++       sty tmp
+        ldx #11-1
 -       lda hylo,x
         sta p0
         lda hyhi,x
         sta p0+1
         ldy #0
-        lda #$4a                ; lsr
+        lda tmp
         sta (p0),y
         dex
         bpl -
-        ldx #47                 ; Tabellen fuer 48 Zeilen
+        ldx #7                  ; Fueller: alles wie am Anfang
+-       jsr scort
+        ldy #2
+--      cpx #6                  ; 6 und 7: volle Bytes in der Mitte
+        bcs +
+        lda sckan,y
+        jmp ++
++       lda scmit,y
+++      sta (p0),y
+        dey
+        bpl --
+        ldy vib,x
+        lda #$b1                ; lda (p0),y und eor
+        cpx #6
+        bcc +
+        lda #$91                ; sta (p0),y und jmp
++       sta (ptr),y
+        iny
+        lda #p0
+        sta (ptr),y
+        iny
+        lda #$45
+        cpx #6
+        bcc +
+        lda #$4c
++       sta (ptr),y
+        dex
+        bpl -
+        ldx #4
+-       lda scset,x
+        sta set1,x
+        sta set2,x
+        lda sccl1,x
+        sta clx,x
+        lda sccl2,x
+        sta cl5,x
+        dex
+        bpl -
+        ldx #2
+-       lda scro1,x
+        sta row1,x
+        lda scro2,x
+        sta row2,x
+        dex
+        bpl -
+        lda #<(vx+6)            ; Streifen: wieder der naechste Ring
+        sta smx1+1
+        sta smx2+1
+        lda #<(vy+6)
+        sta smy1+1
+        sta smy2+1
+        lda #<nxt6
+        sta smnx+1
+        lda #>nxt6
+        sta smnx+2
+        lda #$8d
+        sta cls1                ; wieder alle Zeilen
+        lda #$ea
+        sta cly                 ; wieder alle Zeilen
+        sta clz
+        lda cfg_scan
+        and #2
+        bne sclow
+        ldx #95                 ; Tabellen fuer 96 Zeilen
+-       txa
+        asl
+        and #63
+        sta yofs,x
+        txa
+        lsr
+        lsr
+        lsr
+        lsr
+        lsr
+        sta third,x
+        dex
+        bpl -
+        ldx #63
+        lda #32
+        bne sc0
+sclow   ldx #47                 ; Tabellen fuer 48 Zeilen
 -       txa
         asl
         asl
@@ -1907,31 +2331,32 @@ scan    lda cfg_scan
         sta third,x
         dex
         bpl -
-        lsr segend
-        lsr segend+1
-        lsr segend+2
-        lda #61
-        sta add1
-        sta add2
-        sta add3
-        sta add4
         ldx #7                  ; statt der zweiten Zeile zu den Stuecken,
--       lda scnl,x              ; die Zeile 2 bis 4 schreiben
-        sta p0
-        lda scnh,x
-        sta p0+1
+-       jsr scort               ; die Zeile 2 bis 4 schreiben
         ldy #0
         lda #$4c                ; jmp
         sta (p0),y
         iny
-        lda vil,x
+        lda ptr
         sta (p0),y
         iny
-        lda vih,x
+        lda ptr+1
         sta (p0),y
         dex
         bpl -
-sc1     lda cfg_scan
+        ldx #61
+        lda #16
+sc0     stx add1
+        stx add2
+        stx add3
+        stx add4
+        sta segend
+        asl
+        sta segend+1
+        clc
+        adc segend
+        sta segend+2
+        lda cfg_scan
         lsr
         bcs +
         rts
@@ -1951,19 +2376,14 @@ sc1     lda cfg_scan
         and #2
         beq sczwei
         ldx #7                  ; halbe Hoehe: nur die dritte Zeile schreiben
--       lda scnl,x
-        sta p0
-        lda scnh,x
-        sta p0+1
+-       jsr scort
         ldy #1
-        lda vil,x
-        sta ptr
+        lda ptr
         clc
         adc vie,x
         sta (p0),y
         iny
-        lda vih,x
-        sta ptr+1
+        lda ptr+1
         adc #0
         sta (p0),y
         ldy vib,x               ; und danach gleich zurueck
@@ -1982,10 +2402,7 @@ sc1     lda cfg_scan
         bpl -
         rts
 sczwei  ldx #7
--       lda scnl,x
-        sta p0
-        lda scnh,x
-        sta p0+1
+-       jsr scort
         ldy #0
         lda #$d0                ; bne, Y ist hier nie 0
         sta (p0),y
@@ -2011,6 +2428,23 @@ sczwei  ldx #7
         sta set2+3
         sta set2+4
         rts
+; Schreibstelle X: Adresse nach p0, die des Stuecks dazu nach ptr
+scort   lda scnl,x
+        sta p0
+        lda scnh,x
+        sta p0+1
+        lda vil,x
+        sta ptr
+        lda vih,x
+        sta ptr+1
+        rts
+sckan   !byte $b1,p0,$45        ; so sehen die Stellen am Anfang aus
+scmit   !byte $a5,pb,$91
+scset   !byte $bd,<(cfg_pat+8),>(cfg_pat+8),$85,pb
+sccl1   !byte $99,$00,$d0,$99,$40
+sccl2   !byte $99,$00,$ff,$99,$40
+scro1   !byte $b4,ledge,$98
+scro2   !byte $b4,redge,$98
 hylo    !byte <hy1,<hy2,<hy3,<hy4,<hy5,<hy6,<hy7,<hy8,<hy9,<hy10,<hy11
 hyhi    !byte >hy1,>hy2,>hy3,>hy4,>hy5,>hy6,>hy7,>hy8,>hy9,>hy10,>hy11
 clx1    !byte $88,$ca,$d0,(clst-clx-4)&255,$60
@@ -2116,8 +2550,8 @@ nxt6    !byte 1,2,3,4,5,0
 nxtu    !byte 255,2,4,255,5,1 ; Vierkant: Ecken 1,2,4,5
 uring   !byte 0,0,1,0,0,1,0,0,1,0
 uoff    !byte 6,12,0,6,0,6,12,0 ; Abstand zum unteren Ring je Streifen, 0 = entfaellt
-handofs !byte 12,12,9,9
-ankofs  !byte 105,105,102,102
+handofs !byte 12,12,9,9,9,9
+ankofs  !byte 105,105,102,102,102,102
 ring6   !for .n, 0, 9 { !byte .n*6 }
 cent    !byte 0,1,19,40,70,80,63,42,1,<-45 ; Ringlage *64
 armofs  !byte 4,6
@@ -2161,7 +2595,7 @@ cfg_color = cfg         ; Farb-RAM (Farbe 0-7, +8 = Multicolor)
 cfg_k     = cfg+1       ; Bildschirmbilder je Schluesselbild (2-8)
 cfg_col1  = cfg+2       ; $d022
 cfg_col2  = cfg+3       ; $d023
-cfg_fast  = cfg+4       ; 1 = Glieder einfarbig, 2 = Vierkant (39 Flaechen), 3 = 31
+cfg_fast  = cfg+4       ; 1 Glieder einfarbig, 2 = 39 Flaechen, 3 = 31, 5 Schatten
 cfg_keys  = cfg+5       ; Anzahl Schritte (16 Bit)
 segm      = cfg+240     ; Rand um jeden der 13 Knochen in colrange
 cfg_scan  = cfg+7       ; Bit 0: jede zweite Zeile frei, Bit 1: halbe Hoehe

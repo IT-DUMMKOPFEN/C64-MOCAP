@@ -217,6 +217,15 @@
 :mkpoint    ein Eckpunkt eines Rings
 :fill       ein Viereck fuellen, X = Helligkeit, Ecken in qx/qy
 :fills      ebenso, linke Kante ist die des vorigen Vierecks
+:schatt     Schatten: ein Viereck aus den aeussersten Ecken zweier Ringe
+@if join
+:stil       Figur des naechsten Eintrags einstellen (Byte 23, siehe 8.)
+:sttau      Schattierung zweier Koerpermodelle austauschen
+@end
+@if mix
+:knochen    Strichmaennchen aus den Punkten des Koerpers zeichnen
+:k_line     dicke Linie, k_joint ein Gelenk, k_kreis der Kopf
+@end
 @end
 @if single
 :matrix     Zeichen anordnen: eine Figur, Mitte, doppelt, gespiegelt
@@ -302,6 +311,9 @@
 ;       255 = dieser Streifen bleibt schwarz
 ;   19-21 Farbe der Figur: Farb-RAM, $D022, $D023
 ;   22  1 = Figur in der Mitte, 2 = doppelt, 3 = gespiegelt
+;   23  Figur (nur Low Poly): Bits 0-2 0 fein, 1 einfacher, 2 39 Polygone,
+;       3 31 Polygone, 5 Schatten, 6 Bones, 7 Bones+; Bit 3 jede zweite
+;       Zeile frei, Bit 4 halbe Hoehe
 ;   24-25 Adresse des Flugplans
 ;   Bei Tunnel und Moire bedeuten diese Bytes etwas anderes:
 ;    3-4 Malcode, 7-8 Anfang und 9-10 Ende des Verlaufs,

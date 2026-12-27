@@ -241,6 +241,9 @@
 ;       255 = this stripe stays black
 ;   19-21 colour of the figure: colour RAM, $D022, $D023
 ;   22  1 = figure in the centre, 2 = twice, 3 = mirrored
+;   23  figure (low poly only): bits 0-2 0 fine, 1 simpler, 2 39 polygons,
+;       3 31 polygons, 5 shadow, 6 Bones, 7 Bones+; bit 3 every other
+;       line blank, bit 4 half height
 ;   24-25 address of the flight plan
 ;   With tunnel or moire these bytes have another meaning:
 ;    3-4 painting code, 7-8 start and 9-10 end of the gradient,
@@ -746,7 +749,7 @@ prof2   ; --- joints ---
         adc mul17,y
         sta jo
 -       lda i
-        cmp cfg_weg             ; Bones+: no pelvis centre
+        cmp cfg_weg             ; Bones+: without the centre of the pelvis
         beq ++
         jsr joint
 ++      dec jo
@@ -3488,6 +3491,7 @@ sz1     lda $ffff,y
         lda e_fl
         and #8
         bne szx
+szfarb
         lda szn+19              ; colour of the figure
         sta cfg_color
         lda e_fl                ; tunnel, moire: it comes from $D021
@@ -4252,6 +4256,7 @@ vo1     lda swnext              ; effects right in the next frame
         beq vo5
 vo2     sta invan               ; switch the drawing over, refill both buffers
         jsr wende
+vo3
         lda #2
         sta fuell
         sta pend2
@@ -5327,6 +5332,13 @@ e_rz    !byte 0
 e_mo    !word 0
 e_mb    !word 0
 e_tc    !word 0
+e_r0f   !word 0
+e_r1f   !word 0
+e_r2f   !word 0
+e_sa    !word 0
+e_sf    !byte 0
+e_kr    !byte 0
+e_frei  !byte 0
 ;@JOINEND@
 ; ============================================================
 ;  data about music and packing (from the app)

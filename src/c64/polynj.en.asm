@@ -167,6 +167,9 @@
 ;   mkpoint    one corner point of a ring
 ;   fill       fill one polygon, X = brightness, corners in qx/qy
 ;   fills      the same, but the left edge is that of the last polygon
+;   schatt     shadow: one polygon from the outermost corners of two rings
+;   stil       set the figure of the next entry (byte 23, see 8.)
+;   sttau      swap the shading of two body models
 ;  interrupts and music
 ;   irq0       line 254, see 3.
 ;   flipdone   things to do right after the swap
@@ -246,6 +249,9 @@
 ;       255 = this stripe stays black
 ;   19-21 colour of the figure: colour RAM, $D022, $D023
 ;   22  1 = figure in the centre, 2 = twice, 3 = mirrored
+;   23  figure (low poly only): bits 0-2 0 fine, 1 simpler, 2 39 polygons,
+;       3 31 polygons, 5 shadow, 6 Bones, 7 Bones+; bit 3 every other
+;       line blank, bit 4 half height
 ;   24-25 address of the flight plan
 ;   With tunnel or moire these bytes have another meaning:
 ;    3-4 painting code, 7-8 start and 9-10 end of the gradient,
@@ -599,6 +605,7 @@ rast2   cmp $d012
         jsr sidstart
         jsr eich
         jsr wsuch
+        jsr stilan
         jsr jinit
         jsr rewind
         lda #<irq0
@@ -680,6 +687,7 @@ main    sei
         asl
         asl
         sta ph16
+        jsr stil
         ldx cfg_np
         dex
         stx pn
@@ -1382,6 +1390,13 @@ rfull   lda ux,x
         lda ring6,x
         sta j
         !for .c, 0, 5 {
+        !if .c%3 = 2 {          ; front and back centre: the shadow does not need them
+        lda cfg_fast
+        cmp #5
+        bne +
+        jmp ++
++
+        }
         ldx j
         lda cfg_rings+.c,x
         +setfac
@@ -1391,6 +1406,7 @@ rfull   lda ux,x
         !if .c < 2 { ldy qx+1 } else { ldy qx+3 }
         +mul
         sta ky+.c
+++
         }
         ldx rr
         lda gx,x
@@ -1584,6 +1600,322 @@ s6s     dec i
         jmp s6l
 +       rts
 
+; Draw a strip: shaded or as a shadow
+streif  lda cfg_fast
+        cmp #5
+        beq schatt
+        jmp strip6
+; Shadow: from the upper and the lower ring take only the two outermost
+; corners, that makes one single polygon. If the strip stands more
+; upright, these are left and right, if it lies flat, top and bottom
+schatt  ldx rc
+        lda uoff,x
+        clc
+        adc j
+        sta shu                 ; the other ring
+        tay
+        ldx j
+        lda vy+1,x             ; centre = half the sum of two opposite corners
+        clc
+        adc vy+4,x
+        sta tmp
+        sta shm
+        lda vy+1,y
+        clc
+        adc vy+4,y
+        sta shm+1
+        ldx #0
+        sec
+        sbc tmp
+        bcs +
+        eor #$ff
+        adc #1
+        inx
++       stx shd
+        sta shy
+        lda cfg_scan            ; half height: y counts twice
+        and #2
+        beq +
+        asl shy
++       ldx j
+        lda vx+1,x             ; centre = half the sum of two opposite corners
+        clc
+        adc vx+4,x
+        sta tmp
+        lda vx+1,y
+        clc
+        adc vx+4,y
+        ldx #0
+        sec
+        sbc tmp
+        bcs +
+        eor #$ff
+        adc #1
+        inx
++       stx shr
+        sta shx
+        cmp shy
+        bcc +
+        jmp shq
++
+        ldx j
+        lda vx+1,x
+        sta tmp
+        sta tmp2
+        ldy #1
+        sty sha
+        sty shb
+        ldy #2
+        lda vx+2,x
+        cmp tmp
+        bcs +
+        sta tmp
+        sty sha
++       cmp tmp2
+        bcc +
+        sta tmp2
+        sty shb
++
+        ldy #4
+        lda vx+4,x
+        cmp tmp
+        bcs +
+        sta tmp
+        sty sha
++       cmp tmp2
+        bcc +
+        sta tmp2
+        sty shb
++
+        ldy #5
+        lda vx+5,x
+        cmp tmp
+        bcs +
+        sta tmp
+        sty sha
++       cmp tmp2
+        bcc +
+        sta tmp2
+        sty shb
++
+        txa
+        clc
+        adc sha
+        sta sha
+        txa
+        clc
+        adc shb
+        sta shb
+        ldx shu
+        lda vx+1,x
+        sta tmp
+        sta tmp2
+        ldy #1
+        sty shc+1
+        sty shc
+        ldy #2
+        lda vx+2,x
+        cmp tmp
+        bcs +
+        sta tmp
+        sty shc+1
++       cmp tmp2
+        bcc +
+        sta tmp2
+        sty shc
++
+        ldy #4
+        lda vx+4,x
+        cmp tmp
+        bcs +
+        sta tmp
+        sty shc+1
++       cmp tmp2
+        bcc +
+        sta tmp2
+        sty shc
++
+        ldy #5
+        lda vx+5,x
+        cmp tmp
+        bcs +
+        sta tmp
+        sty shc+1
++       cmp tmp2
+        bcc +
+        sta tmp2
+        sty shc
++
+        txa
+        clc
+        adc shc+1
+        sta shc+1
+        txa
+        clc
+        adc shc
+        sta shc
+        ldx sha                 ; move both pairs to the height of the centre of their ring
+        ldy shb
+        lda shm
+        jsr shmit
+        sta shv
+        sta shv+1
+        ldx shc
+        ldy shc+1
+        lda shm+1
+        jsr shmit
+        sta shv+2
+        sta shv+3
+        lda #3                  ; downwards: top left, top right, ...
+        ldx shd
+        beq +
+        lda #7
++       jmp shz
+shq
+        ldx j
+        lda vy+1,x
+        sta tmp
+        sta tmp2
+        ldy #1
+        sty sha
+        sty shb
+        ldy #2
+        lda vy+2,x
+        cmp tmp
+        bcs +
+        sta tmp
+        sty sha
++       cmp tmp2
+        bcc +
+        sta tmp2
+        sty shb
++
+        ldy #4
+        lda vy+4,x
+        cmp tmp
+        bcs +
+        sta tmp
+        sty sha
++       cmp tmp2
+        bcc +
+        sta tmp2
+        sty shb
++
+        ldy #5
+        lda vy+5,x
+        cmp tmp
+        bcs +
+        sta tmp
+        sty sha
++       cmp tmp2
+        bcc +
+        sta tmp2
+        sty shb
++
+        txa
+        clc
+        adc sha
+        sta sha
+        txa
+        clc
+        adc shb
+        sta shb
+        ldx shu
+        lda vy+1,x
+        sta tmp
+        sta tmp2
+        ldy #1
+        sty shc+1
+        sty shc
+        ldy #2
+        lda vy+2,x
+        cmp tmp
+        bcs +
+        sta tmp
+        sty shc+1
++       cmp tmp2
+        bcc +
+        sta tmp2
+        sty shc
++
+        ldy #4
+        lda vy+4,x
+        cmp tmp
+        bcs +
+        sta tmp
+        sty shc+1
++       cmp tmp2
+        bcc +
+        sta tmp2
+        sty shc
++
+        ldy #5
+        lda vy+5,x
+        cmp tmp
+        bcs +
+        sta tmp
+        sty shc+1
++       cmp tmp2
+        bcc +
+        sta tmp2
+        sty shc
++
+        txa
+        clc
+        adc shc+1
+        sta shc+1
+        txa
+        clc
+        adc shc
+        sta shc
+        lda #0
+        sta shv
+        sta shv+1
+        sta shv+2
+        sta shv+3
+        lda #11
+        ldx shr
+        beq shz
+        lda #15
+shz     tax
+        ldy #3
+-       stx tmp
+        lda shp,x
+        tax
+        lda shv,x
+        sta tmp2
+        lda sha,x
+        tax
+        lda vx,x
+        sta qx,y
+        lda vy,x
+        clc
+        adc tmp2
+        sta qy,y
+        ldx tmp
+        dex
+        dey
+        bpl -
+        ldx #0
+        jmp fill
+shmit   sec                     ; (sum - y of X - y of Y) / 2
+        sbc vy,x
+        sec
+        sbc vy,y
+        cmp #$80
+        ror
+        rts
+shm     !byte 0,0
+shv     !byte 0,0,0,0
+sha     !byte 0                 ; corners: ring 1 small, large, ring 2 large, small
+shb     !byte 0
+shc     !byte 0,0
+shu     !byte 0
+shx     !byte 0
+shy     !byte 0
+shd     !byte 0
+shr     !byte 0
+shp     !byte 0,1,2,3, 1,0,3,2, 0,3,2,1, 3,0,1,2 ; clockwise order
 ; A = rotation 0-15, Y = strip 0-7 -> ptr
 shadeptr
         asl
@@ -1659,7 +1991,7 @@ drawtorso
         sta j
         jsr ustrip
         bcs +
-        jsr strip6
+        jsr streif
 +       inc rc
         lda rc
         cmp #5
@@ -1709,7 +2041,7 @@ drawhead
         sta j
         jsr ustrip
         bcs +
-        jsr strip6
+        jsr streif
 +       inc rc
         lda rc
         cmp #8
@@ -1872,11 +2204,11 @@ strip1  lda vx,x
         lsr
         and #$fe
         tay
-        ldx cfg_limb,y
+sl1     ldx cfg_limb,y          ; shadow: ldx #0
         jmp fill
 
 ; two faces between ring X and ring X+3, light by angle sa
-strip2  lda cfg_fast            ; levels 1 and 3: limbs in one colour
+strip2  lda cfg_fast            ; levels 1, 3 and 5: limbs in one colour
         and #1
         beq +
         jmp strip1
@@ -2578,20 +2910,121 @@ fills   lda #1
 ;  is skipped, clearing takes only the even ones, and
 ;  dither patterns alternate from row to row
 ; ============================================================
-scan    lda cfg_scan
+scan    ldy #$bd                ; shadow: arms and legs always with pattern 0
+        ldx #<cfg_limb
+        lda cfg_fast
+        cmp #5
+        bne +
+        ldy #$a2                ; ldx #0
+        ldx #0
++       lda #>cfg_limb
+        cpy #$a2
+        bne +
+        lda #$ea
++       sta sl1+2
+        stx sl1+1
+        cpy #$bd
+        bne +
+        ldy #$be                ; ldx cfg_limb,y
++       sty sl1
+        ldy #$ea                ; nop
+        lda cfg_scan
         and #2
-        beq sc1
-        ldx #11-1              ; halve all y values once more
+        beq +
+        ldy #$4a                ; lsr: halve all y values once more
++       sty tmp
+        ldx #11-1
 -       lda hylo,x
         sta p0
         lda hyhi,x
         sta p0+1
         ldy #0
-        lda #$4a                ; lsr
+        lda tmp
         sta (p0),y
         dex
         bpl -
-        ldx #47                 ; tables for 48 rows
+        ldx #7                  ; filler: everything as at the start
+-       jsr scort
+        ldy #2
+--      cpx #6                  ; 6 and 7: full bytes in the middle
+        bcs +
+        lda sckan,y
+        jmp ++
++       lda scmit,y
+++      sta (p0),y
+        dey
+        bpl --
+        ldy vib,x
+        lda #$b1                ; lda (p0),y and eor
+        cpx #6
+        bcc +
+        lda #$91                ; sta (p0),y and jmp
++       sta (ptr),y
+        iny
+        lda #p0
+        sta (ptr),y
+        iny
+        lda #$45
+        cpx #6
+        bcc +
+        lda #$4c
++       sta (ptr),y
+        dex
+        bpl -
+        ldx #4
+-       lda scset,x
+        sta set1,x
+        sta set2,x
+        lda sccl1,x
+        sta clx,x
+        lda sccl2,x
+        sta cl5,x
+        dex
+        bpl -
+        ldx #2
+-       lda scro1,x
+        sta row1,x
+        lda scro2,x
+        sta row2,x
+        dex
+        bpl -
+        lda #<(vx+6)            ; strips: the next ring again
+        sta smx1+1
+        sta smx2+1
+        lda #<(vy+6)
+        sta smy1+1
+        sta smy2+1
+        lda #<nxt6
+        sta smnx+1
+        lda #>nxt6
+        sta smnx+2
+        lda #$8d
+        sta cls1                ; all lines again
+        sta cls2
+        lda #$ea
+        sta cly                 ; all lines again
+        sta clz
+        lda cfg_scan
+        and #2
+        bne sclow
+        ldx #95                 ; tables for 96 rows
+-       txa
+        asl
+        and #63
+        sta yofs,x
+        txa
+        lsr
+        lsr
+        lsr
+        lsr
+        lsr
+        sta third,x
+        dex
+        bpl -
+        ldx #63
+        lda #32
+        bne sc0
+sclow   ldx #47                 ; tables for 48 rows
 -       txa
         asl
         asl
@@ -2605,31 +3038,32 @@ scan    lda cfg_scan
         sta third,x
         dex
         bpl -
-        lsr segend
-        lsr segend+1
-        lsr segend+2
-        lda #61
-        sta add1
-        sta add2
-        sta add3
-        sta add4
         ldx #7                  ; instead of the second line jump to the pieces
--       lda scnl,x              ; that write lines 2 to 4
-        sta p0
-        lda scnh,x
-        sta p0+1
+-       jsr scort               ; that write lines 2 to 4
         ldy #0
         lda #$4c                ; jmp
         sta (p0),y
         iny
-        lda vil,x
+        lda ptr
         sta (p0),y
         iny
-        lda vih,x
+        lda ptr+1
         sta (p0),y
         dex
         bpl -
-sc1     lda cfg_scan
+        ldx #61
+        lda #16
+sc0     stx add1
+        stx add2
+        stx add3
+        stx add4
+        sta segend
+        asl
+        sta segend+1
+        clc
+        adc segend
+        sta segend+2
+        lda cfg_scan
         lsr
         bcs +
         rts
@@ -2650,19 +3084,14 @@ sc1     lda cfg_scan
         and #2
         beq sczwei
         ldx #7                  ; half height: write only the third line
--       lda scnl,x
-        sta p0
-        lda scnh,x
-        sta p0+1
+-       jsr scort
         ldy #1
-        lda vil,x
-        sta ptr
+        lda ptr
         clc
         adc vie,x
         sta (p0),y
         iny
-        lda vih,x
-        sta ptr+1
+        lda ptr+1
         adc #0
         sta (p0),y
         ldy vib,x               ; and return right after it
@@ -2681,10 +3110,7 @@ sc1     lda cfg_scan
         bpl -
         rts
 sczwei  ldx #7
--       lda scnl,x
-        sta p0
-        lda scnh,x
-        sta p0+1
+-       jsr scort
         ldy #0
         lda #$d0                ; bne, Y is never 0 here
         sta (p0),y
@@ -2710,6 +3136,23 @@ sczwei  ldx #7
         sta set2+3
         sta set2+4
         rts
+; Place that writes X: address to p0, that of its piece to ptr
+scort   lda scnl,x
+        sta p0
+        lda scnh,x
+        sta p0+1
+        lda vil,x
+        sta ptr
+        lda vih,x
+        sta ptr+1
+        rts
+sckan   !byte $b1,p0,$45        ; this is what these places look like at the start
+scmit   !byte $a5,pb,$91
+scset   !byte $bd,<(cfg_pat+8),>(cfg_pat+8),$85,pb
+sccl1   !byte $99,$00,$d0,$99,$40
+sccl2   !byte $99,$00,$ff,$99,$40
+scro1   !byte $b4,ledge,$98
+scro2   !byte $b4,redge,$98
 hylo    !byte <hy1,<hy2,<hy3,<hy4,<hy5,<hy6,<hy7,<hy8,<hy9,<hy10,<hy11
 hyhi    !byte >hy1,>hy2,>hy3,>hy4,>hy5,>hy6,>hy7,>hy8,>hy9,>hy10,>hy11
 clx1    !byte $88,$ca,$d0,(clst-clx-4)&255,$60
@@ -3074,8 +3517,8 @@ nxt6    !byte 1,2,3,4,5,0
 nxtu    !byte 255,2,4,255,5,1 ; box: corners 1,2,4,5
 uring   !byte 0,0,1,0,0,1,0,0,1,0
 uoff    !byte 6,12,0,6,0,6,12,0 ; distance to the lower ring per strip, 0 = skipped
-handofs !byte 12,12,9,9
-ankofs  !byte 105,105,102,102
+handofs !byte 12,12,9,9,9,9
+ankofs  !byte 105,105,102,102,102,102
 ring6   !for .n, 0, 9 { !byte .n*6 }
 cent    !byte 0,1,19,40,70,80,63,42,1,<-45 ; ring position *64
 armofs  !byte 4,6
@@ -3723,7 +4166,7 @@ oben    tya
         cpx j_first
         bcs -
 ob2
-        lda #$18                ; running colours need single-colour characters
+        lda d16                 ; running colours need single-colour characters
         ldx e_tm
         cpx #2
         bne +
@@ -4605,16 +5048,31 @@ sz1     lda $ffff,y
         sta rrow
         lda #0
         sta rfe
+        lda szn+23              ; stick figures have one colour in full resolution
+        and #7
+        cmp #6
+        bcc +
+        lda szn                 ; in the tunnel multicolour mode stays on: colours
+        and #32                 ; 0-7 show every single pixel there as well
+        bne +
+        lda #$08
+        bne ++
++       lda #$18
+++      sta d16
+        lda szn+23              ; another figure: its colours apply at once
+        cmp stfarb
+        sta stfarb
+        bne szfarb
         lda e_fl
         and #8
         bne szx
+szfarb
         lda szn+19              ; colour of the figure
         sta cfg_color
         lda e_fl                ; tunnel, moire: it comes from $D021
         and #32
         beq +
         lda cfg_color
-        and #7
         sta hgf
 +
         lda szn+20
@@ -5319,6 +5777,151 @@ we1     lda cfg_pat,x
         bpl we1
         rts
 pat2    !fill 16,0
+; Figure of the entry: bits 0-2 kind (0 fine, 1 simpler, 2 39 polygons,
+; 3 31 polygons, 5 shadow, 6 Bones, 7 Bones+), bit 3 every other line
+; blank, bit 4 half height. Change before the pose is calculated
+stil    lda swnext
+        bne +
+        rts
++       ldx jpos
+        lda bu1+1
+        sta st1+1
+        lda bu1+2
+        sta st1+2
+        lda bu2+1
+        sta st2+1
+        lda bu2+2
+        sta st2+2
+st1     lda $ffff,x
+        sta p0
+st2     lda $ffff,x
+        sta p0+1
+        ldy #23
+        lda (p0),y
+        cmp stilw
+        bne +
+        rts
++       sta stilw
+        inc stneu
+        tax
+        and #7
+        sta cfg_fast
+        txa
+        lsr
+        lsr
+        lsr
+        sta cfg_scan
+;@STILK@
+        jsr scan
+        lda e_r0f+1             ; only one kind of body in the sequence?
+        ora e_r1f+1
+        beq st9
+        ldx cfg_fast
+        ldy stfam,x
+        bmi st9                 ; stick figures need no model
+        cpy #4
+        beq st5                 ; shadow: no shading
+        tya
+        lsr
+        cmp e_sf
+        beq st5
+        sta e_sf
+        tya
+        pha
+        jsr sttau
+        pla
+        tay
+st5     lda e_r0f,y             ; rings and widths
+        sta p0
+        lda e_r0f+1,y
+        sta p0+1
+        jsr stziel
+        lda cfg_np
+        sta stn
+st6     ldy #71
+-       lda (p0),y
+        sta (ptr),y
+        dey
+        bpl -
+        lda p0
+        clc
+        adc #72
+        sta p0
+        bcc +
+        inc p0+1
++       jsr stnaech
+        dec stn
+        bne st6
+st9     rts
+; Swap the shading of both bodies, 768 bytes per person
+sttau   lda e_sa
+        sta p0
+        lda e_sa+1
+        sta p0+1
+        jsr stziel
+        lda cfg_np
+        sta stn
+st7     lda ptr                 ; it starts 72 bytes behind the rings
+        clc
+        adc #72
+        sta ptr
+        bcc +
+        inc ptr+1
++       ldx #3
+        ldy #0
+-       lda (p0),y
+        pha
+        lda (ptr),y
+        sta (p0),y
+        pla
+        sta (ptr),y
+        iny
+        bne -
+        inc p0+1
+        inc ptr+1
+        dex
+        bne -
+        dec ptr+1               ; back to the start of the model
+        dec ptr+1
+        dec ptr+1
+        lda ptr
+        sec
+        sbc #72
+        sta ptr
+        bcs +
+        dec ptr+1
++       jsr stnaech
+        dec stn
+        bne st7
+        rts
+stziel
+        lda cfg_pmod
+        sta ptr
+        lda cfg_pmod+1
+        sta ptr+1
+        rts
+stnaech lda ptr                 ; model of the next person
+        clc
+        adc #<840
+        sta ptr
+        lda ptr+1
+        adc #>840
+        sta ptr+1
+        rts
+stilan  lda cfg_scan            ; at the start the style of the first entry applies
+        asl
+        asl
+        asl
+        ora cfg_fast
+        sta stilw
+        sta stfarb
+        rts
+stfam   !byte 0,0,2,2,2,4,128,128 ; kind -> place of the address of its rings
+stilw   !byte 0
+stneu   !byte 0
+stfarb  !byte 0
+stn     !byte 0
+d16     !byte $18               ; $D016 in the field of the figure
 ; Before drawing: has a new entry begun, switch the buffers over
 vorher  lda swnext
         beq vo5
@@ -5334,6 +5937,15 @@ bu2     lda $ffff,x
         lda (p0),y
         and #32
         sta but
+        lda stneu               ; another figure: also switch everything at the same time
+        beq +
+        lda #0
+        sta stneu
+        lda but
+        cmp invan
+        bne vo2
+        jmp vo3
++
         lda but
         cmp invan
         bne vo2
@@ -5350,6 +5962,7 @@ vo1     lda swnext              ; effects right in the next frame
         beq vo5
 vo2     sta invan               ; switch the drawing over, refill both buffers
         jsr wende
+vo3
         lda #2
         sta fuell
         sta pend2
@@ -6016,7 +6629,7 @@ im0     stx $d021
         bne +
         lda #$16                ; at the end of line 66, before that the text would still change
         sta gzr+1
-        lda #$18
+        lda d16
         ldx #65
         jsr genau
         lda #$18
@@ -6026,7 +6639,7 @@ im0     stx $d021
 -       lda $d012
         cmp #67
         bcc -
-++      lda #$18
+++      lda d16
         sta $d016
         lda e_sm
         bne +
@@ -6454,6 +7067,13 @@ e_rz    !byte 0
 e_mo    !word 0
 e_mb    !word 0
 e_tc    !word 0
+e_r0f   !word 0
+e_r1f   !word 0
+e_r2f   !word 0
+e_sa    !word 0
+e_sf    !byte 0
+e_kr    !byte 0
+e_frei  !byte 0
 ;@JOINEND@
 ; ============================================================
 ;  data about music and packing (from the app)
@@ -6486,7 +7106,7 @@ cfg_color = cfg         ; colour RAM (colour 0-7, +8 = multicolour)
 cfg_k     = cfg+1       ; screen frames per key frame (2-8)
 cfg_col1  = cfg+2       ; $d022
 cfg_col2  = cfg+3       ; $d023
-cfg_fast  = cfg+4       ; 1 = limbs in one colour, 2 = box model (39 faces), 3 = 31
+cfg_fast  = cfg+4       ; 1 limbs in one colour, 2 = 39 faces, 3 = 31, 5 shadow
 cfg_keys  = cfg+5       ; number of steps (16 bits)
 segm      = cfg+240     ; margin around each of the 13 bones in colrange
 cfg_scan  = cfg+7       ; bit 0: every other line blank, bit 1: half height

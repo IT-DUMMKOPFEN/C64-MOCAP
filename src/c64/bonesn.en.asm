@@ -607,7 +607,7 @@ prof2   ; --- joints ---
         adc mul17,y
         sta jo
 -       lda i
-        cmp cfg_weg             ; Bones+: no pelvis centre
+        cmp cfg_weg             ; Bones+: without the centre of the pelvis
         beq ++
         jsr joint
 ++      dec jo

@@ -1362,9 +1362,11 @@ sz1     lda $ffff,y
 ;@FIGNEU@
         lda #0
         sta rfe
+;@STILD@
         lda e_fl
         and #8
         bne szx
+szfarb
         lda szn+19              ; Farbe der Figur
         sta cfg_color
         lda e_fl                ; Tunnel, Moire: sie kommt aus $D021
@@ -2042,6 +2044,7 @@ bu2     lda $ffff,x
         and #32
         sta but
 ;@DOPPEL@
+;@STILW@
         lda but
         cmp invan
         bne vo2
@@ -2056,8 +2059,10 @@ vo1     lda swnext              ; Effekte gleich im naechsten Bild
         lda #0
         sta swnext
         beq vo5
+;@STILV@
 vo2     sta invan               ; Zeichnen umstellen, beide Puffer neu fuellen
         jsr wende
+vo3
         lda #2
         sta fuell
         sta pend2
@@ -3068,6 +3073,13 @@ e_rz    !byte 0
 e_mo    !word 0
 e_mb    !word 0
 e_tc    !word 0
+e_r0f   !word 0
+e_r1f   !word 0
+e_r2f   !word 0
+e_sa    !word 0
+e_sf    !byte 0
+e_kr    !byte 0
+e_frei  !byte 0
 ;@JOINEND@
 """
 KOPF="""        ldx j_first             ; Koepfe: Sprites 0 bis j_first-1
@@ -3200,7 +3212,7 @@ rgx     rts
 rt1     lda $ffff,x
         rts
 """
-HO="""        lda #$18                ; laufende Farben brauchen einfarbige Zeichen
+HO="""        lda d16                 ; laufende Farben brauchen einfarbige Zeichen
         ldx e_tm
         cpx #2
         bne +
@@ -3221,7 +3233,7 @@ MU="""        lda e_tm                ; Mehrfarbenmodus erst einschalten, wenn d
         bne +
         lda #$16                ; am Ende der Zeile 66, davor waere der Text noch bunt
         sta gzr+1
-        lda #$18
+        lda d16
         ldx #65
         jsr genau
         lda #$18
@@ -3231,7 +3243,7 @@ MU="""        lda e_tm                ; Mehrfarbenmodus erst einschalten, wenn d
 -       lda $d012
         cmp #67
         bcc -
-++      lda #$18
+++      lda d16
         sta $d016
 """
 FNB="""        lda #0                  ; Verlauf von vorn
@@ -3378,6 +3390,176 @@ we1     lda cfg_pat,x
         rts
 pat2    !fill 16,0
 '''
+# Stil der Figur je Eintrag (nur Low Poly)
+STILW='''        lda stneu               ; andere Figur: ebenfalls alles zugleich umschalten
+        beq +
+        lda #0
+        sta stneu
+        lda but
+        cmp invan
+        bne vo2
+        jmp vo3
++
+'''
+STILD='''        lda szn+23              ; Strichmaennchen sind einfarbig in voller Aufloesung
+        and #7
+        cmp #6
+        bcc +
+        lda szn                 ; im Tunnel bleibt der Mehrfarbenmodus an: Farben
+        and #32                 ; 0-7 zeigen auch dort jedes Pixel einzeln
+        bne +
+        lda #$08
+        bne ++
++       lda #$18
+++      sta d16
+        lda szn+23              ; andere Figur: ihre Farben gelten sofort
+        cmp stfarb
+        sta stfarb
+        bne szfarb
+'''
+STIL='''; Figur des Eintrags: Bits 0-2 Art (0 fein, 1 einfacher, 2 39 Polygone,
+; 3 31 Polygone, 5 Schatten, 6 Bones, 7 Bones+), Bit 3 jede zweite Zeile
+; frei, Bit 4 halbe Hoehe. Schon vor dem Rechnen der Pose umstellen
+stil    lda swnext
+        bne +
+        rts
++       ldx jpos
+        lda bu1+1
+        sta st1+1
+        lda bu1+2
+        sta st1+2
+        lda bu2+1
+        sta st2+1
+        lda bu2+2
+        sta st2+2
+st1     lda $ffff,x
+        sta p0
+st2     lda $ffff,x
+        sta p0+1
+        ldy #23
+        lda (p0),y
+        cmp stilw
+        bne +
+        rts
++       sta stilw
+        inc stneu
+        tax
+        and #7
+        sta cfg_fast
+        txa
+        lsr
+        lsr
+        lsr
+        sta cfg_scan
+;@STILK@
+        jsr scan
+        lda e_r0f+1             ; nur eine Art Koerper im Ablauf?
+        ora e_r1f+1
+        beq st9
+        ldx cfg_fast
+        ldy stfam,x
+        bmi st9                 ; Strichmaennchen brauchen kein Modell
+        cpy #4
+        beq st5                 ; Schatten: keine Schattierung
+        tya
+        lsr
+        cmp e_sf
+        beq st5
+        sta e_sf
+        tya
+        pha
+        jsr sttau
+        pla
+        tay
+st5     lda e_r0f,y             ; Ringe und Breiten
+        sta p0
+        lda e_r0f+1,y
+        sta p0+1
+        jsr stziel
+        lda stpers
+        sta stn
+st6     ldy #71
+-       lda (p0),y
+        sta (ptr),y
+        dey
+        bpl -
+        lda p0
+        clc
+        adc #72
+        sta p0
+        bcc +
+        inc p0+1
++       jsr stnaech
+        dec stn
+        bne st6
+st9     rts
+; Schattierung beider Koerper austauschen, 768 Bytes je Person
+sttau   lda e_sa
+        sta p0
+        lda e_sa+1
+        sta p0+1
+        jsr stziel
+        lda stpers
+        sta stn
+st7     lda ptr                 ; sie beginnt STO Bytes hinter den Ringen
+        clc
+        adc #STO
+        sta ptr
+        bcc +
+        inc ptr+1
++       ldx #3
+        ldy #0
+-       lda (p0),y
+        pha
+        lda (ptr),y
+        sta (p0),y
+        pla
+        sta (ptr),y
+        iny
+        bne -
+        inc p0+1
+        inc ptr+1
+        dex
+        bne -
+        dec ptr+1               ; zurueck zum Anfang des Modells
+        dec ptr+1
+        dec ptr+1
+        lda ptr
+        sec
+        sbc #STO
+        sta ptr
+        bcs +
+        dec ptr+1
++       jsr stnaech
+        dec stn
+        bne st7
+        rts
+stziel
+;@STZIEL@
+        rts
+stnaech lda ptr                 ; Modell der naechsten Person
+        clc
+        adc #<840
+        sta ptr
+        lda ptr+1
+        adc #>840
+        sta ptr+1
+        rts
+stilan  lda cfg_scan            ; am Anfang gilt der Stil des ersten Eintrags
+        asl
+        asl
+        asl
+        ora cfg_fast
+        sta stilw
+        sta stfarb
+        rts
+stfam   !byte 0,0,2,2,2,4,128,128 ; Art -> Lage der Adresse ihrer Ringe
+stilw   !byte 0
+stneu   !byte 0
+stfarb  !byte 0
+stn     !byte 0
+d16     !byte $18               ; $D016 im Feld der Figur
+'''
 LEERL={'bones':'''        ldy back                ; nichts mehr zu loeschen
         lda segbase,y
         sta segcnt,y
@@ -3518,6 +3700,9 @@ for n in BASE:
     r('        ora keys+1\n        bne +\n        jmp rewind','        ora keys+1\n        bne +\n        jsr jadd                ; noch bis zur letzten Pose\n        jmp rewind')
     r('        jsr clearbuf\n','        jsr vorher\n')
     if poly:
+        mu=n.endswith('n');
+        r('        sta ph16\n'+('        ldx cfg_np\n' if mu else '        !for .n, 0, NC-1 { +inter .n }\n'),'        sta ph16\n        jsr stil\n'+('        ldx cfg_np\n' if mu else '        !for .n, 0, NC-1 { +inter .n }\n'))
+    if poly:
         r('        lda #0\ncly ','        lda leer\ncly ');r('cllast  lda #0  ','cllast  lda leer')
     else:
         r('        sta jph,x\n        !for','        sta jph,x\n        lda leer\n        !for');r('clsw    lda #0\n','clsw    lda leer\n');r('+       lda #0\n        jmp (vec)\n','+       lda leer\n        jmp (vec)\n');r('        lda #0                  ; leere Zeile\n','        lda leer                ; leere Zeile\n')
@@ -3527,6 +3712,7 @@ for n in BASE:
     r('        lda #1\n        sta flipreq\n','        jsr umsch\n')
     if not n.endswith('n'): r('mb4     lda #0                  ; leere Spalte\n','mb4     lda leer                ; leere Spalte\n        and #1\n')
     r('        jsr rewind\n','        jsr eich\n        jsr wsuch\n        jsr jinit\n        jsr rewind\n')
+    if poly: r('        jsr jinit\n','        jsr stilan\n        jsr jinit\n')
     r('SCREEN = $cc00\n','SCREEN = $cc00\nTXT  = %-6s      ; Sprites fuer die Texte, 1 KB\n'%BASE[n])
     r('        lda #40\n        sta $d012\n','        lda #36\n        sta $d012\n')
     r('        lda paused\n        eor #1\n        sta paused\n','        lda paused              ; 0 = laeuft, 1 = Pause, 2 = gleich weiter\n        beq +\n        eor #3\n        sta paused\n        jmp fdone\n+       inc paused\n')
@@ -3560,7 +3746,10 @@ for n in BASE:
     assert m in t;t=t.replace(m,m.replace('sta $d018\n++\n','sta $d018\n++\n!if .wait = 122 {\n        lda sc3\nspl1    sta $d021\n}\n!if .wait = 186 {\n        lda sc7\nspl2    sta $d021\n}\n'))
     if not poly:
         i=t.index('\nflipdone\n')+1;j=t.index('irq0    pha',i);t=t[:i]+flip(3 if n=='bonesn' else 1)+t[j+len('irq0    pha'):]
-    c=CODE.replace(';@KOPF@\n','' if poly else KOPF).replace(';@REGEN@\n',MOOD if poly else ROW).replace(';@HIRES@\n',HO if poly else '').replace(';@HIRESU@\n',HU if poly else '').replace(';@MULTI@\n','').replace(';@MULTI2@\n',MU if poly else '').replace(';@FIGNEU@\n',FNP if poly else FNB).replace(';@FIGALT@\n',FAP if poly else '').replace(';@FIGCOL@\n','        lda szn+20\n        sta cfg_col1\n        lda szn+21\n        sta cfg_col2\n' if poly else '').replace(';@DOPPEL@\n','' if n.endswith('n') else DOP).replace(';@WENDE@\n',WP if poly else WB).replace(';@MXBAU@\n','' if n.endswith('n') else '        jsr mxbau\n').replace(';@UMZUG@\n',UZ[n.endswith('n')]+UZE).replace(';@FIG8@\n','        and #7\n' if poly else '').replace(';@LEERL@\n',LEERL[n]).replace(';@MXR@\n','' if n.endswith('n') else '        ldx e_r0\n        dex\n        stx mxr0\n        ldx e_r1\n        dex\n        stx mxr1\n')
+    st=STIL.replace(';@STZIEL@\n','        lda cfg_pmod\n        sta ptr\n        lda cfg_pmod+1\n        sta ptr+1\n' if n=='polyn' else '        lda #<cfg_rings\n        sta ptr\n        lda #>cfg_rings\n        sta ptr+1\n').replace('STO','72' if n=='polyn' else '104').replace('stpers','cfg_np' if n=='polyn' else 'st_eins')
+    if n!='polyn': st=st.replace('stn     !byte 0\n','stn     !byte 0\nst_eins !byte 1\n')
+    global_code=CODE.replace(';@STILV@\n','').replace(';@STILW@\n',STILW if poly else '').replace(';@STILD@\n',STILD if poly else '').replace('; Vor dem Zeichnen: Hat ein neuer Eintrag begonnen, Puffer umstellen\n',(st if poly else '')+'; Vor dem Zeichnen: Hat ein neuer Eintrag begonnen, Puffer umstellen\n')
+    c=global_code.replace(';@KOPF@\n','' if poly else KOPF).replace(';@REGEN@\n',MOOD if poly else ROW).replace(';@HIRES@\n',HO if poly else '').replace(';@HIRESU@\n',HU if poly else '').replace(';@MULTI@\n','').replace(';@MULTI2@\n',MU if poly else '').replace(';@FIGNEU@\n',FNP if poly else FNB).replace(';@FIGALT@\n',FAP if poly else '').replace(';@FIGCOL@\n','        lda szn+20\n        sta cfg_col1\n        lda szn+21\n        sta cfg_col2\n' if poly else '').replace(';@DOPPEL@\n','' if n.endswith('n') else DOP).replace(';@WENDE@\n',WP if poly else WB).replace(';@MXBAU@\n','' if n.endswith('n') else '        jsr mxbau\n').replace(';@UMZUG@\n',UZ[n.endswith('n')]+UZE).replace(';@FIG8@\n','').replace(';@LEERL@\n',LEERL[n]).replace(';@MXR@\n','' if n.endswith('n') else '        ldx e_r0\n        dex\n        stx mxr0\n        ldx e_r1\n        dex\n        stx mxr1\n')
     tx=int(BASE[n][1:],16);sh=[tx+0x400+64*i for i in range(4)]+([tx-0x100+64*i for i in range(4)] if poly else [0xd7c0,0xdfc0,0xe7c0,0xefc0])
     c=c.replace('@GK@','3').replace('@SW@','8' if poly else '0')
     for i,a in enumerate(sh): c=c.replace('@F%d@'%i,str((a&0x3fff)//64)).replace('@L%d@'%i,str(a&255)).replace('@H%d@'%i,str(a>>8))
@@ -3576,7 +3765,7 @@ for n in BASE:
 cllast  lda m                   ; drei Spalten ab Y
         !for .n, 0, 2 { sta cl4+2+3*.n }
 cls2    !for .n, 0, 2 { sta cl5+2+3*.n }
-        lda leer''');r('        sta cls1\n','        sta cls1\n        sta cls2\n')
+        lda leer''');r('        sta cls1\n        ldx #4','        sta cls1\n        sta cls2\n        ldx #4');r('        sta cls1                ; wieder alle Zeilen\n','        sta cls1                ; wieder alle Zeilen\n        sta cls2\n')
 
     r('irq3    +split d018a, irq1, 122, 0 ','irq3    +split d018a, irqm, 63, 0 ')
     i=t.index('irq0    pha');k='        lda shown\n';j=t.index(k,i);t=t[:j]+'''        lda umreq               ; Bild, Farben und Effekte zugleich umschalten

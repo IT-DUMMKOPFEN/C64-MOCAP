@@ -190,8 +190,8 @@ $('hear').onclick = async () => { if (voice) return quiet(); const s = sid; if (
   catch (e) { quiet(); sidInfo(e); } finally { $('hear').disabled = false; if (!voice) $('hear').textContent = t('hear'); } };
 
 // ---- Umrechnung ----
-const pick = n => document.querySelector('[name=' + n + ']:checked').value, plus = () => pick('d') === 'bonesp', kind = () => /^bones/.test(pick('d')) ? 'bones' : 'poly', box = () => ({ box: 2, mini: 3 })[pick('d')] || 0, polys = () => t(box() === 3 ? 'poly31' : 'poly39');
-function mode() { const p = kind() === 'poly'; document.querySelectorAll('.p').forEach(e => e.hidden = !p); document.querySelectorAll('.b').forEach(e => e.hidden = p); $('fal').hidden = !!box(); $('dblr').hidden = np > 1; $('mode').textContent = box() ? '– ' + polys() : p ? '– Low Poly' : plus() ? '– Bones+' : '– Bones'; }
+const pick = n => document.querySelector('[name=' + n + ']:checked').value, plus = () => pick('d') === 'bonesp', kind = () => /^bones/.test(pick('d')) ? 'bones' : 'poly', box = () => ({ box: 2, mini: 3, shadow: 5 })[pick('d')] || 0, polys = () => t({ 2: 'poly39', 3: 'poly31', 5: 'shadow' }[box()]);
+function mode() { const p = kind() === 'poly'; document.querySelectorAll('.p').forEach(e => e.hidden = !p); document.querySelectorAll('.b').forEach(e => e.hidden = p); const th = p && box() !== 5; document.querySelectorAll('.pe').forEach(e => e.hidden = !th); document.querySelectorAll('.be').forEach(e => e.hidden = th); $('fal').hidden = !!box(); $('dblr').hidden = np > 1; $('mode').textContent = box() ? '– ' + polys() : p ? '– Low Poly' : plus() ? '– Bones+' : '– Bones'; }
 const opts = () => ({ kind: kind(), plus: plus(), np, sexes, sex: sexes[0], fast: box() || +$('fa').value, low: $('hh').checked, theme: $('th').value, color, bigHead: $('hd').value === '1', level: $('lv').checked, flat: $('ff').checked, follow: $('fo').checked, mirror: $('mi').checked, scan: $('sc').checked, size: +$('sz').value, up: +$('up').value, dbl: np === 1 ? $('dbl').value : '', smooth: +$('sm').value });
 let timer = 0, worker = null, job = null, next = false, jobId = 0, sentSig = '', waiters = [], calc = false;
 function rebuild() { clearTimeout(timer); timer = setTimeout(convert, 80); }
@@ -232,7 +232,7 @@ function info() {
     : ['i_len', 'i_poses', 'i_fps', 'i_size', 'i_mem', 'i_dev'].map(k => [t(k), '–']);
   $('info').replaceChildren(...rows.flatMap(([a, b]) => { const x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; return [x, y]; }));
 }
-const fname = () => (name.normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 6).replace(/-$/, '') || 'mocap') + (enc.np > 1 ? (enc.kind === 'bones' ? enc.plus ? '-bonp' : '-bone' : box() ? box() === 3 ? '-31p' : '-39p' : '-poly') + enc.np : enc.kind === 'bones' ? enc.plus ? '-bonesp' : '-bones' : (sexes[0] === 'm' ? '-man' : '-fra') + (box() ? box() === 3 ? '31' : '39' : sexes[0] === 'm' ? 'n' : 'u'));
+const fname = () => (name.normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 6).replace(/-$/, '') || 'mocap') + (enc.np > 1 ? (enc.kind === 'bones' ? enc.plus ? '-bonp' : '-bone' : { 2: '-39p', 3: '-31p', 5: '-sha' }[box()] || '-poly') + enc.np : enc.kind === 'bones' ? enc.plus ? '-bonesp' : '-bones' : (sexes[0] === 'm' ? '-man' : '-fra') + ({ 2: '39', 3: '31', 5: 'sha' }[box()] || (sexes[0] === 'm' ? 'n' : 'u')));
 async function save(ext, data, as) { try { const p = await host.save(as || fname() + ext, data); if (p) { if (ext === '.prg') $('emu').hidden = false; say('out', 'saved', { p }); } } catch (e) { say('out', 'saveerr', { e: e.message }, true); } }
 $('prg').onclick = () => save('.prg', Core.buildPRG(tpl[Core.tplName(enc.kind, enc.np)], enc));
 $('asm').onclick = () => save('.asm', Core.buildASM(src[Core.tplName(enc.kind, enc.np)][lang], enc, fname(), lang));
@@ -264,7 +264,7 @@ function tick() {
     if (!m || now >= end - .01) { const n = trk.map.find(q => q.t0 > now) || trk.map[0]; v.currentTime = n.t0; } }
   id.data.fill(0); for (let i = 3; i < id.data.length; i += 4) id.data[i] = 255;
   const T = sim && k >= 0 ? sim.tickOf(k, now) : -1;
-  if (T >= 0) { sim.draw(buf, T); const th = Poly.THEMES[enc.theme] , pal = enc.kind === 'poly' ? [null, 1, 2, 3].map(c => c && rgb(PAL16[th.c[th.code.indexOf(c)]])) : [null, rgb(PAL16[color])];
+  if (T >= 0) { sim.draw(buf, T); const th = Poly.THEMES[enc.theme] , pal = enc.ink ? [null, 1, 1, 1].map(c => c && rgb(PAL16[color])) : enc.kind === 'poly' ? [null, 1, 2, 3].map(c => c && rgb(PAL16[th.c[th.code.indexOf(c)]])) : [null, rgb(PAL16[color])];
     for (let y = 0; y < 192; y++) for (let x = 0; x < 256; x++) { const c = buf[y * 256 + x]; if (c) { const q = ((y + 8) * 320 + x + 32) * 4; id.data[q] = pal[c][0]; id.data[q+1] = pal[c][1]; id.data[q+2] = pal[c][2]; } } }
   cg.putImageData(id, 0, 0);
   if (!busy) { const list = []; if (k >= 0) for (const p of people()) if (validP(secs[k], p)) { const q = secs[k].got[p].S; let lo = 0, hi = q.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (q[m].t < now) lo = m + 1; else hi = m; } if (q[lo] && Math.abs(q[lo].t - now) < 0.2) list.push([q[lo], p]); } overlay(list); }

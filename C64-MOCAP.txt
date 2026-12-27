@@ -18,8 +18,8 @@ the built-in manual (F1) are in English and German.
 What can it do?
 ---------------
 * Detects one to three people, with sections and frames in the video
-* Five figures: Bones, Bones+, shaded Low Poly body, models with 39 and
-  31 polygons
+* Six figures: Bones, Bones+, shaded Low Poly body, models with 39 and
+  31 polygons, and a one-colour shadow
 * Keeps the feet on the floor, only real jumps leave it
 * Plays a SID tune in the background and moves it in memory by itself
 * Doubles a single dancer, plain or mirrored like a partner dance
@@ -42,7 +42,7 @@ Save several motions and combine them into one program:
   the beat, or a mirror ball
 * Light organ with all three SID voices, disco pulse, rainbow figure and
   colour stripes, with 117 gradients
-* Different effects and figure colours for every part of the sequence
+* Different figures, effects and colours for every part of the sequence
 * Save everything as a project and carry on later
 
 

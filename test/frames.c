@@ -37,9 +37,13 @@ int main(int n,char**v){FILE*f=fopen(v[1],"rb");fgetc(f);fgetc(f);int end=0x801+
  for(int i=0;i<2;i++)for(int q=0xffc0;q<=0xffff;q++)allow[q]=0;/* Spalte 31 unten */
  /* 4. Angabe: Posen der Vorschau, sie muessen genau stimmen */
  static u8 P[4000000];long pn=0;int Lb=lab(L,"base"),Ll=lab(L,"lvl"),Lp=lab(L,"phase"),Lc=lab(L,"ppb");if(Lc<0)Lc=lab(L,"b0");if(n>4){FILE*h=fopen(v[4],"rb");if(h){pn=(fread(P,1,sizeof P,h)-4)/P[1];fclose(h);}}int off=-1,wrong=0;
+ static u8 X[1000*6144];long xn=0,pixn=0,pixd=0,rest=0,pixw=0,pixf=0;int pix=n>5,Lback=lab(L,"back"),join=lab(L,"jx_first")>0||strstr(L,"j.txt")!=0;if(pix){FILE*h=fopen(v[5],"rb");if(h){xn=fread(X,6144,1000,h);fclose(h);}}
  long worst=0;int wf=0;static u8 code[65536];memcpy(code,m,65536);int c0=0x810;static int chg[65536];
  for(frame=0;frame<mx;frame++){m[Lticks]=1;m[Lflip]=0;long t0=cyc;long st=0;do{if(!step()){printf("  Bild %ld: ungueltiger Befehl %02x bei $%04x\n",frame,m[pc],pc);return 2;}if(mo<0&&st%3000==0)m[Lflip]=0;if(pc<0x810||pc>=Lext){printf("  Bild %ld: Ausbruch nach $%04x\n",frame,pc);return 2;}if(++st>4000000){printf("  Bild %ld: HAENGT bei $%04x\n",frame,pc);return 3;}}while(pc!=Lmain);
   if(pn){int same=0;for(int o=off<0?0:off;o<=(off<0?3:off);o++){if(frame+o>=pn)continue;u8*q=P+4+(frame+o)*P[1];int eq=1;for(int i=0;i<P[0];i++){u8 w=m[Lb+i]+(m[Lp]?m[cfg+24+16*m[Lp]+m[Ll+i]]:0);if(w!=q[i])eq=0;}for(int i=P[0];i<P[1];i++)if(m[Lc+i-P[0]]!=q[i])eq=0;if(eq){same=1;if(off<0)off=o;break;}}if(!same&&frame+(off<0?0:off)<pn&&wrong++<4)printf("  Bild %ld: Pose weicht von der Vorschau ab\n",frame);}
+  /* 5. Angabe: fertige Bilder der Vorschau (Low Poly), 6144 Bytes wie im Speicher des C64 */
+  if(pix&&off>=0&&frame+off<xn){u8*q=X+(frame+off)*6144;int b=0xd000+0x1800*(m[Lback]^1),d=0;for(int i=0;i<6144;i++){if((i&0x7c0)==0x7c0||(!(i&0x7c0)&&mo>0&&join))continue;u8 g=m[b+i],e=q[i];for(int k=0;k<8;k+=2)if((g^e)>>k&3){d++;if(!(e>>k&3)&&g>>k&3)rest++;}}pixn++;pixd+=d;if(d>pixw)pixw=d,pixf=frame;}
   if(s!=255){printf("  Bild %ld: Stapel %02x\n",frame,s);return 4;}if(cyc-t0>worst){worst=cyc-t0;wf=frame;}
   for(int i=c0;i<Lext;i++)if(m[i]!=code[i]){chg[i]++;code[i]=m[i];}}
- int sm=0;for(int i=c0;i<Lext;i++)sm+=chg[i]>0;printf("%s: %ld Bilder, verboten %d, laengstes Bild %d, geaenderte Codebytes %d%s\n",v[1],mx,bad,wf,sm,pn?wrong?", POSEN FALSCH":", Posen genau wie in der Vorschau":"");return bad||wrong?5:0;}
+ if(pixn)printf("  Bildpunkte: %ld Bilder verglichen, im Mittel %.1f anders, hoechstens %ld (Bild %ld), zu viel gesetzt %.2f\n",pixn,(double)pixd/pixn,pixw,pixf,(double)rest/pixn);
+ int sm=0;for(int i=c0;i<Lext;i++)sm+=chg[i]>0;printf("%s: %ld Bilder, verboten %d, laengstes Bild %d, geaenderte Codebytes %d%s\n",v[1],mx,bad,wf,sm,pn?wrong?", POSEN FALSCH":", Posen genau wie in der Vorschau":"");return bad||wrong||pixw>160?5:0;}

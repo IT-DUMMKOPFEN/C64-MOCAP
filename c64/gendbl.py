@@ -245,7 +245,7 @@ for n in ('bones','poly','bonesn','polyn'):
         if n=='poly':
             r('        ; Quadrattabellen:','        jsr matrix\n        ; Quadrattabellen:')
             r('prof3   lda back\n','prof3   jsr spiegel\n        lda back\n')
-            r('        lda #14\n        sta clx+1\n','        lda #$29                ; and\n        sta sgm\n        lda #$fe\n        sta sgm+1\n        lda #$88                ; dey\n        sta sgn\n        lda #14\n        sta clx+1\n')
+            r('        sta cly\n        sta clz\n','        lda #$29                ; and\n        sta sgm\n        lda #$fe\n        sta sgm+1\n        lda #$88                ; dey\n        sta sgn\n        sta cly\n        sta clz\n')
         else:
             r('        ; Kopf-Sprite: Kreis, 21 Pixel\n','        jsr matrix\n        ; Kopf-Sprite: Kreis, 21 Pixel\n')
             r('        sta SCREEN+$3f8\n','        sta SCREEN+$3f8\n        sta SCREEN+$3f9\n')

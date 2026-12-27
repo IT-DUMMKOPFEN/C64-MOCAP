@@ -85,9 +85,9 @@ function retarget(w, M, pl = [0, 0], flat = true) {
   return { p, low, yaw: [yaw(f1), yaw(f2), yaw(nf)], order: o };
 }
 const level = (n, soft) => { const u = unit(n, [0, 0, -1]), d = soft ? Math.max(0, dot(u, LIGHT)) * .62 + .34 : dot(u, LIGHT); return Math.max(0, Math.min(4, Math.round(-.1 + 4.4 * Math.max(0, d * .9 + .1)))); };
-// alles, was der C64 über das Modell wissen muss; f = Pixel je Körpergröße
-function modelData(sex, f, fast) {
-  const box = +fast === 2, M = box ? { ...MODELS[sex], ...BOX[sex] } : MODELS[sex], c64 = v => Math.max(-127, Math.min(127, Math.round(v * 64)));
+// alles, was der C64 über das Modell wissen muss; f = Pixel je Körpergröße; fast: 0 fein, 1 einfarbige Glieder, 2 = 39 Polygone, 3 = 31 Polygone; low = halbe Höhe
+function modelData(sex, f, fast, low) {
+  const box = +fast > 1, M = box ? { ...MODELS[sex], ...BOX[sex] } : MODELS[sex], c64 = v => Math.max(-127, Math.min(127, Math.round(v * 64)));
   const rings = [...M.torso, ...M.skull].map(r => r.map(c64));
   const w = [...M.arm, ...M.leg, ...M.nk, M.heel].map(v => Math.max(1, Math.round(v * f)));
   // Schattierung: [Streifen 0-7][Drehung 0-15][Seite 0-5]
@@ -104,25 +104,26 @@ function modelData(sex, f, fast) {
     const t = yw / 8 * Math.PI, c = Math.cos(t), si = Math.sin(t); n = [n[0]*c - n[2]*si, n[1], n[0]*si + n[2]*c]; const h = Math.hypot(n[0], n[2]) || 1; // Kopf: nur nach Seiten schattiert, sonst wirkt der Scheitel wie Haar oder Mütze
     shade.push((s > 5 ? level([n[0] / h, -.35, n[2] / h], true) : level(n)) | (n[2] / Math.hypot(...n) > .52 ? 128 : 0)); }
   const limb = []; for (let a = 0; a < 64; a++) for (const sg of [-1, 1]) { const t = a / 32 * Math.PI; limb.push(level([sg*Math.sin(t)*.75, -sg*Math.cos(t)*.75, -.66])); }
-  return { rings, w, shade, limb, fast: +fast || 0 };
+  return { rings, w, shade, limb, fast: +fast || 0, low: !!low };
 }
 
 // ---- dieselbe Rechnung wie auf dem C64: Koordinaten (40) + 3 Bytes -> Flächen ----
-function faces(c, b, D) {
-  const P = i => [c[i*2], c[i*2+1]], F = [], mul = (v, k) => (v * k + 32) >> 6, h2 = p => [p[0] >> 1, p[1] >> 1], sn = a => Math.round(64 * Math.sin((a & 255) * Math.PI / 128)), mid = (a, b) => [(a[0]+b[0]) >> 1, (a[1]+b[1]) >> 1];
+// probe(Teil 0 Rumpf / 1 Kopf, genau, einfach): prüft nur, ob der einfache Vergleich der Vorderseiten genügt
+function faces(c, b, D, probe) {
+  const P = i => [c[i*2], c[i*2+1]], F = [], mul = (v, k) => (v * k + 32) >> 6, h2 = p => [p[0] >> 1, p[1] >> (D.low ? 2 : 1)], sn = a => Math.round(64 * Math.sin((a & 255) * Math.PI / 128)), mid = (a, b) => [(a[0]+b[0]) >> 1, (a[1]+b[1]) >> 1];
   const S = mid(P(2), P(3)), H = mid(P(8), P(9)), U1 = [(c[4]-c[6]) >> 1, (c[5]-c[7]) >> 1], U2 = [(c[16]-c[18]) >> 1, (c[17]-c[19]) >> 1], Um = mid(U1, U2), V1 = P(16), V2 = P(17), Vm = mid(V1, V2);
   const D1 = [H[0]-S[0], H[1]-S[1]], hd = [c[0]-c[2], c[1]-c[3]];
   const cen = [P(1), ...[1, 19, 40, 70, 80].map(k => [S[0]+mul(D1[0], k), S[1]+mul(D1[1], k)]), ...[63, 42, 1, -45].map(k => [c[0]+mul(hd[0], k), c[1]+mul(hd[1], k)])];
   const Us = [U1, U1, U1, Um, U2, U2], Vs = [V1, V1, V1, Vm, V2, V2];
   const R = D.rings.map((r, i) => { const u = i < 6 ? Us[i] : P(18), v = i < 6 ? Vs[i] : P(19), q = cen[i], g = (a, s, b, t) => [q[0]+s*mul(u[0], a)+t*mul(v[0], b), q[1]+s*mul(u[1], a)+t*mul(v[1], b)];
     return [g(0,1,r[2],1), g(r[0],1,r[3],1), g(r[1],1,r[4],-1), g(0,1,r[5],-1), g(r[1],-1,r[4],-1), g(r[0],-1,r[3],1)].map(h2); });
-  const box = D.fast === 2, nxt = box ? NEXTU : NEXT;
-  const body = (r0, n, y, s0) => { for (let s = 0; s < n; s++) { const off = box ? UOFF[s0+s] : 1; if (off) for (let q = 0; q < 6; q++) { const m = nxt[q]; if (m < 0) continue; const A = R[r0+s][q], B = R[r0+s][m], C = R[r0+s+off][m], E = R[r0+s+off][q];
-    if ((C[0]-A[0])*(E[1]-B[1]) - (C[1]-A[1])*(E[0]-B[0]) > 0) F.push([[A, B, C, E], D.shade[(s0+s)*96 + y[s]*6 + q] & 127]); } } };
+  const box = D.fast > 1, off = s => box ? UOFF[s] : 1, nxt = box ? NEXTU : NEXT;
+  const body = (r0, n, y, s0) => { const easy = b[2] & (s0 ? 2 : 4); for (let s = 0; s < n; s++) { const o = off(s0+s); if (o) for (let q = 0; q < 6; q++) { const m = nxt[q]; if (m < 0) continue; const A = R[r0+s][q], B = R[r0+s][m], C = R[r0+s+o][m], E = R[r0+s+o][q], sh = D.shade[(s0+s)*96 + y[s]*6 + q], x = (C[0]-A[0])*(E[1]-B[1]) - (C[1]-A[1])*(E[0]-B[0]), w = B[0] + C[0] - A[0] - E[0];
+    if (probe) probe(s0 ? 1 : 0, x, sh & 128 ? 0 : w); if (easy ? !(sh & 128) && w > 0 : x > 0) F.push([[A, B, C, E], sh & 127]); } } };
   const ang = (a, b) => Math.round(Math.atan2(b[1]-a[1], b[0]-a[0]) / Math.PI * 128) & 255, sg = v => (v & 255) > 127 ? (v & 255) - 256 : v & 255, av = (a, b) => (a + (sg(b - a) >> 1)) & 255;
   const ring = (p, a, w) => { const x = mul(sn(a), w), y = mul(-sn(a + 64), w); return [[p[0]-x, p[1]-y], p, [p[0]+x, p[1]+y]].map(h2); };
   const one = (r0, r1, a) => F.push([[r0[0], r0[2], r1[2], r1[0]], D.limb[(a >> 2) * 2]]);
-  const strip = (r0, r1, a) => { if (D.fast === 1) { one(r0, r1, a); return; } const l = (a >> 2) * 2; F.push([[r0[0], r0[1], r1[1], r1[0]], D.limb[l]], [[r0[1], r0[2], r1[2], r1[1]], D.limb[l+1]]); };
+  const strip = (r0, r1, a) => { if (D.fast & 1) { one(r0, r1, a); return; } const l = (a >> 2) * 2; F.push([[r0[0], r0[1], r1[1], r1[0]], D.limb[l]], [[r0[1], r0[2], r1[2], r1[1]], D.limb[l+1]]); };
   const W = D.w, L = {};
   for (const [k, s, e, h] of [['L', 2, 4, 6], ['R', 3, 5, 7]]) { const a = ang(P(s), P(e)), b2 = ang(P(e), P(h)), m = av(a, b2), r1 = ring(P(s), a, W[0]), r2 = ring(P(e), m, W[1]), r3 = ring(P(h), b2, W[2]);
     const cap = h2([P(s)[0] + mul(mul(-sn(a + 64), W[0]), 45), P(s)[1] - mul(mul(sn(a), W[0]), 45)]), hm = [P(h)[0]+((P(h)[0]-P(e)[0]) >> 1), P(h)[1]+((P(h)[1]-P(e)[1]) >> 1)];

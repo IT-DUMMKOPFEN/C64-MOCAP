@@ -7,7 +7,7 @@ C64-MOCAP erkennt die Bewegung von Personen in einem Video und macht daraus eine
 1. **Video öffnen** anklicken oder ein Video ins Fenster ziehen.
 2. Bei **Personen** die Anzahl wählen (1 bis 3).
 3. **Bewegung erkennen** anklicken und warten, bis der Balken durch ist.
-4. Rechts läuft die Vorschau. Bei **Figur** zwischen Bones, Bones+, Low Poly und 39 Polygonen wählen.
+4. Rechts läuft die Vorschau. Bei **Figur** zwischen Bones, Bones+, Low Poly, 39 und 31 Polygonen wählen.
 5. **PRG speichern** und die Datei in VICE, auf einem Ultimate 64 oder auf einem echten C64 starten.
 
 ## Das passende Video
@@ -52,7 +52,8 @@ Mit einem Rahmen legst du fest, wo im Bild gesucht wird. Ziehe ihn mit der Maus 
 | **Bones** | Knochen und Gelenke, wie bei Motion Capture | am flüssigsten |
 | **Bones+** | wie Bones, aber ohne Wirbelsäule: Schultern direkt mit der Hüfte verbunden | wie Bones |
 | **Low Poly** | schattierter Körper, Mann oder Frau | ruhig, wenige Bilder je Sekunde |
-| **39 Polygone** | kantiger Körper aus 39 Flächen, Mann oder Frau | etwas flüssiger als Low Poly |
+| **39 Polygone** (Knopf „39 Poly“) | kantiger Körper aus 39 Flächen, Mann oder Frau | etwas flüssiger als Low Poly |
+| **31 Polygone** (Knopf „31 Poly“) | wie 39 Polygone, aber Arme und Beine einfarbig | das schnellste Körpermodell |
 
 ### Einstellungen
 
@@ -62,7 +63,8 @@ Mit einem Rahmen legst du fest, wo im Bild gesucht wird. Ziehe ihn mit der Maus 
 - **Füße flach**: Stehende Füße liegen mit der ganzen Sohle auf. Ausschalten, wenn wirklich auf Zehenspitzen getanzt wird.
 - **Kamerazoom ausgleichen** (Bones): hält die Figur gleich groß, wenn die Kamera zoomt.
 - **spiegeln**: vertauscht links und rechts.
-- **jede 2. Zeile frei**: Die Figur besteht nur noch aus jeder zweiten Bildzeile, wie bei Scanlines auf einem alten Monitor. Dazwischen sieht man den Hintergrund, vor Farbstreifen und Tunnel wirkt die Figur dadurch halb durchsichtig. Bei Low Poly und 39 Polygonen läuft sie so etwas schneller (etwa 5 bis 10 %, gespiegelt bis 25 %), bei Bones und Bones+ meist etwas langsamer (etwa 10 bis 15 %). In Join gilt die Einstellung für den ganzen Ablauf.
+- **jede 2. Zeile frei**: Die Figur besteht nur noch aus jeder zweiten Bildzeile, wie bei Scanlines auf einem alten Monitor. Dazwischen sieht man den Hintergrund, vor Farbstreifen und Tunnel wirkt die Figur dadurch halb durchsichtig. Bei Low Poly, 39 und 31 Polygonen läuft sie so etwas schneller (etwa 5 bis 15 %, gespiegelt bis 25 %), bei Bones und Bones+ meist etwas langsamer (etwa 10 bis 15 %). In Join gilt die Einstellung für den ganzen Ablauf.
+- **halbe Höhe** (Low Poly, 39 und 31 Polygone): Der C64 rechnet nur halb so viele Zeilen und zeigt jede doppelt. Die Figur bleibt gleich groß, wird aber grober und läuft etwa 15 % schneller. Zusammen mit **jede 2. Zeile frei** ist sie am schnellsten, etwa ein Drittel schneller als normal.
 - **Figur verdoppeln**: zeigt dieselbe Figur zweimal nebeneinander, **zweimal gleich** oder **gespiegelt** wie bei einem Partnertanz. Die Figur wird dafür schmal genug gemacht, dass beide passen. Das kostet fast keine Rechenzeit und keinen Speicher, geht aber nur mit einer Person.
 - **Größe**: Kleinere Figuren laufen flüssiger.
 - **Höhe**: schiebt die Figur nach oben. Ganz links steht sie unten, ganz rechts am oberen Rand. Bei voller Größe ist kaum Platz zum Schieben.
@@ -77,8 +79,17 @@ Ungefähre Werte auf einem normalen C64. Musik kostet etwas Tempo.
 | Figur | 1 Person | 2 Personen | 3 Personen |
 |---|---|---|---|
 | Bones | 20 | 10 | 7 |
+| 31 Polygone | 9 | 5 | 3 |
 | 39 Polygone | 8 | 4 | 3 |
-| Low Poly | 6 | 3 | 2 |
+| Low Poly | 7 | 3 | 2 |
+
+Mit den schnelleren Einstellungen, für eine Person im Hauptfenster und in Join mit Texten und Musik:
+
+| Figur | normal | halbe Höhe | dazu jede 2. Zeile frei |
+|---|---|---|---|
+| 31 Polygone | 9, Join 7 | 11, Join 8 | 13, Join 10 |
+| 39 Polygone | 8, Join 6 | 9, Join 7 | 11, Join 8 |
+| Low Poly | 7, Join 5 | 8, Join 6 | 9, Join 7 |
 
 Das Tempo der Bewegung stimmt immer, auch wenn weniger Bilder gezeigt werden. Ein C64 mit Turbo zeigt entsprechend mehr Bilder.
 
@@ -178,7 +189,7 @@ Alle vier kannst du auch einfach ins Fenster ziehen.
 
 ### Figur
 
-Figur, Größe, Höhe, Farben und alle anderen Einstellungen wirken wie im Hauptfenster (siehe **Figur** weiter oben) und gelten für den ganzen Ablauf. Du kannst also dieselben Daten als Bones, Bones+, Low Poly oder 39 Polygone ausgeben.
+Figur, Größe, Höhe, Farben und alle anderen Einstellungen wirken wie im Hauptfenster (siehe **Figur** weiter oben) und gelten für den ganzen Ablauf. Du kannst also dieselben Daten als Bones, Bones+, Low Poly, 39 oder 31 Polygone ausgeben.
 
 ### Hintergrund
 
@@ -300,7 +311,7 @@ Das kann Join nicht:
 | Zwei Personen vermischen sich | Rahmen so setzen, dass sie sich möglichst nicht überlappen |
 | Figur steht auf Zehenspitzen | „Füße flach“ einschalten |
 | Figur schwebt oder rutscht | „Gleicher Level“ einschalten |
-| Ruckelt auf dem C64 | kleinere Größe, 39 Polygone oder Bones, weniger Personen |
+| Ruckelt auf dem C64 | kleinere Größe, 31 Polygone oder Bones, **halbe Höhe**, weniger Personen |
 | Figur ist nicht zu sehen | andere Figurfarbe wählen, Schwarz braucht einen hellen Hintergrund |
 | Ein Effekt lässt sich nicht anklicken | er passt nicht zu einem anderen, siehe **Was sich kombinieren lässt** |
 | Bewegung wirkt im Emulator leicht unruhig | Der C64 zeigt 50 Bilder je Sekunde, viele Monitore 60. Auf einem Monitor mit 50 oder 100 Hz ist es ruhig |

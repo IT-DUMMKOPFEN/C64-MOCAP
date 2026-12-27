@@ -3389,21 +3389,33 @@ LEERL={'bones':'''        ldy back                ; nichts mehr zu loeschen
         dey
         bne -
 ''','poly':'''        ldy back                ; nichts mehr zu loeschen
-        ldx idx3,y
+        tya
+        asl
+        asl
+        asl
+        tax
+        ldy #8
         lda #255
-        sta cmin,x
-        sta cmin+1,x
-        sta cmin+2,x
+-       sta cmin,x
+        inx
+        dey
+        bne -
 '''}
 LEERL['bonesn']=LEERL['bones'].replace('lda segbase,y','lda #0').replace('ldy #NJ','ldy #3*NJ')
 LEERL['polyn']='''        ldy back                ; nichts mehr zu loeschen
-        ldx idx3,y
+        tya
+        asl
+        asl
+        asl
+        tax
+        ldy #8
         lda #255
-        !for .n, 0, 2 {
-        sta cmin+6*.n,x
-        sta cmin+6*.n+1,x
-        sta cmin+6*.n+2,x
-        }
+-       sta cmin,x
+        sta cmin+16,x
+        sta cmin+32,x
+        inx
+        dey
+        bne -
 '''
 # Matrix und Bild zusammen umschalten
 UZ=['''; Bild anmelden (A = 1: mit Farben und Effekten) und die Zeichenmatrix im
@@ -3506,7 +3518,7 @@ for n in BASE:
     r('        ora keys+1\n        bne +\n        jmp rewind','        ora keys+1\n        bne +\n        jsr jadd                ; noch bis zur letzten Pose\n        jmp rewind')
     r('        jsr clearbuf\n','        jsr vorher\n')
     if poly:
-        k='        !for .n, 0, 15 { sta clst+2+3*.n }\n        lda #0\n';r(k,k.replace('lda #0','lda leer'));r('cllast  lda #0  ','cllast  lda leer')
+        r('        lda #0\ncly ','        lda leer\ncly ');r('cllast  lda #0  ','cllast  lda leer')
     else:
         r('        sta jph,x\n        !for','        sta jph,x\n        lda leer\n        !for');r('clsw    lda #0\n','clsw    lda leer\n');r('+       lda #0\n        jmp (vec)\n','+       lda leer\n        jmp (vec)\n');r('        lda #0                  ; leere Zeile\n','        lda leer                ; leere Zeile\n')
         r('flush   and lmask\n        sta m\n','flush   and lmask\ninv1    eor #0\n        sta m\n')
@@ -3552,21 +3564,20 @@ for n in BASE:
     tx=int(BASE[n][1:],16);sh=[tx+0x400+64*i for i in range(4)]+([tx-0x100+64*i for i in range(4)] if poly else [0xd7c0,0xdfc0,0xe7c0,0xefc0])
     c=c.replace('@GK@','3').replace('@SW@','8' if poly else '0')
     for i,a in enumerate(sh): c=c.replace('@F%d@'%i,str((a&0x3fff)//64)).replace('@L%d@'%i,str(a&255)).replace('@H%d@'%i,str(a>>8))
-    if poly: r('clpage  lda tmp2\n        cmp #$ff                ; letzte Seite: hinten liegen die Vektoren\n        beq cllast\n','''clfirst lda tmp2                ; Spalte 0 enthaelt die Zeichen fuer Rand und Texte
-        sta clf+2
-        lda leer
-        ldx #$c0
-clf     sta $ff3f,x
-        dex
-        bne clf
-        rts
-clpage  lda tmp2
-        cmp #$ff                ; letzte Seite: hinten liegen die Vektoren
-        beq cllast
+    if poly: r('''        beq cllast
+        !for .n, 0, 3 { sta clst''','''        beq cllast
         and #7
         beq clfirst
-        lda tmp2
-''')
+        lda m
+        !for .n, 0, 3 { sta clst''');r('''cllast  lda leer''','''clfirst tya                     ; Spalte 0 enthaelt die Zeichen fuer Rand und Texte
+        clc
+        adc #64
+        tay
+cllast  lda m                   ; drei Spalten ab Y
+        !for .n, 0, 2 { sta cl4+2+3*.n }
+cls2    !for .n, 0, 2 { sta cl5+2+3*.n }
+        lda leer''');r('        sta cls1\n','        sta cls1\n        sta cls2\n')
+
     r('irq3    +split d018a, irq1, 122, 0 ','irq3    +split d018a, irqm, 63, 0 ')
     i=t.index('irq0    pha');k='        lda shown\n';j=t.index(k,i);t=t[:j]+'''        lda umreq               ; Bild, Farben und Effekte zugleich umschalten
         beq +

@@ -18,11 +18,13 @@ the built-in manual (F1) are in English and German.
 What can it do?
 ---------------
 * Detects one to three people, with sections and frames in the video
-* Four figures: Bones, Bones+, shaded Low Poly body, 39-polygon model
+* Five figures: Bones, Bones+, shaded Low Poly body, models with 39 and
+  31 polygons
 * Keeps the feet on the floor, only real jumps leave it
 * Plays a SID tune in the background and moves it in memory by itself
 * Doubles a single dancer, plain or mirrored like a partner dance
 * Scanline look: every second line of the figure can stay blank
+* Half height: a coarser figure, but more frames per second
 * Packs the motion, so even several minutes fit into one PRG
 
 

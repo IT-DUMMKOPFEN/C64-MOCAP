@@ -18,7 +18,7 @@ addEventListener('load', async () => {
         await ok(done && S.length && S.filter(q => q.lm).length > S.length * .8, 'Erkennung ' + name + ': ' + S.filter(q => q.lm).length + ' von ' + S.length + ' Bildern in ' + (ms / 1000).toFixed(1) + ' s, ' + $('msg').textContent); if (cx === '1') { window.KEEP = secs[0]; } }
       if (window.KEEP) { $('cx').value = '1'; secs = [window.KEEP]; sel = 0; changed(); await sl(300);
         await put('sf', [['examples/demo.sid']]); await ok(await wait(() => sid && enc && enc.music && !calc), 'SID: ' + $('sidi').textContent);
-        for (const d of ['bones', 'bonesp', 'poly', 'box']) { click('d', d); await sl(300); await ok(await wait(() => enc && !calc && !job) && fits(), d + ' umgerechnet, Layout passt'); }
+        for (const d of ['bones', 'bonesp', 'poly', 'box', 'mini']) { click('d', d); await sl(300); await ok(await wait(() => enc && !calc && !job) && fits(), d + ' umgerechnet, Layout passt'); }
         v.pause(); await sl(500); for (const [b, e] of [['prg', 'prg'], ['asm', 'asm'], ['dat', 'mocap']]) { $(b).click(); await ok(await wait(() => new RegExp('demo[^/]*\\.' + e).test($('out').textContent), 15000), 'gespeichert: ' + $('out').textContent.split(/[\\/]/).pop()); }
         await say('BILD haupt'); await sl(4000); $('bjoin').click(); } else await call('test_done', { code: 1 });
       return;
@@ -32,7 +32,7 @@ addEventListener('load', async () => {
     pick('g_tunnel', 'moire'); pick('fd', 'whirlin'); pick('g_fly', 'discs'); await ok(await go() && enc.join.scene.list[0].moire && !$('fpr').hidden && await wait(() => stage.fly.p[0] === 2, 20000), 'Join: Moiré und Disketten im Wirbel');
     pick('g_tunnel', ''); pick('g_fly', 'ball'); pick('sd', 'cdown'); await ok(await go() && colors.cols === col && !$('g_organ').disabled && enc.join.scene.list[0].flow.slice(0, 5).every(x => x === 255), 'Join: alte Farbe zurück, halbe Streifen');
     $('order').children[1].click(); $('g_rainbow').click(); await ok(await go() && enc.join.scene.voices && enc.join.scene.list.length === 2 && fits(), 'Join: eigene Effekte für einen Eintrag, Lichtorgel mit drei Stimmen, Layout passt');
-    for (const d of ['poly', 'box', 'bonesp', 'bones']) { click('d', d); await ok(await go() && fits(), 'Join ' + d + ' umgerechnet, Layout passt' + over()); }
+    for (const d of ['poly', 'box', 'mini', 'bonesp', 'bones']) { click('d', d); await ok(await go() && fits(), 'Join ' + d + ' umgerechnet, Layout passt' + over()); }
     $('chx').click(); await sl(300); await wait(() => enc && !running); $('prg').click(); await ok(await wait(() => /-join\.prg/.test($('out').textContent), 15000), 'Join: PRG gespeichert'); await sl(300); const sum = () => JSON.stringify([enc.bits.length, enc.join.ticks, [...enc.jext]]), a = sum(); $('psave').click(); await wait(() => /mocapjoin/.test($('lmsg').textContent), 15000); const f = $('lmsg').textContent.match(/(\/|\w:)\S.*\.mocapjoin/); await ok(f && !dirty, 'Join: Projekt gespeichert');
     clips = []; order = []; lists(); rebuild(); await sl(500); dirty = false; await put('pf', [[f[0]]]); await ok(await wait(() => enc && !running && !checking && enc.music && clips.length === 2) && (await sl(500), await wait(() => enc && !running)) && a === sum(), 'Join: Projekt geöffnet, alles wie vorher');
     await say('BILD join'); await sl(4000); await ok(!bad, 'fertig, Fehler: ' + bad); await call('test_done', { code: bad ? 1 : 0 });

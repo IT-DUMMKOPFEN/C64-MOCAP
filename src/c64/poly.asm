@@ -62,8 +62,12 @@
 ;  Acht Muster aus drei Farben ergeben die Schattierung.
 ;  Gerechnet wird ein Bild von 128 x 96 Punkten, jeder davon steht als
 ;  2 x 2 Pixel im Mehrfarbenmodus.
-;  Je Drittel eines Puffers merken sich cmin/cmax die benutzten
-;  Spalten, nur diese werden geloescht.
+;  Mit halber Hoehe sind es 128 x 48 Punkte zu 2 x 4 Pixeln.
+;  Der Puffer ist in 8 Streifen zu 4 Spalten geteilt. Je Streifen
+;  merken sich cmin/cmax die erste und letzte benutzte Zeile, nur
+;  dieser Teil wird geloescht.
+;  Die App vermerkt in jeder Pose, ob Rumpf und Kopf gerade stehen.
+;  Dann genuegt ein einfacher Vergleich, um Rueckseiten zu erkennen.
 ;
 ; ------------------------------------------------------------
 ;  2. EIN BILD, SCHRITT FUER SCHRITT (Label MAIN)
@@ -139,7 +143,8 @@
 ;   fetch      Stufen des naechsten Schritts auspacken
 ;  Zeichnen
 ;   clearbuf   alte Figur im unsichtbaren Puffer loeschen
-;   scan       jede zweite Zeile frei: stellt den Code beim Start um
+;   colrange   Streifen und Zeilen der neuen Figur fuers Loeschen merken
+;   scan       halbe Hoehe, freie Zeilen: stellt den Code beim Start um
 ;   body       Mitten und Richtungen der zehn Koerperringe
 ;   mkpoint    ein Eckpunkt eines Rings
 ;   fill       ein Viereck fuellen, X = Helligkeit, Ecken in qx/qy
@@ -245,8 +250,6 @@ wx = $0338
 wy = $0342
 kx = $034c              ; Produkte je Beiwert (6)
 ky = $0352
-cmin = $0358            ; benutzte Spalten je Puffer und Drittel
-cmax = $0360
 joy = $0368
 base = $0370
 lvl = $0398             ; 40 (+1)
@@ -386,10 +389,7 @@ rast2   cmp $d012
 +       inx
         cpx #24
         bne --
-        lda cfg_scan
-        beq +
         jsr scan
-+
         jsr matrix
         ; Quadrattabellen: Index i+256 mit i = -256..255
         lda #0
@@ -444,7 +444,7 @@ rast2   cmp $d012
         sta q2l+1
         lda #>F0H
         sta q2h+1
-        ldx #7
+        ldx #15
 -       lda #255
         sta cmin,x
         lda #0
@@ -670,45 +670,70 @@ nextkey lda keys
         jmp fetch
 
 ; ============================================================
-;  Puffer loeschen: je Drittel nur die benutzten Spalten,
-;  in Bloecken zu 4 Spalten (eine Speicherseite)
+;  Puffer loeschen: Das Bild ist in 8 Streifen zu 4 Spalten geteilt.
+;  Je Streifen nur von der ersten bis zur letzten benutzten Zeile
 ; ============================================================
 clearbuf
-        ldy back
-        lda idx3,y
-        sta i
-        lda #3
+        lda #0
         sta j
-cl1     ldx i
-        lda cmin,x
+cl1     lda back
+        asl
+        asl
+        asl
+        ora j
+        tax
+        lda cmin,x              ; erste Zeile, 255 = Streifen ist leer
         cmp #255
         beq cl3
-        lsr
-        lsr
-        sta tmp                 ; erste Seite
+        sta tmp
         lda cmax,x
-        lsr
-        lsr
-        sec
-        sbc tmp
-        sta rc
-        lda tbase,x
-        clc
-        adc tmp
-        sta tmp2
+        sta tmp2                ; letzte Zeile
         lda #255
         sta cmin,x
         lda #0
         sta cmax,x
--       jsr clpage
-        inc tmp2
-        dec rc
-        bpl -
-cl3     inc i
-        dec j
+cl2     lda tmp2                ; Drittel fuer Drittel, von unten nach oben
+        and #$c0
+        cmp tmp
+        bcs +
+        lda tmp
++       sta rc                  ; erste Zeile in diesem Drittel
+        lda tmp2
+        asl
+        rol
+        rol
+        and #3
+        ldy back
+        beq +
+        clc
+        adc #3
++       tay
+        lda tbase,y
+        clc
+        adc j
+        sta m                   ; Speicherseite
+        lda tmp2
+        sec
+        sbc rc
+        lsr
+        tax
+        inx                     ; Anzahl der Zeilenpaare
+        lda tmp2
+        and #63
+        tay
+        jsr clpage
+        lda rc
+        cmp tmp
+        beq cl3
+        sbc #1                  ; Carry ist hier 1
+        sta tmp2
+        jmp cl2
+cl3     inc j
+        lda j
+        cmp #8
         bne cl1
         jmp colrange
-; Welche Spalten belegt die neue Figur? Aus den Knochen plus Rand
+; Welche Zeilen belegt die neue Figur in jedem Streifen? Aus den Knochen plus Rand
 colrange
         lda #NSEG-1
         sta i
@@ -732,10 +757,9 @@ crl     ldy i
         lsr
         lsr
         lsr
-        cmp #31
-        bcc +
-        lda #30
-+       sta ex1                 ; letzte Spalte
+        lsr
+        lsr
+        sta ex1                 ; letzter Streifen
         lda ex0
         sec
         sbc segm,y
@@ -744,7 +768,9 @@ crl     ldy i
 +       lsr
         lsr
         lsr
-        sta ex0                 ; erste Spalte
+        lsr
+        lsr
+        sta ex0                 ; erster Streifen
         lda segb,y
         tax
         lda cur+1,x
@@ -755,62 +781,67 @@ crl     ldy i
         txa
 +       clc
         adc segm,y
-        lsr
-        cmp #96
+        cmp #191
         bcc +
-        lda #95
-+       tax
-        lda third,x
-        sta ey1                 ; letztes Drittel
+        lda #191
++       ora #1
+        sta ey1                 ; letzte Zeile, immer ungerade
         lda ey0
         sec
         sbc segm,y
         bcs +
         lda #0
-+       lsr
++       and #$fe
+        sta ey0                 ; erste Zeile, immer gerade
+        lda ex1
+        sec
+        sbc ex0
+        tay
+        lda back
+        asl
+        asl
+        asl
+        ora ex0
         tax
-        ldy back
-        lda idx3,y
-        clc
-        adc ey1
-        sta ey1
-        lda third,x
-        clc
-        adc idx3,y
-        tax
--       lda ex0
+-       lda ey0
         cmp cmin,x
         bcs +
         sta cmin,x
-+       lda ex1
++       lda ey1
         cmp cmax,x
         bcc +
         sta cmax,x
 +       inx
-        cpx ey1
-        bcc -
-        beq -
+        dey
+        bpl -
         dec i
         bmi +
         jmp crl
 +       rts
 
-clpage  lda tmp2
+; Auf Speicherseite m ab Zeile Y aufwaerts X Zeilenpaare loeschen
+clpage  lda m
         cmp #$ff                ; letzte Seite: hinten liegen die Vektoren
         beq cllast
-        !for .n, 0, 15 { sta clst+2+3*.n }
+        !for .n, 0, 3 { sta clst+2+3*.n }
+cls1    !for .n, 0, 3 { sta clx+2+3*.n }
         lda #0
-clx     ldx #15
-clst    !for .n, 0, 15 { sta $d000+16*.n,x }
+cly     nop                     ; mit freien Zeilen: dey
+clst    !for .n, 0, 3 { sta $d000+64*.n,y }
+        dey
+clx     !for .n, 0, 3 { sta $d000+64*.n,y }
+        dey
         dex
-cln     nop                     ; mit freien Zeilen: noch ein dex
-        bpl clst
+        bne clst
         rts
 cllast  lda #0                  ; nur Spalten 28-30 loeschen, $ffc0-$ffff bleibt
-        ldx #$c0
--       sta $feff,x
+clz     nop
+cl4     !for .n, 0, 2 { sta $ff00+64*.n,y }
+        dey
+cl5     !for .n, 0, 2 { sta $ff00+64*.n,y }
+        dey
         dex
-        bne -
+        bne cl4
         rts
 
 ; ============================================================
@@ -940,7 +971,7 @@ body    ; S = Schultermitte, H = Hueftmitte (halbe Summen)
 rloop   ldx rr
         lda cfg_fast            ; Vierkant-Modell: Ringe 2, 5 und 8 fehlen
         cmp #2
-        bne +
+        bcc +
         lda uring,x
         beq +
         jmp rnext
@@ -955,6 +986,7 @@ rpoint  ldy ring6,x
         pha
         lda gy,x
         lsr
+hy1     nop                     ; halbe Hoehe: noch ein lsr
         tax
         pla
         !for .n, 0, 5 { sta vx+.n,y }
@@ -992,15 +1024,18 @@ rfull   lda ux,x
         lda gy,x
         sta cy
         ldx j
-        !macro pt .c, .k, .v {          ; Mittelachse
+        !macro pt .c, .k, .v, .y {      ; Mittelachse
         lda .c
         clc
         adc .k
         lsr
+        !if .y {
+hy2     nop
+        }
         sta .v,x
         }
-        +pt cx, kx+2, vx
-        +pt cy, ky+2, vy
+        +pt cx, kx+2, vx, 0
+        +pt cy, ky+2, vy, 1
         lda cx
         sec
         sbc kx+5
@@ -1010,8 +1045,9 @@ rfull   lda ux,x
         sec
         sbc ky+5
         lsr
+hy3     nop
         sta vy+3,x
-        !macro quad .c, .k, .v {
+        !macro quad .c, .k, .v, .y {
         lda .c                          ; vorn: c + b1*V +- a1*U
         clc
         adc .k+3
@@ -1019,11 +1055,17 @@ rfull   lda ux,x
         clc
         adc .k
         lsr
+        !if .y {
+hy4     nop
+        }
         sta .v+1,x
         lda tmp
         sec
         sbc .k
         lsr
+        !if .y {
+hy5     nop
+        }
         sta .v+5,x
         lda .c                          ; hinten: c - b2*V +- a2*U
         sec
@@ -1032,15 +1074,21 @@ rfull   lda ux,x
         clc
         adc .k+1
         lsr
+        !if .y {
+hy6     nop
+        }
         sta .v+2,x
         lda tmp
         sec
         sbc .k+1
         lsr
+        !if .y {
+hy7     nop
+        }
         sta .v+4,x
         }
-        +quad cx, kx, vx
-        +quad cy, ky, vy
+        +quad cx, kx, vx, 0
+        +quad cy, ky, vy, 1
 rnext   dec rr
         bmi +
         jmp rloop
@@ -1055,7 +1103,7 @@ strip6  lda #5
 s6l     ldy i
         lda cfg_fast            ; Vierkant: Seiten 0 und 3 gibt es nicht
         cmp #2
-        bne +
+        bcc +
         lda nxtu,y
         bpl +
         jmp s6s
@@ -1091,7 +1139,20 @@ smx2    lda vx+6,y
         sta qx+2
 smy2    lda vy+6,y
         sta qy+2
-        ; sichtbar? (C-A) x (E-B) > 0
+        bit sure                ; steht der Koerper gerade, genuegt es zu
+        bvc +                   ; vergleichen, ob die Flaeche von links nach
+        lda qx+1                ; rechts laeuft: B + C > A + E
+        clc
+        adc qx+2
+        sta tmp
+        lda qx
+        clc
+        adc qx+3
+        cmp tmp
+        bcs s6n0
+        jmp s6vis
+s6n0    jmp s6n
++       ; sichtbar? (C-A) x (E-B) > 0
         lda qx+2
         sec
         sbc qx
@@ -1128,10 +1189,9 @@ smy2    lda vy+6,y
         cmp tmp
         lda slo
         sbc tmp2
-        bmi +                   ; sichtbar
+        bmi s6vis               ; sichtbar
         jmp s6n
-+
-        ldy i
+s6vis   ldy i
         lda (ptr),y
         and #$7f
         tax
@@ -1170,7 +1230,7 @@ shadeptr
 ustrip  clc
         lda cfg_fast
         cmp #2
-        beq +
+        bcs +
         clc
         rts
 +       ldx rc
@@ -1196,7 +1256,7 @@ ustrip  clc
 
 drawtorso
         lda b2                  ; Bit 3: Rumpf aufrecht, Rueckseiten sicher
-        asl
+        asl                     ; Bit 2: Rumpf steht gerade
         asl
         asl
         asl
@@ -1249,13 +1309,11 @@ drawhead
         jsr ringat1
         ldx #96
         jsr strip1
-        lda b2                  ; Bit 2: Kopf aufrecht
-        asl
-        asl
-        asl
-        asl
-        asl
-        sta sure
+        lda b2                  ; Bit 1: Kopf steht gerade
+        and #2
+        beq +
+        lda #$c0
++       sta sure
         lda #5
         sta rc
 -       lda b2
@@ -1383,16 +1441,19 @@ mkring  lda cw
         lda cy
         tay
         lsr
+hy8     nop
         sta vy+1,x
         tya
         clc
         adc tmp2
         lsr
+hy9     nop
         sta vy+2,x
         tya
         sec
         sbc tmp2
         lsr
+hy10    nop
         sta vy,x
         rts
 ; Spitze: alle drei Punkte gleich (cx,cy)
@@ -1403,6 +1464,7 @@ mkpoint lda cx
         sta vx+2,x
         lda cy
         lsr
+hy11    nop
         sta vy,x
         sta vy+1,x
         sta vy+2,x
@@ -1433,9 +1495,9 @@ strip1  lda vx,x
         jmp fill
 
 ; zwei Flaechen zwischen Ring X und Ring X+3, Licht nach Winkel sa
-strip2  lda cfg_fast            ; Stufe 1: Glieder einfarbig
-        cmp #1
-        bne +
+strip2  lda cfg_fast            ; Stufe 1 und 3: Glieder einfarbig
+        and #1
+        beq +
         jmp strip1
 +       stx sh2
         lda vx+1,x
@@ -1636,7 +1698,7 @@ onearm  ldy armb                ; Oberarm
         ldx armv,y
         lda cfg_fast
         cmp #2
-        beq ++
+        bcs ++
         jsr strip1              ; Schulterkappe
 ++
         ldy armb
@@ -1661,7 +1723,7 @@ onearm  ldy armb                ; Oberarm
         jsr strip2
         lda cfg_fast
         cmp #2
-        beq +
+        bcs +
         ldy armb
         lda armv,y
         clc
@@ -1842,7 +1904,7 @@ oneleg  ldy armb
         jsr strip2
         lda cfg_fast
         cmp #2
-        beq +
+        bcs +
         ldx #102
         jsr strip2
 +
@@ -2078,6 +2140,7 @@ oneleg  ldy armb
         +plot2 m
         !if .k = 1 { odd2 = *-10 } else { odd5 = *-10 }
         tya
+        !if .k = 1 { add3 = *+1 } else { add4 = *+1 }
         adc #63                 ; Carry hier immer 0
         tay
         inc tmp
@@ -2097,6 +2160,7 @@ oneleg  ldy armb
         sta (p0),y
         tya
         clc
+        !if .k = 1 { add1 = *+1 } else { add2 = *+1 }
         adc #63
         bcs .mwrap
 .mw2     tay
@@ -2125,12 +2189,122 @@ fills   lda #1
 +       +filler ledge, redge, 2
 
 ; ============================================================
-;  Jede zweite Zeile frei (cfg_scan): Der Fueller schreibt je Zeile der
-;  Figur nur noch die obere Bildzeile. scan stellt den Code beim Start um:
-;  Das Schreiben der unteren Zeile wird uebersprungen, das Loeschen nimmt
-;  nur jede zweite Zeile, und Punktmuster wechseln von Zeile zu Zeile
+;  Umbau beim Start, je nach Einstellung. So kostet keine der Fassungen
+;  waehrend des Zeichnens eine Abfrage:
+;  Halbe Hoehe (cfg_scan Bit 1): Die Figur hat nur 48 statt 96 Zeilen,
+;  der Fueller schreibt jede davon in vier Bildzeilen
+;  Jede zweite Zeile frei (cfg_scan Bit 0): Das Schreiben der ungeraden
+;  Zeilen wird uebersprungen, das Loeschen nimmt nur die geraden, und
+;  Punktmuster wechseln von Zeile zu Zeile
 ; ============================================================
-scan    ldx #7
+scan    lda cfg_scan
+        and #2
+        beq sc1
+        ldx #11-1              ; alle y-Werte noch einmal halbieren
+-       lda hylo,x
+        sta p0
+        lda hyhi,x
+        sta p0+1
+        ldy #0
+        lda #$4a                ; lsr
+        sta (p0),y
+        dex
+        bpl -
+        ldx #47                 ; Tabellen fuer 48 Zeilen
+-       txa
+        asl
+        asl
+        and #63
+        sta yofs,x
+        txa
+        lsr
+        lsr
+        lsr
+        lsr
+        sta third,x
+        dex
+        bpl -
+        lsr segend
+        lsr segend+1
+        lsr segend+2
+        lda #61
+        sta add1
+        sta add2
+        sta add3
+        sta add4
+        ldx #7                  ; statt der zweiten Zeile zu den Stuecken,
+-       lda scnl,x              ; die Zeile 2 bis 4 schreiben
+        sta p0
+        lda scnh,x
+        sta p0+1
+        ldy #0
+        lda #$4c                ; jmp
+        sta (p0),y
+        iny
+        lda vil,x
+        sta (p0),y
+        iny
+        lda vih,x
+        sta (p0),y
+        dex
+        bpl -
+sc1     lda cfg_scan
+        lsr
+        bcs +
+        rts
++       lda #$88                ; Loeschen: nur gerade Zeilen (dey)
+        lda #$29                ; and
+        sta sgm
+        lda #$fe
+        sta sgm+1
+        lda #$88                ; dey
+        sta sgn
+        sta cly
+        sta clz
+        lda #$2c                ; bit: hier steht gleich etwas anderes
+        sta cls1
+        ldx #4                  ; und nach der ersten Zeile eines Paares gleich
+-       lda clx1,x              ; zum naechsten: dey, dex, bne, rts
+        sta clx,x
+        lda clx2,x
+        sta cl5,x
+        dex
+        bpl -
+        lda cfg_scan
+        and #2
+        beq sczwei
+        ldx #7                  ; halbe Hoehe: nur die dritte Zeile schreiben
+-       lda scnl,x
+        sta p0
+        lda scnh,x
+        sta p0+1
+        ldy #1
+        lda vil,x
+        sta ptr
+        clc
+        adc vie,x
+        sta (p0),y
+        iny
+        lda vih,x
+        sta ptr+1
+        adc #0
+        sta (p0),y
+        ldy vib,x               ; und danach gleich zurueck
+        lda #$4c
+        sta (ptr),y
+        iny
+        lda scnl,x
+        clc
+        adc vir,x
+        sta (ptr),y
+        iny
+        lda scnh,x
+        adc #0
+        sta (ptr),y
+        dex
+        bpl -
+        rts
+sczwei  ldx #7
 -       lda scnl,x
         sta p0
         lda scnh,x
@@ -2143,16 +2317,6 @@ scan    ldx #7
         sta (p0),y
         dex
         bpl -
-        lda #$29                ; and
-        sta sgm
-        lda #$fe
-        sta sgm+1
-        lda #$88                ; dey
-        sta sgn
-        lda #14
-        sta clx+1
-        lda #$ca                ; dex
-        sta cln
         lda #$20                ; jsr statt des zweiten Musters
         sta set1
         sta set2
@@ -2170,9 +2334,57 @@ scan    ldx #7
         sta set2+3
         sta set2+4
         rts
+hylo    !byte <hy1,<hy2,<hy3,<hy4,<hy5,<hy6,<hy7,<hy8,<hy9,<hy10,<hy11
+hyhi    !byte >hy1,>hy2,>hy3,>hy4,>hy5,>hy6,>hy7,>hy8,>hy9,>hy10,>hy11
+clx1    !byte $88,$ca,$d0,(clst-clx-4)&255,$60
+clx2    !byte $88,$ca,$d0,(cl4-cl5-4)&255,$60
 scnl    !byte <odd1,<odd2,<odd3,<odd4,<odd5,<odd6,<mid1,<mid2
 scnh    !byte >odd1,>odd2,>odd3,>odd4,>odd5,>odd6,>mid1,>mid2
 scnd    !byte 8,8,8,8,8,8,2,2
+vil     !byte <vi1,<vi2,<vi3,<vi4,<vi5,<vi6,<vm1,<vm2
+vih     !byte >vi1,>vi2,>vi3,>vi4,>vi5,>vi6,>vm1,>vm2
+vie     !byte 10,10,10,10,10,10,4,4 ; Einstieg bei der dritten Zeile
+vib     !byte 22,22,22,22,22,22,10,10 ; Anfang der vierten Zeile
+vir     !byte 10,10,10,10,10,10,4,4 ; Laenge der ersetzten Stelle
+; Halbe Hoehe: Zeile 2 bis 4 eines Bytes, Muster 1, 2, 2
+!macro vier .m, .back {
+        lda (p0),y
+        eor pa
+        and .m
+        eor pa
+        sta (p0),y
+        iny
+        lda (p0),y
+        eor pb
+        and .m
+        eor pb
+        sta (p0),y
+        iny
+        lda (p0),y
+        eor pb
+        and .m
+        eor pb
+        sta (p0),y
+        jmp .back
+}
+!macro vierm .back {
+        lda pa
+        sta (p0),y
+        iny
+        lda pb
+        sta (p0),y
+        iny
+        sta (p0),y
+        jmp .back
+}
+vi1     +vier m, odd1+10
+vi2     +vier m, odd2+10
+vi3     +vier fr, odd3+10
+vi4     +vier m, odd4+10
+vi5     +vier m, odd5+10
+vi6     +vier fr, odd6+10
+vm1     +vierm mid1+4
+vm2     +vierm mid2+4
 ; Je Flaeche: Volltonfarben laufen ungebremst, bei Punktmustern springt der
 ; Anfang jeder Zeile (row1, row2) erst zu scw1 oder scw2
 !macro scset .row, .lt, .sw {
@@ -2402,15 +2614,16 @@ irq3    +split d018a, irq1, 122, 0          ; oberer Rand: weitere Gelegenheit
 d018a   !byte $34,$3a
 d018b   !byte $36,$3c
 d018c   !byte $38,$3e
-idx3    !byte 0,3
 tbase   !byte $d0,$d8,$e0,$e8,$f0,$f8
+cmin    !fill 16, 255           ; benutzte Zeilen je Streifen
+cmax    !fill 16, 0
 segend  !byte 32,64,96
 nxt6    !byte 1,2,3,4,5,0
 nxtu    !byte 255,2,4,255,5,1 ; Vierkant: Ecken 1,2,4,5
 uring   !byte 0,0,1,0,0,1,0,0,1,0
 uoff    !byte 6,12,0,6,0,6,12,0 ; Abstand zum unteren Ring je Streifen, 0 = entfaellt
-handofs !byte 12,12,9
-ankofs  !byte 105,105,102
+handofs !byte 12,12,9,9
+ankofs  !byte 105,105,102,102
 ring6   !for .n, 0, 9 { !byte .n*6 }
 cent    !byte 0,1,19,40,70,80,63,42,1,<-45 ; Ringlage *64
 armofs  !byte 4,6
@@ -2418,7 +2631,6 @@ armofs  !byte 4,6
 NSEG = 13
 sega    !byte 0,4,6,4,6,8,10,16,18,20,22,24,26
 segb    !byte 2,16,18,8,10,12,14,20,22,24,26,28,30
-segm    !byte 15,13,13,8,8,14,14,14,14,8,8,6,6
 armv    !byte 60,78
 armu    !byte 1,4
 armf    !byte 2,8
@@ -2962,9 +3174,10 @@ cfg_color = cfg         ; Farb-RAM (Farbe 0-7, +8 = Multicolor)
 cfg_k     = cfg+1       ; Bildschirmbilder je Schluesselbild (2-8)
 cfg_col1  = cfg+2       ; $d022
 cfg_col2  = cfg+3       ; $d023
-cfg_fast  = cfg+4       ; 1 = Glieder einfarbig, 2 = Vierkant-Modell (39 Flaechen)
+cfg_fast  = cfg+4       ; 1 = Glieder einfarbig, 2 = Vierkant (39 Flaechen), 3 = 31
 cfg_keys  = cfg+5       ; Anzahl Schritte (16 Bit)
-cfg_scan  = cfg+7       ; 1 = jede zweite Zeile bleibt frei
+segm      = cfg+240     ; Rand um jeden der 13 Knochen in colrange
+cfg_scan  = cfg+7       ; Bit 0: jede zweite Zeile frei, Bit 1: halbe Hoehe
 cfg_step  = cfg+8       ; 16 Bewegungsstufen
 cfg_frac  = cfg+24      ; Zwischenstufen: 8 Phasen x 16
 cfg_rings = cfg+152     ; 10 Ringe x 6 Beiwerte

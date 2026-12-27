@@ -178,6 +178,7 @@ function arrange(buf, mode) { if (!mode) return; const s = buf.slice(); buf.fill
 const REC = 27; // Bytes je Zusammenstellung, siehe szene im Player
 // Formen der fliegenden Objekte, Flugpläne und Tabellen: [Schlüssel, Bytes]
 const extras = S => { const m = new Map(); for (const l of S.list) if (l.plan) { m.set('s' + l.fly.kind, l.fly.kind === 'ball' ? BALLS : Objects.shapes(l.fly.kind)); m.set('p' + l.plan.join(), l.plan); if (l.plan[0] === 2) { m.set('exp', Objects.EXP); m.set('log', Objects.LOG); } } if (S.tube) m.set('tint', new Uint8Array(Objects.SPAN)); if (S.list.some(l => l.pace && !l.moire)) m.set('deep', Objects.painter(Objects.deepMap(S.tube), 0, 0)); if (S.list.some(l => l.moire)) { m.set('wide', Objects.painter(Objects.wideMap(S.tube), 0, 0)); m.set('swing', Objects.swing(S.tube)); m.set('buf', new Uint8Array(40 * S.tube.rows)); } return m; };
+const MARGIN = [16, 14, 14, 9, 9, 15, 15, 15, 15, 9, 9, 8, 8]; // Rand um die 13 Knochen beim Löschen auf dem C64, für die größte Figur
 const joinTexts = o => texts(o.join, heads(o));
 const joinTail = o => { if (!o.join) return rev(o); const x = joinTexts(o), s = scene(o); return rev(o) + x.tf.tab.length + x.bf.tab.length + sheets(s).reduce((a, q) => a + q.length, 0) + REC * s.list.length + [...extras(s).values()].reduce((a, q) => a + q.length, 0) + 2 * s.map.length + (s.voices ? 32 + 7 * o.sid.hooks.subs.length : 0) + runs(o.join.order) + 64 + (o.kind === 'poly' ? o.join.n * 3 * (o.np || 1) : 0) + (o.join.n - 1) * layout(o.kind, o.np || 1).nc + (x.any ? x.font.length : 0) + (x.low ? x.bi.length + 1 : 0); };
 const dataEnd = o => { const s = o.join && scene(o); return layout(o.kind, o.np || 1).end - (s && (joinTexts(o).any || s.sm) ? 1280 : 0) - (s && o.kind === 'poly' && s.list.some(l => l.plan && l.plan[0]) ? 256 : 0); };
@@ -274,14 +275,18 @@ function buildTrack(samples, o) {
       return R; });
     const hf = half(o), cx = np > 1 || hf ? (pct(xs, .003) + pct(xs, .997)) / 2 : 0, wide = np > 1 || hf ? (pct(xs, .997) - pct(xs, .003)) / 2 : pct(xs.map(Math.abs), .997);
     const hi = -pct(ys, .003), f = Math.min((168 - floor - roof) / hi, (hf ? 47 : 104) / wide, 172) * (o.size || 1), lim = (v, a, b) => Math.max(a, Math.min(b, v)), yb = 190 - floor - up * Math.max(0, 168 - floor - roof - hi * f);
-    px = f; data = RR.map((_, p) => Poly.modelData(sexOf(p), f, o.fast));
-    extra = RR[0].map((_, i) => RR.map(R => { const r = R[i], y = r.yaw; return [r.order & 255, y[0] << 4 | y[1], y[2] << 4 | r.order >> 8]; }));
+    px = f; data = RR.map((_, p) => Poly.modelData(sexOf(p), f, o.fast, o.low));
+    extra = RR[0].map((_, i) => RR.map(R => { const r = R[i], y = r.yaw; return [r.order & 255, y[0] << 4 | y[1], y[2] << 4 | r.order >> 8 & 1 | (r.order & 2048 ? 8 : 0)]; }));
     keys = join(RR.map(R => R.map(r => { const v = new Float64Array(40); for (let j = 0; j < 20; j++) { const vec = j > 15; let x = r.p[j][0] * f, yy = r.p[j][1] * f;
         if (!vec) { x = lim((hf ? 67 : 124) + x + (r.dx - cx) * f, hf ? 20 : 18, hf ? 115 : 228); yy = lim(yb + yy + r.dy * f, 18 + roof, 188 - floor); } v[j*2] = x; v[j*2+1] = yy; } return v; })));
+    // Steht der Körper gerade, genügt dem C64 für Rumpf und Kopf ein einfacher Vergleich. Gilt er für diese und die nächste Pose samt Mitte, wird es hier vermerkt
+    extra.forEach((x, i) => { const a = keys[i], z = keys[Math.min(i + 1, keys.length - 1)]; x.forEach((b, p) => { const up = [RR[p][i].order & 2048, RR[p][i].order & 1024];
+      for (const m of [0, .5, 1]) Poly.faces(Array.from(a.subarray(p*40, p*40 + 40), (v, c) => Math.round(v + (z[p*40+c] - v) * m)), b, data[p], (n, x, w) => { if (Math.abs(x) > 24 && x > 0 !== w > 0) up[n] = 0; });
+      if (up[0]) b[2] |= 4; if (up[1]) b[2] |= 2; }); });
   }
   // grobe Bildrate auf dem C64, an Messungen in VICE angepasst
-  const fps = 1 / ((o.scan ? o.kind === 'poly' ? .94 : 1.14 : 1) * np * (o.kind === 'poly' ? .036 + [.1155, .094, .089][+o.fast || 0] * px / 150 : .02 + .028 * px / 165));
-  return { kind: o.kind, np, parts, half: half(o), xmin: half(o) ? HALFMIN : o.join ? 12 : XMIN, xmax: half(o) ? HALFMAX : XMAX, floor, roof, plus: !!o.plus && o.kind === 'bones', fps, order, k, keys, extra, data, headR, map, jumps, liftRuns, t0: map[0].t0 };
+  const fps = 1 / ((o.scan ? o.kind === 'poly' ? .92 : 1.14 : 1) * np * (o.kind === 'poly' ? (o.join ? 1.1 : 1) * (o.low ? o.scan ? .81 : .86 : 1) * (.036 + [.108, .088, .086, .066][+o.fast || 0] * px / 150) : .02 + .028 * px / 165));
+  return { kind: o.kind, np, parts, half: half(o), xmin: half(o) ? HALFMIN : o.join ? 12 : XMIN, xmax: half(o) ? HALFMAX : XMAX, floor, roof, plus: !!o.plus && o.kind === 'bones', fps, px, order, k, keys, extra, data, headR, map, jumps, liftRuns, t0: map[0].t0 };
 }
 
 // ---------- 4-Bit-DPCM, optimaler Weg per Viterbi ----------
@@ -395,7 +400,7 @@ function encode(track, o) {
   const stream = new Uint8Array(steps * FB);
   parts.forEach((q, a) => { for (let i = 0; i < q.steps; i++) for (let p = 0; p < np; p++) { const at = (q.s0 + i)*FB + p*L.fb1; for (let c = 0; c < n1; c++) stream[at + (c >> 1)] |= enc[a*NC + p*n1 + c].codes[i] << (c & 1 ? 0 : 4); if (poly) stream.set(track.extra[q.i0 + i][p], at + 20); } });
   const cfg = new Uint8Array(L.fix + NC + joinTail(o)), addr = org(o.tpl || 2), word = (at, v) => { cfg[at] = v & 255; cfg[at+1] = v >> 8; };
-  cfg[1] = track.k; if (poly) { cfg[4] = track.data[0].fast; cfg[7] = o.scan ? 1 : 0; } word(5, parts[0].steps); if (!poly) cfg[7] = track.plus ? 8 : 255;
+  cfg[1] = track.k; if (poly) { cfg[4] = track.data[0].fast; cfg[7] = (o.scan ? 1 : 0) | (o.low ? 2 : 0); cfg.set(MARGIN.map(v => Math.ceil(v * track.px / 172) + 1), 240); } word(5, parts[0].steps); if (!poly) cfg[7] = track.plus ? 8 : 255;
   lv.forEach((v, i) => cfg[8 + i] = v & 255);
   for (let p = 0; p < track.k; p++) lv.forEach((v, i) => cfg[24 + p * 16 + i] = Math.round(v * p / track.k) & 255);
   if (poly) { const put = (D, r, w, sh) => { D.rings.forEach((q, i) => q.forEach((v, j) => cfg[r + i*6 + j] = v & 255)); D.w.forEach((v, i) => cfg[w + i] = v); cfg.set(D.shade, sh); };
@@ -426,10 +431,10 @@ function encode(track, o) {
   e.size = image(e, o.tpl || 2).length + (o.tpl || 2);
   setLook(e, o);
   if (modes.includes(3)) { // Spiegelbild: nur die Spalten und Zeilen kopieren, die die Figur je benutzt
-    const s = new Sim(e), q = [255, 0, 191, 0]; if (poly) for (let t = 0; t < e.steps * e.k; t += 2) s.figures(t).forEach(F => F.forEach(([z]) => z.forEach(([x, y]) => { q[0] = Math.min(q[0], x * 2 - 2); q[1] = Math.max(q[1], x * 2 + 3); q[2] = Math.min(q[2], y * 2 - 2); q[3] = Math.max(q[3], y * 2 + 3); }))); else for (const p of s.pos) for (let j = o.bigHead ? 1 : 0; j < NJ; j++) { q[0] = Math.min(q[0], p[j*2] - 4); q[1] = Math.max(q[1], p[j*2] + 4); q[2] = Math.min(q[2], p[j*2+1] - 5); q[3] = Math.max(q[3], p[j*2+1] + 5); }
+    const s = new Sim(e), q = [255, 0, 191, 0]; if (poly) for (let t = 0; t < e.steps * e.k; t += 2) s.figures(t).forEach(F => F.forEach(([z]) => z.forEach(([x, y]) => { if (o.low) y *= 2; q[0] = Math.min(q[0], x * 2 - 2); q[1] = Math.max(q[1], x * 2 + 3); q[2] = Math.min(q[2], y * 2 - 2); q[3] = Math.max(q[3], y * 2 + 3); }))); else for (const p of s.pos) for (let j = o.bigHead ? 1 : 0; j < NJ; j++) { q[0] = Math.min(q[0], p[j*2] - 4); q[1] = Math.max(q[1], p[j*2] + 4); q[2] = Math.min(q[2], p[j*2+1] - 5); q[3] = Math.max(q[3], p[j*2+1] + 5); }
     const c0 = Math.max(1, Math.floor(q[0]) >> 3), c1 = Math.min(15, Math.ceil(q[1]) >> 3), y0 = Math.max(0, Math.floor(q[2])), y1 = Math.min(191, Math.ceil(q[3])); ext[560] = c0; ext[561] = c1; for (let t = 0; t < 3; t++) { const a = Math.max(0, y0 - t * 64), b = Math.min(63, y1 - t * 64); ext[562 + t] = b < a ? 0 : a; ext[565 + t] = b < a ? 255 : b; }
     e.fps = 1 / (1 / e.fps + (c1 - c0 + 1) * (y1 - y0 + 5) * 21 / 985248 * modes.filter(m => m === 3).length / modes.length); }
-  if (poly) { const s = new Sim(e); let x0 = 999, x1 = 0, y0 = 999, y1 = 0; for (let t = 0; t < e.steps * e.k; t += 2) for (const F of s.figures(t)) for (const [q] of F) for (const [x, y] of q) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (poly) { const s = new Sim(e); let x0 = 999, x1 = 0, y0 = 999, y1 = 0; for (let t = 0; t < e.steps * e.k; t += 2) for (const F of s.figures(t)) for (const [q] of F) for (let [x, y] of q) { if (o.low) y *= 2; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     e.bounds = [x0, x1, y0, y1];
     const yl = track.roof / 2, yh = 95 - Math.ceil(track.floor / 2);
     if (x0 < 4 || x1 > (track.half ? 62 : 124) || y0 < yl || y1 > yh) { const g = (o.margin || 0) + 6, up = y1 > yh ? (y1 - yh) * 2 : 0; if (g > 46) throw Sid.fail('offscreen'); // Rand vergrößern bzw. alles etwas anheben
@@ -507,8 +512,8 @@ class Sim {
   draw(buf, tick) {
     if (this.e.kind === 'bones') { const { v } = this.at(tick); buf.fill(0); for (let p = 0; p < this.e.np; p++) { const pts = []; for (let j = 0; j < NJ; j++) pts.push([v[p*34 + j*2], v[p*34 + j*2+1]]); if (this.e.cfg[215]) pts[0] = [pts[0][0], pts[0][1] & ~1]; draw(buf, pts, this.e.cfg[4] ? this.e.headR : 0, this.e.plus); } if (this.e.cfg[215]) for (let y = 1; y < 192; y += 2) buf.fill(0, y * 256, y * 256 + 256); arrange(buf, this.mode(tick)); return; }
     this.pb = this.pb || new Uint8Array(128 * 96); this.figures(tick).forEach((F, n) => Poly.raster(F, this.pb, n > 0));
-    const pt = patterns(this.e.theme), scan = this.e.cfg[7]; buf.fill(0); // scan: jede zweite Zeile bleibt frei
-    for (let y = 0; y < 192; y += scan + 1) for (let x = 0; x < 128; x++) { const s = this.pb[(y >> 1) * 128 + x]; if (s) { const c = pt[s-1][scan ? y >> 1 & 1 : y & 1] >> (6 - (x & 3) * 2) & 3; buf[y*256 + x*2] = buf[y*256 + x*2+1] = c; } }
+    const pt = patterns(this.e.theme), scan = this.e.cfg[7] & 1, low = this.e.cfg[7] >> 1; buf.fill(0); // scan: jede zweite Zeile bleibt frei; low: halbe Höhe, vier Zeilen je Rechenzeile
+    for (let y = 0; y < 192; y += scan + 1) for (let x = 0; x < 128; x++) { const s = this.pb[(y >> 1 + low) * 128 + x]; if (s) { const c = pt[s-1][scan || low ? y >> 1 & 1 : y & 1] >> (6 - (x & 3) * 2) & 3; buf[y*256 + x*2] = buf[y*256 + x*2+1] = c; } }
     arrange(buf, this.mode(tick)); }
   mode(tick) { const e = this.e; return e.join ? e.half ? e.join.scene.list[e.join.scene.map[this.entry(tick).n]].dbl : 0 : e.dbl; }
 }

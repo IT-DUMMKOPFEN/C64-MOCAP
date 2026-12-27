@@ -190,9 +190,9 @@ $('hear').onclick = async () => { if (voice) return quiet(); const s = sid; if (
   catch (e) { quiet(); sidInfo(e); } finally { $('hear').disabled = false; if (!voice) $('hear').textContent = t('hear'); } };
 
 // ---- Umrechnung ----
-const pick = n => document.querySelector('[name=' + n + ']:checked').value, plus = () => pick('d') === 'bonesp', kind = () => /^bones/.test(pick('d')) ? 'bones' : 'poly', box = () => pick('d') === 'box';
-function mode() { const p = kind() === 'poly'; document.querySelectorAll('.p').forEach(e => e.hidden = !p); document.querySelectorAll('.b').forEach(e => e.hidden = p); $('fal').hidden = box(); $('dblr').hidden = np > 1; $('mode').textContent = box() ? '– ' + t('poly39') : p ? '– Low Poly' : plus() ? '– Bones+' : '– Bones'; }
-const opts = () => ({ kind: kind(), plus: plus(), np, sexes, sex: sexes[0], fast: box() ? 2 : +$('fa').value, theme: $('th').value, color, bigHead: $('hd').value === '1', level: $('lv').checked, flat: $('ff').checked, follow: $('fo').checked, mirror: $('mi').checked, scan: $('sc').checked, size: +$('sz').value, up: +$('up').value, dbl: np === 1 ? $('dbl').value : '', smooth: +$('sm').value });
+const pick = n => document.querySelector('[name=' + n + ']:checked').value, plus = () => pick('d') === 'bonesp', kind = () => /^bones/.test(pick('d')) ? 'bones' : 'poly', box = () => ({ box: 2, mini: 3 })[pick('d')] || 0, polys = () => t(box() === 3 ? 'poly31' : 'poly39');
+function mode() { const p = kind() === 'poly'; document.querySelectorAll('.p').forEach(e => e.hidden = !p); document.querySelectorAll('.b').forEach(e => e.hidden = p); $('fal').hidden = !!box(); $('dblr').hidden = np > 1; $('mode').textContent = box() ? '– ' + polys() : p ? '– Low Poly' : plus() ? '– Bones+' : '– Bones'; }
+const opts = () => ({ kind: kind(), plus: plus(), np, sexes, sex: sexes[0], fast: box() || +$('fa').value, low: $('hh').checked, theme: $('th').value, color, bigHead: $('hd').value === '1', level: $('lv').checked, flat: $('ff').checked, follow: $('fo').checked, mirror: $('mi').checked, scan: $('sc').checked, size: +$('sz').value, up: +$('up').value, dbl: np === 1 ? $('dbl').value : '', smooth: +$('sm').value });
 let timer = 0, worker = null, job = null, next = false, jobId = 0, sentSig = '', waiters = [], calc = false;
 function rebuild() { clearTimeout(timer); timer = setTimeout(convert, 80); }
 const settle = () => { const w = waiters; waiters = []; w.forEach(f => f()); };
@@ -225,14 +225,14 @@ function result(r) {
 }
 for (const e of document.querySelectorAll('[name=d]')) e.onchange = () => { mode(); rebuild(); };
 for (const e of document.querySelectorAll('[name=sx]')) e.onchange = () => { sexes[per] = e.value; if (np === 1) sexes.fill(e.value); rebuild(); };
-for (const i of ['sm', 'sz', 'up', 'fo', 'mi', 'sc', 'lv', 'ff', 'hd', 'fa', 'dbl']) $(i).onchange = rebuild;
+for (const i of ['sm', 'sz', 'up', 'fo', 'mi', 'sc', 'hh', 'lv', 'ff', 'hd', 'fa', 'dbl']) $(i).onchange = rebuild;
 $('th').onchange = () => { if (enc) Core.setLook(enc, opts()); };
 function info() {
   const rows = enc ? [[t('i_len'), de(enc.seconds, 1) + ' s'], [t('i_poses'), t('i_poses_v', { n: de(Core.PAL / enc.k, 1) })], [t('i_fps'), t('i_fps_v', { n: de(enc.fps, enc.fps < 10 ? 1 : 0) })], [t('i_size'), t('i_size_v', { n: de(enc.size / 1024, 1), p: Math.round(enc.bits.length / enc.stream.length * 100) })], [t('i_mem'), enc.bits.length > .97 * enc.room ? t('i_full') : t('i_mem_v', { t: short(enc.seconds * enc.room / enc.bits.length) })], [t('i_dev'), t('i_dev_v', { n: de(enc.rms, 2) })], ...($('lv').checked ? [[t('i_jumps'), String(trk.jumps)]] : [])]
     : ['i_len', 'i_poses', 'i_fps', 'i_size', 'i_mem', 'i_dev'].map(k => [t(k), '–']);
   $('info').replaceChildren(...rows.flatMap(([a, b]) => { const x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; return [x, y]; }));
 }
-const fname = () => (name.normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 6).replace(/-$/, '') || 'mocap') + (enc.np > 1 ? (enc.kind === 'bones' ? enc.plus ? '-bonp' : '-bone' : box() ? '-39p' : '-poly') + enc.np : enc.kind === 'bones' ? enc.plus ? '-bonesp' : '-bones' : (sexes[0] === 'm' ? '-man' : '-fra') + (box() ? '39' : sexes[0] === 'm' ? 'n' : 'u'));
+const fname = () => (name.normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 6).replace(/-$/, '') || 'mocap') + (enc.np > 1 ? (enc.kind === 'bones' ? enc.plus ? '-bonp' : '-bone' : box() ? box() === 3 ? '-31p' : '-39p' : '-poly') + enc.np : enc.kind === 'bones' ? enc.plus ? '-bonesp' : '-bones' : (sexes[0] === 'm' ? '-man' : '-fra') + (box() ? box() === 3 ? '31' : '39' : sexes[0] === 'm' ? 'n' : 'u'));
 async function save(ext, data, as) { try { const p = await host.save(as || fname() + ext, data); if (p) { if (ext === '.prg') $('emu').hidden = false; say('out', 'saved', { p }); } } catch (e) { say('out', 'saveerr', { e: e.message }, true); } }
 $('prg').onclick = () => save('.prg', Core.buildPRG(tpl[Core.tplName(enc.kind, enc.np)], enc));
 $('asm').onclick = () => save('.asm', Core.buildASM(src[Core.tplName(enc.kind, enc.np)][lang], enc, fname(), lang));

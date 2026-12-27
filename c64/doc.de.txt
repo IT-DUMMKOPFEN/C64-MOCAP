@@ -59,8 +59,12 @@
 ;  Acht Muster aus drei Farben ergeben die Schattierung.
 ;  Gerechnet wird ein Bild von 128 x 96 Punkten, jeder davon steht als
 ;  2 x 2 Pixel im Mehrfarbenmodus.
-;  Je Drittel eines Puffers merken sich cmin/cmax die benutzten
-;  Spalten, nur diese werden geloescht.
+;  Mit halber Hoehe sind es 128 x 48 Punkte zu 2 x 4 Pixeln.
+;  Der Puffer ist in 8 Streifen zu 4 Spalten geteilt. Je Streifen
+;  merken sich cmin/cmax die erste und letzte benutzte Zeile, nur
+;  dieser Teil wird geloescht.
+;  Die App vermerkt in jeder Pose, ob Rumpf und Kopf gerade stehen.
+;  Dann genuegt ein einfacher Vergleich, um Rueckseiten zu erkennen.
 @end
 ;
 ; ------------------------------------------------------------
@@ -191,7 +195,13 @@
 :fetch      Stufen des naechsten Schritts auspacken
 ;  Zeichnen
 :clearbuf   alte Figur im unsichtbaren Puffer loeschen
+@if bones
 :scan       jede zweite Zeile frei: stellt den Code beim Start um
+@end
+@if poly
+:colrange   Streifen und Zeilen der neuen Figur fuers Loeschen merken
+:scan       halbe Hoehe, freie Zeilen: stellt den Code beim Start um
+@end
 @if bones
 :zeilen     ungerade Zeilen der neuen Figur wieder frei machen
 @end

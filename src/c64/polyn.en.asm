@@ -62,8 +62,12 @@
 ;  dither patterns made of three colours give the shading.
 ;  Calculated is a picture of 128 x 96 points, each of them is written
 ;  as 2 x 2 pixels in multicolour mode.
-;  For each third of a buffer cmin/cmax hold the used columns, only
-;  these are cleared.
+;  With half height it is 128 x 48 points of 2 x 4 pixels.
+;  The buffer is divided into 8 strips of 4 columns. For each strip
+;  cmin/cmax hold the first and last used line, only this part is
+;  cleared.
+;  The app marks in every pose whether torso and head are straight.
+;  Then a simple comparison is enough to find hidden faces.
 ;
 ; ------------------------------------------------------------
 ;  2. ONE FRAME, STEP BY STEP (label MAIN)
@@ -136,7 +140,8 @@
 ;   fetch      unpack the levels of the next step
 ;  drawing
 ;   clearbuf   clear the old figure in the hidden buffer
-;   scan       every other line blank: changes the code at the start
+;   colrange   remember strips and lines of the new figure for clearing
+;   scan       half height, blank lines: changes the code at the start
 ;   body       centres and directions of the ten body rings
 ;   mkpoint    one corner point of a ring
 ;   fill       fill one polygon, X = brightness, corners in qx/qy
@@ -239,8 +244,6 @@ wx = $0338
 wy = $0342
 kx = $034c              ; products per factor (6)
 ky = $0352
-cmin = $0370            ; used columns per person, buffer and third
-cmax = $0384
 joy = $0368
 base = $c700            ; 3x40
 lvl = $c778             ; 3x40 (+1)
@@ -250,7 +253,6 @@ cofs = $0359
 sbl = $035a             ; shading table of this person
 sbh = $035b
 pcl = $035c
-tbi = $035d
 an1 = $03c2             ; arm angles L/R
 an2 = $03c4
 sh2 = $03c6
@@ -387,10 +389,7 @@ rast2   cmp $d012
 +       inx
         cpx #24
         bne --
-        lda cfg_scan
-        beq +
         jsr scan
-+
         ; tables of squares: index i+256 with i = -256..255
         lda #0
         sta p0                  ; i*i
@@ -444,7 +443,7 @@ rast2   cmp $d012
         sta q2l+1
         lda #>F0H
         sta q2h+1
-        ldx #17
+        ldx #47
 -       lda #255
         sta cmin,x
         lda #0
@@ -743,64 +742,78 @@ nextkey lda keys
         jmp fetch
 
 ; ============================================================
-;  clear the buffer: only the used columns of each third,
-;  in blocks of 4 columns (one memory page)
+;  Clear the buffer: the picture is divided into 8 strips of 4 columns.
+;  For each strip only from the first to the last used line
 ; ============================================================
 clearbuf
         ldy cfg_np              ; a separate range for each person
         dey
         sty pcl
-clp     ldy pcl
-        lda mul6,y
-        ldy back
-        clc
-        adc idx3,y
-        sta i
-        lda idx3,y
-        sta tbi
-        lda #3
+clp     lda #0
         sta j
-cl1     ldx i
-        lda cmin,x
+cl1     lda back
+        asl
+        asl
+        asl
+        ora j
+        ldy pcl
+        ora mul16,y
+        tax
+        lda cmin,x              ; first line, 255 = strip is empty
         cmp #255
         beq cl3
-        lsr
-        lsr
-        sta tmp                 ; first page
+        sta tmp
         lda cmax,x
-        lsr
-        lsr
-        sec
-        sbc tmp
-        sta rc
-        ldy tbi
-        lda tbase,y
-        clc
-        adc tmp
-        sta tmp2
+        sta tmp2                ; last line
         lda #255
         sta cmin,x
         lda #0
         sta cmax,x
--       jsr clpage
-        inc tmp2
-        dec rc
-        bpl -
-cl3     inc i
-        inc tbi
-        dec j
+cl2     lda tmp2                ; third by third, from bottom to top
+        and #$c0
+        cmp tmp
+        bcs +
+        lda tmp
++       sta rc                  ; first line in this third
+        lda tmp2
+        asl
+        rol
+        rol
+        and #3
+        ldy back
+        beq +
+        clc
+        adc #3
++       tay
+        lda tbase,y
+        clc
+        adc j
+        sta m                   ; memory page
+        lda tmp2
+        sec
+        sbc rc
+        lsr
+        tax
+        inx                     ; number of pairs of lines
+        lda tmp2
+        and #63
+        tay
+        jsr clpage
+        lda rc
+        cmp tmp
+        beq cl3
+        sbc #1                  ; carry is 1 here
+        sta tmp2
+        jmp cl2
+cl3     inc j
+        lda j
+        cmp #8
         bne cl1
         dec pcl
         bpl clp
         rts
-; Which columns does the new figure use? From the bones plus a margin
+; Which lines does the new figure use in each strip? From the bones plus a margin
 colrange
-        ldx pn
-        lda mul6,x
-        ldy back
-        clc
-        adc idx3,y
-        sta cofs
         lda #NSEG-1
         sta i
 crl     ldy i
@@ -823,10 +836,9 @@ crl     ldy i
         lsr
         lsr
         lsr
-        cmp #31
-        bcc +
-        lda #30
-+       sta ex1                 ; last column
+        lsr
+        lsr
+        sta ex1                 ; last strip
         lda ex0
         sec
         sbc segm,y
@@ -835,7 +847,9 @@ crl     ldy i
 +       lsr
         lsr
         lsr
-        sta ex0                 ; first column
+        lsr
+        lsr
+        sta ex0                 ; first strip
         lda segb,y
         tax
         lda cur+1,x
@@ -846,61 +860,69 @@ crl     ldy i
         txa
 +       clc
         adc segm,y
-        lsr
-        cmp #96
+        cmp #191
         bcc +
-        lda #95
-+       tax
-        lda third,x
-        sta ey1                 ; last third
+        lda #191
++       ora #1
+        sta ey1                 ; last line, always odd
         lda ey0
         sec
         sbc segm,y
         bcs +
         lda #0
-+       lsr
++       and #$fe
+        sta ey0                 ; first line, always even
+        lda ex1
+        sec
+        sbc ex0
+        tay
+        lda back
+        asl
+        asl
+        asl
+        ora ex0
+        ldx pn
+        ora mul16,x
         tax
-        lda cofs
-        clc
-        adc ey1
-        sta ey1
-        lda third,x
-        clc
-        adc cofs
-        tax
--       lda ex0
+-       lda ey0
         cmp cmin,x
         bcs +
         sta cmin,x
-+       lda ex1
++       lda ey1
         cmp cmax,x
         bcc +
         sta cmax,x
 +       inx
-        cpx ey1
-        bcc -
-        beq -
+        dey
+        bpl -
         dec i
         bmi +
         jmp crl
 +       rts
 
-clpage  lda tmp2
+; On memory page m clear X pairs of lines from line Y upwards
+clpage  lda m
         cmp #$ff                ; last page: the vectors are at its end
         beq cllast
-        !for .n, 0, 15 { sta clst+2+3*.n }
+        !for .n, 0, 3 { sta clst+2+3*.n }
+cls1    !for .n, 0, 3 { sta clx+2+3*.n }
         lda #0
-clx     ldx #15
-clst    !for .n, 0, 15 { sta $d000+16*.n,x }
+cly     nop                     ; with blank lines: dey
+clst    !for .n, 0, 3 { sta $d000+64*.n,y }
+        dey
+clx     !for .n, 0, 3 { sta $d000+64*.n,y }
+        dey
         dex
-cln     nop                     ; with blank lines: another dex
-        bpl clst
+        bne clst
         rts
 cllast  lda #0                  ; clear only columns 28-30, $ffc0-$ffff is kept
-        ldx #$c0
--       sta $feff,x
+clz     nop
+cl4     !for .n, 0, 2 { sta $ff00+64*.n,y }
+        dey
+cl5     !for .n, 0, 2 { sta $ff00+64*.n,y }
+        dey
         dex
-        bne -
+        bne cl4
         rts
 
 ; ============================================================
@@ -1030,7 +1052,7 @@ body    ; S = middle of the shoulders, H = middle of the hips (half sums)
 rloop   ldx rr
         lda cfg_fast            ; box model: rings 2, 5 and 8 are missing
         cmp #2
-        bne +
+        bcc +
         lda uring,x
         beq +
         jmp rnext
@@ -1045,6 +1067,7 @@ rpoint  ldy ring6,x
         pha
         lda gy,x
         lsr
+hy1     nop                     ; half height: one more lsr
         tax
         pla
         !for .n, 0, 5 { sta vx+.n,y }
@@ -1082,15 +1105,18 @@ rfull   lda ux,x
         lda gy,x
         sta cy
         ldx j
-        !macro pt .c, .k, .v {          ; centre axis
+        !macro pt .c, .k, .v, .y {      ; centre axis
         lda .c
         clc
         adc .k
         lsr
+        !if .y {
+hy2     nop
+        }
         sta .v,x
         }
-        +pt cx, kx+2, vx
-        +pt cy, ky+2, vy
+        +pt cx, kx+2, vx, 0
+        +pt cy, ky+2, vy, 1
         lda cx
         sec
         sbc kx+5
@@ -1100,8 +1126,9 @@ rfull   lda ux,x
         sec
         sbc ky+5
         lsr
+hy3     nop
         sta vy+3,x
-        !macro quad .c, .k, .v {
+        !macro quad .c, .k, .v, .y {
         lda .c                          ; front: c + b1*V +- a1*U
         clc
         adc .k+3
@@ -1109,11 +1136,17 @@ rfull   lda ux,x
         clc
         adc .k
         lsr
+        !if .y {
+hy4     nop
+        }
         sta .v+1,x
         lda tmp
         sec
         sbc .k
         lsr
+        !if .y {
+hy5     nop
+        }
         sta .v+5,x
         lda .c                          ; back: c - b2*V +- a2*U
         sec
@@ -1122,15 +1155,21 @@ rfull   lda ux,x
         clc
         adc .k+1
         lsr
+        !if .y {
+hy6     nop
+        }
         sta .v+2,x
         lda tmp
         sec
         sbc .k+1
         lsr
+        !if .y {
+hy7     nop
+        }
         sta .v+4,x
         }
-        +quad cx, kx, vx
-        +quad cy, ky, vy
+        +quad cx, kx, vx, 0
+        +quad cy, ky, vy, 1
 rnext   dec rr
         bmi +
         jmp rloop
@@ -1145,7 +1184,7 @@ strip6  lda #5
 s6l     ldy i
         lda cfg_fast            ; box: sides 0 and 3 do not exist
         cmp #2
-        bne +
+        bcc +
         lda nxtu,y
         bpl +
         jmp s6s
@@ -1181,7 +1220,20 @@ smx2    lda vx+6,y
         sta qx+2
 smy2    lda vy+6,y
         sta qy+2
-        ; visible? (C-A) x (E-B) > 0
+        bit sure                ; if the body is straight, it is enough to
+        bvc +                   ; check whether the face runs from left to
+        lda qx+1                ; right: B + C > A + E
+        clc
+        adc qx+2
+        sta tmp
+        lda qx
+        clc
+        adc qx+3
+        cmp tmp
+        bcs s6n0
+        jmp s6vis
+s6n0    jmp s6n
++       ; visible? (C-A) x (E-B) > 0
         lda qx+2
         sec
         sbc qx
@@ -1218,10 +1270,9 @@ smy2    lda vy+6,y
         cmp tmp
         lda slo
         sbc tmp2
-        bmi +                   ; visible
+        bmi s6vis               ; visible
         jmp s6n
-+
-        ldy i
+s6vis   ldy i
         lda (ptr),y
         and #$7f
         tax
@@ -1267,7 +1318,7 @@ shadeptr
 ustrip  clc
         lda cfg_fast
         cmp #2
-        beq +
+        bcs +
         clc
         rts
 +       ldx rc
@@ -1293,7 +1344,7 @@ ustrip  clc
 
 drawtorso
         lda b2                  ; bit 3: torso upright, back faces are certain
-        asl
+        asl                     ; bit 2: torso is straight
         asl
         asl
         asl
@@ -1346,13 +1397,11 @@ drawhead
         jsr ringat1
         ldx #96
         jsr strip1
-        lda b2                  ; bit 2: head upright
-        asl
-        asl
-        asl
-        asl
-        asl
-        sta sure
+        lda b2                  ; bit 1: head is straight
+        and #2
+        beq +
+        lda #$c0
++       sta sure
         lda #5
         sta rc
 -       lda b2
@@ -1480,16 +1529,19 @@ mkring  lda cw
         lda cy
         tay
         lsr
+hy8     nop
         sta vy+1,x
         tya
         clc
         adc tmp2
         lsr
+hy9     nop
         sta vy+2,x
         tya
         sec
         sbc tmp2
         lsr
+hy10    nop
         sta vy,x
         rts
 ; tip: all three points are the same (cx,cy)
@@ -1500,6 +1552,7 @@ mkpoint lda cx
         sta vx+2,x
         lda cy
         lsr
+hy11    nop
         sta vy,x
         sta vy+1,x
         sta vy+2,x
@@ -1530,9 +1583,9 @@ strip1  lda vx,x
         jmp fill
 
 ; two faces between ring X and ring X+3, light by angle sa
-strip2  lda cfg_fast            ; level 1: limbs in one colour
-        cmp #1
-        bne +
+strip2  lda cfg_fast            ; levels 1 and 3: limbs in one colour
+        and #1
+        beq +
         jmp strip1
 +       stx sh2
         lda vx+1,x
@@ -1733,7 +1786,7 @@ onearm  ldy armb                ; upper arm
         ldx armv,y
         lda cfg_fast
         cmp #2
-        beq ++
+        bcs ++
         jsr strip1              ; shoulder cap
 ++
         ldy armb
@@ -1758,7 +1811,7 @@ onearm  ldy armb                ; upper arm
         jsr strip2
         lda cfg_fast
         cmp #2
-        beq +
+        bcs +
         ldy armb
         lda armv,y
         clc
@@ -1939,7 +1992,7 @@ oneleg  ldy armb
         jsr strip2
         lda cfg_fast
         cmp #2
-        beq +
+        bcs +
         ldx #102
         jsr strip2
 +
@@ -2175,6 +2228,7 @@ oneleg  ldy armb
         +plot2 m
         !if .k = 1 { odd2 = *-10 } else { odd5 = *-10 }
         tya
+        !if .k = 1 { add3 = *+1 } else { add4 = *+1 }
         adc #63                 ; carry is always 0 here
         tay
         inc tmp
@@ -2194,6 +2248,7 @@ oneleg  ldy armb
         sta (p0),y
         tya
         clc
+        !if .k = 1 { add1 = *+1 } else { add2 = *+1 }
         adc #63
         bcs .mwrap
 .mw2     tay
@@ -2222,12 +2277,116 @@ fills   lda #1
 +       +filler ledge, redge, 2
 
 ; ============================================================
-;  Every other line blank (cfg_scan): for each row of the figure the
-;  filler only writes the upper screen line. scan changes the code at start:
-;  writing the lower line is skipped, clearing only takes every other
-;  line, and dither patterns alternate from row to row
+;  Code changes at the start, depending on the options. This way no
+;  version costs a check while drawing:
+;  Half height (cfg_scan bit 1): the figure has 48 instead of 96 rows,
+;  the filler writes each of them into four screen lines
+;  Every other line blank (cfg_scan bit 0): writing the odd lines
+;  is skipped, clearing takes only the even ones, and
+;  dither patterns alternate from row to row
 ; ============================================================
-scan    ldx #7
+scan    lda cfg_scan
+        and #2
+        beq sc1
+        ldx #11-1              ; halve all y values once more
+-       lda hylo,x
+        sta p0
+        lda hyhi,x
+        sta p0+1
+        ldy #0
+        lda #$4a                ; lsr
+        sta (p0),y
+        dex
+        bpl -
+        ldx #47                 ; tables for 48 rows
+-       txa
+        asl
+        asl
+        and #63
+        sta yofs,x
+        txa
+        lsr
+        lsr
+        lsr
+        lsr
+        sta third,x
+        dex
+        bpl -
+        lsr segend
+        lsr segend+1
+        lsr segend+2
+        lda #61
+        sta add1
+        sta add2
+        sta add3
+        sta add4
+        ldx #7                  ; instead of the second line jump to the pieces
+-       lda scnl,x              ; that write lines 2 to 4
+        sta p0
+        lda scnh,x
+        sta p0+1
+        ldy #0
+        lda #$4c                ; jmp
+        sta (p0),y
+        iny
+        lda vil,x
+        sta (p0),y
+        iny
+        lda vih,x
+        sta (p0),y
+        dex
+        bpl -
+sc1     lda cfg_scan
+        lsr
+        bcs +
+        rts
++       lda #$88                ; clearing: even lines only (dey)
+        sta cly
+        sta clz
+        lda #$2c                ; bit: this place will hold other code
+        sta cls1
+        ldx #4                  ; and after the first line of a pair straight
+-       lda clx1,x              ; on to the next one: dey, dex, bne, rts
+        sta clx,x
+        lda clx2,x
+        sta cl5,x
+        dex
+        bpl -
+        lda cfg_scan
+        and #2
+        beq sczwei
+        ldx #7                  ; half height: write only the third line
+-       lda scnl,x
+        sta p0
+        lda scnh,x
+        sta p0+1
+        ldy #1
+        lda vil,x
+        sta ptr
+        clc
+        adc vie,x
+        sta (p0),y
+        iny
+        lda vih,x
+        sta ptr+1
+        adc #0
+        sta (p0),y
+        ldy vib,x               ; and return right after it
+        lda #$4c
+        sta (ptr),y
+        iny
+        lda scnl,x
+        clc
+        adc vir,x
+        sta (ptr),y
+        iny
+        lda scnh,x
+        adc #0
+        sta (ptr),y
+        dex
+        bpl -
+        rts
+sczwei  ldx #7
 -       lda scnl,x
         sta p0
         lda scnh,x
@@ -2240,10 +2399,6 @@ scan    ldx #7
         sta (p0),y
         dex
         bpl -
-        lda #14
-        sta clx+1
-        lda #$ca                ; dex
-        sta cln
         lda #$20                ; jsr instead of the second pattern
         sta set1
         sta set2
@@ -2261,9 +2416,57 @@ scan    ldx #7
         sta set2+3
         sta set2+4
         rts
+hylo    !byte <hy1,<hy2,<hy3,<hy4,<hy5,<hy6,<hy7,<hy8,<hy9,<hy10,<hy11
+hyhi    !byte >hy1,>hy2,>hy3,>hy4,>hy5,>hy6,>hy7,>hy8,>hy9,>hy10,>hy11
+clx1    !byte $88,$ca,$d0,(clst-clx-4)&255,$60
+clx2    !byte $88,$ca,$d0,(cl4-cl5-4)&255,$60
 scnl    !byte <odd1,<odd2,<odd3,<odd4,<odd5,<odd6,<mid1,<mid2
 scnh    !byte >odd1,>odd2,>odd3,>odd4,>odd5,>odd6,>mid1,>mid2
 scnd    !byte 8,8,8,8,8,8,2,2
+vil     !byte <vi1,<vi2,<vi3,<vi4,<vi5,<vi6,<vm1,<vm2
+vih     !byte >vi1,>vi2,>vi3,>vi4,>vi5,>vi6,>vm1,>vm2
+vie     !byte 10,10,10,10,10,10,4,4 ; entry at the third line
+vib     !byte 22,22,22,22,22,22,10,10 ; start of the fourth line
+vir     !byte 10,10,10,10,10,10,4,4 ; length of the replaced part
+; Half height: lines 2 to 4 of a byte, patterns 1, 2, 2
+!macro vier .m, .back {
+        lda (p0),y
+        eor pa
+        and .m
+        eor pa
+        sta (p0),y
+        iny
+        lda (p0),y
+        eor pb
+        and .m
+        eor pb
+        sta (p0),y
+        iny
+        lda (p0),y
+        eor pb
+        and .m
+        eor pb
+        sta (p0),y
+        jmp .back
+}
+!macro vierm .back {
+        lda pa
+        sta (p0),y
+        iny
+        lda pb
+        sta (p0),y
+        iny
+        sta (p0),y
+        jmp .back
+}
+vi1     +vier m, odd1+10
+vi2     +vier m, odd2+10
+vi3     +vier fr, odd3+10
+vi4     +vier m, odd4+10
+vi5     +vier m, odd5+10
+vi6     +vier fr, odd6+10
+vm1     +vierm mid1+4
+vm2     +vierm mid2+4
 ; For each face: solid colours run at full speed, with dither patterns the
 ; start of each row (row1, row2) first jumps to scw1 or scw2
 !macro scset .row, .lt, .sw {
@@ -2493,15 +2696,16 @@ irq3    +split d018a, irq1, 122, 0          ; upper border: another chance
 d018a   !byte $34,$3a
 d018b   !byte $36,$3c
 d018c   !byte $38,$3e
-idx3    !byte 0,3
 tbase   !byte $d0,$d8,$e0,$e8,$f0,$f8
+cmin    !fill 48, 255           ; used lines per person and strip
+cmax    !fill 48, 0
 segend  !byte 32,64,96
 nxt6    !byte 1,2,3,4,5,0
 nxtu    !byte 255,2,4,255,5,1 ; box: corners 1,2,4,5
 uring   !byte 0,0,1,0,0,1,0,0,1,0
 uoff    !byte 6,12,0,6,0,6,12,0 ; distance to the lower ring per strip, 0 = skipped
-handofs !byte 12,12,9
-ankofs  !byte 105,105,102
+handofs !byte 12,12,9,9
+ankofs  !byte 105,105,102,102
 ring6   !for .n, 0, 9 { !byte .n*6 }
 cent    !byte 0,1,19,40,70,80,63,42,1,<-45 ; ring position *64
 armofs  !byte 4,6
@@ -2509,7 +2713,6 @@ armofs  !byte 4,6
 NSEG = 13
 sega    !byte 0,4,6,4,6,8,10,16,18,20,22,24,26
 segb    !byte 2,16,18,8,10,12,14,20,22,24,26,28,30
-segm    !byte 15,13,13,8,8,14,14,14,14,8,8,6,6
 armv    !byte 60,78
 armu    !byte 1,4
 armf    !byte 2,8
@@ -2518,7 +2721,7 @@ legf    !byte 16,32
 shlo    !for .n, 0, 7 { !byte <(96*.n) }
 shhi    !for .n, 0, 7 { !byte >(96*.n) }
 mul3    !byte 0,3,6
-mul6    !byte 0,6,12
+mul16   !byte 0,16,32
 mul40   !byte 0,40,80,120
 modlo   !byte <0,<840,<1680
 modhi   !byte >0,>840,>1680
@@ -2862,9 +3065,10 @@ cfg_color = cfg         ; colour RAM (colour 0-7, +8 = multicolour)
 cfg_k     = cfg+1       ; screen frames per key frame (2-8)
 cfg_col1  = cfg+2       ; $d022
 cfg_col2  = cfg+3       ; $d023
-cfg_fast  = cfg+4       ; 1 = limbs in one colour, 2 = box model (39 faces)
+cfg_fast  = cfg+4       ; 1 = limbs in one colour, 2 = box model (39 faces), 3 = 31
 cfg_keys  = cfg+5       ; number of steps (16 bits)
-cfg_scan  = cfg+7       ; 1 = every other line stays blank
+segm      = cfg+240     ; margin around each of the 13 bones in colrange
+cfg_scan  = cfg+7       ; bit 0: every other line blank, bit 1: half height
 cfg_step  = cfg+8       ; 16 motion levels
 cfg_frac  = cfg+24      ; in-between values: 8 phases x 16
 cfg_rings = cfg+152     ; 10 rings x 6 factors

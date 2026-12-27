@@ -2819,7 +2819,7 @@ irqt    pha
         lda e_fl
         and #16
         beq ++
-        lda strf+9              ; last stripe
+        lda strf+9              ; last strip
         ldx $d012
 -       cpx $d012
         beq -

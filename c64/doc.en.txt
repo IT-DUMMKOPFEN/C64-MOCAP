@@ -58,8 +58,12 @@
 ;  dither patterns made of three colours give the shading.
 ;  Calculated is a picture of 128 x 96 points, each of them is written
 ;  as 2 x 2 pixels in multicolour mode.
-;  For each third of a buffer cmin/cmax hold the used columns, only
-;  these are cleared.
+;  With half height it is 128 x 48 points of 2 x 4 pixels.
+;  The buffer is divided into 8 strips of 4 columns. For each strip
+;  cmin/cmax hold the first and last used line, only this part is
+;  cleared.
+;  The app marks in every pose whether torso and head are straight.
+;  Then a simple comparison is enough to find hidden faces.
 @end
 ;
 ; ------------------------------------------------------------
@@ -187,7 +191,13 @@
 :fetch      unpack the levels of the next step
 ;  drawing
 :clearbuf   clear the old figure in the hidden buffer
+@if bones
 :scan       every other line blank: changes the code at the start
+@end
+@if poly
+:colrange   remember strips and lines of the new figure for clearing
+:scan       half height, blank lines: changes the code at the start
+@end
 @if bones
 :zeilen     blank the odd lines of the new figure again
 @end

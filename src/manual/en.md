@@ -7,7 +7,7 @@ C64-MOCAP detects the motion of people in a video and turns it into an animation
 1. Click **Open video** or drop a video into the window.
 2. Choose the number of **People** (1 to 3).
 3. Click **Detect motion** and wait until the bar is full.
-4. The preview plays on the right. Under **Figure** choose between Bones, Bones+, Low Poly and 39 polygons.
+4. The preview plays on the right. Under **Figure** choose between Bones, Bones+, Low Poly, 39 and 31 polygons.
 5. Click **Save PRG** and start the file in VICE, on an Ultimate 64 or on a real C64.
 
 ## Choosing a video
@@ -52,7 +52,8 @@ A frame tells the app where in the picture to look. Drag it with the mouse right
 | **Bones** | bones and joints, as in motion capture | the smoothest |
 | **Bones+** | like Bones, but without the spine: shoulders connected directly to the hips | like Bones |
 | **Low Poly** | shaded body, man or woman | calm, few frames per second |
-| **39 polygons** | blocky body with 39 faces, man or woman | a little smoother than Low Poly |
+| **39 polygons** (button “39 poly”) | blocky body with 39 faces, man or woman | a little smoother than Low Poly |
+| **31 polygons** (button “31 poly”) | like 39 polygons, but arms and legs in one colour | the fastest body model |
 
 ### Settings
 
@@ -62,7 +63,8 @@ A frame tells the app where in the picture to look. Drag it with the mouse right
 - **Flat feet**: standing feet rest on the whole sole. Switch it off if the dancer really is on tiptoe.
 - **Even out camera zoom** (Bones): keeps the figure the same size when the camera zooms.
 - **mirror**: swaps left and right.
-- **every 2nd line blank**: the figure only uses every other screen line, like scanlines on an old monitor. The background shows in between, so in front of colour stripes and the tunnel the figure looks half transparent. Low Poly and 39 polygons run a little faster this way (about 5 to 10 %, mirrored up to 25 %), Bones and Bones+ usually a little slower (about 10 to 15 %). In Join the setting applies to the whole sequence.
+- **every 2nd line blank**: the figure only uses every other screen line, like scanlines on an old monitor. The background shows in between, so in front of colour stripes and the tunnel the figure looks half transparent. Low Poly, 39 and 31 polygons run a little faster this way (about 5 to 15 %, mirrored up to 25 %), Bones and Bones+ usually a little slower (about 10 to 15 %). In Join the setting applies to the whole sequence.
+- **half height** (Low Poly, 39 and 31 polygons): the C64 calculates only half as many rows and shows each one twice. The figure keeps its size but gets coarser and runs about 15 % faster. Together with **every 2nd line blank** it is fastest, about a third faster than normal.
 - **Double the figure**: shows the same figure twice side by side, **twice the same** or **mirrored** as in a partner dance. The figure is made narrow enough for both to fit. This costs almost no computing time and no memory, but only works with one person.
 - **Size**: smaller figures run more smoothly.
 - **Height**: moves the figure up. At the far left it stands at the bottom, at the far right it touches the top. At full size there is hardly any room to move.
@@ -77,8 +79,17 @@ Approximate values on a standard C64. Music costs a little speed.
 | Figure | 1 person | 2 people | 3 people |
 |---|---|---|---|
 | Bones | 20 | 10 | 7 |
+| 31 polygons | 9 | 5 | 3 |
 | 39 polygons | 8 | 4 | 3 |
-| Low Poly | 6 | 3 | 2 |
+| Low Poly | 7 | 3 | 2 |
+
+With the faster settings, for one person in the main window and in Join with texts and music:
+
+| Figure | normal | half height | plus every 2nd line blank |
+|---|---|---|---|
+| 31 polygons | 9, Join 7 | 11, Join 8 | 13, Join 10 |
+| 39 polygons | 8, Join 6 | 9, Join 7 | 11, Join 8 |
+| Low Poly | 7, Join 5 | 8, Join 6 | 9, Join 7 |
 
 The tempo of the motion is always right, even when fewer frames are shown. A C64 with turbo shows more frames accordingly.
 
@@ -178,7 +189,7 @@ You can also simply drag any of the four into the window.
 
 ### Figure
 
-Figure, size, height, colours and all other settings work as in the main window (see **Figure** above) and apply to the whole sequence. So you can output the same data as Bones, Bones+, Low Poly or 39 polygons.
+Figure, size, height, colours and all other settings work as in the main window (see **Figure** above) and apply to the whole sequence. So you can output the same data as Bones, Bones+, Low Poly, 39 or 31 polygons.
 
 ### Background
 
@@ -300,7 +311,7 @@ What Join cannot do:
 | Two people get mixed up | set the frames so that they overlap as little as possible |
 | Figure stands on tiptoe | switch on “Flat feet” |
 | Figure floats or slides | switch on “Keep on floor” |
-| Jerky on the C64 | smaller size, 39 polygons or Bones, fewer people |
+| Jerky on the C64 | smaller size, 31 polygons or Bones, **half height**, fewer people |
 | Figure cannot be seen | choose another figure colour, black needs a bright background |
 | An effect cannot be clicked | it does not go with another one, see **What can be combined** |
 | Movement looks slightly uneven in the emulator | The C64 shows 50 frames per second, many monitors 60. On a monitor with 50 or 100 Hz it is steady |

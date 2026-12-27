@@ -185,10 +185,9 @@ open(D+'bonesn.asm','w').write(x.t)
 x=T(D+'poly.asm'); r=x.r
 r(";  Low-Poly-Figur auf dem C64","; ") if False else None
 r(";  Gefuellte, schattierte Flaechen",";  Fassung fuer 1-3 Personen gleichzeitig\n;  Gefuellte, schattierte Flaechen")
-r("cmin = $0358            ; benutzte Spalten je Puffer und Drittel\ncmax = $0360\n","cmin = $0370            ; benutzte Spalten je Person, Puffer und Drittel\ncmax = $0384\n")
 x.cut("base = $0370","an1 = ","base = $c700            ; 3x40\nlvl = $c778             ; 3x40 (+1)\nppb = $c7f1             ; 3x3 Steuerbytes\npn = $0358              ; aktuelle Person\ncofs = $0359\nsbl = $035a             ; Schattentabelle dieser Person\nsbh = $035b\n")
 r("$0801-$c7ff  Player","$0801-$c6ff  Player")
-x.cut("        ldx #7\n-       lda #255\n        sta cmin,x","        ldx #0\n        stx shown","        ldx #17\n-       lda #255\n        sta cmin,x\n        lda #0\n        sta cmax,x\n        dex\n        bpl -\n")
+x.cut("        ldx #15\n-       lda #255\n        sta cmin,x","        ldx #0\n        stx shown","        ldx #47\n-       lda #255\n        sta cmin,x\n        lda #0\n        sta cmax,x\n        dex\n        bpl -\n")
 x.cut("        !for .n, 0, NC-1 { +inter .n }","        ; ---- Reihenfolge","""        ldx cfg_np
         dex
         stx pn
@@ -346,14 +345,14 @@ nextkey lda keys
         jmp fetch
 
 """)
-r("clearbuf\n        ldy back\n        lda idx3,y\n        sta i\n        lda #3\n        sta j\n","clearbuf\n        ldy cfg_np              ; je Person ein eigener Bereich\n        dey\n        sty pcl\nclp     ldy pcl\n        lda mul6,y\n        ldy back\n        clc\n        adc idx3,y\n        sta i\n        lda idx3,y\n        sta tbi\n        lda #3\n        sta j\n")
-r("        lda tbase,x\n        clc\n        adc tmp\n        sta tmp2\n","        ldy tbi\n        lda tbase,y\n        clc\n        adc tmp\n        sta tmp2\n")
-r("cl3     inc i\n        dec j\n        bne cl1\n        jmp colrange\n","cl3     inc i\n        inc tbi\n        dec j\n        bne cl1\n        dec pcl\n        bpl clp\n        rts\n")
-r("sbh = $035b\n","sbh = $035b\npcl = $035c\ntbi = $035d\n")
-r("colrange\n        lda #NSEG-1\n","colrange\n        ldx pn\n        lda mul6,x\n        ldy back\n        clc\n        adc idx3,y\n        sta cofs\n        lda #NSEG-1\n")
-r("        ldy back\n        lda idx3,y\n        clc\n        adc ey1\n        sta ey1\n        lda third,x\n        clc\n        adc idx3,y\n        tax\n","        lda cofs\n        clc\n        adc ey1\n        sta ey1\n        lda third,x\n        clc\n        adc cofs\n        tax\n")
+r("clearbuf\n        lda #0\n        sta j\n","clearbuf\n        ldy cfg_np              ; je Person ein eigener Bereich\n        dey\n        sty pcl\nclp     lda #0\n        sta j\n")
+r("        ora j\n        tax\n","        ora j\n        ldy pcl\n        ora mul16,y\n        tax\n")
+r("        bne cl1\n        jmp colrange\n","        bne cl1\n        dec pcl\n        bpl clp\n        rts\n")
+r("sbh = $035b\n","sbh = $035b\npcl = $035c\n")
+r("        ora ex0\n        tax\n","        ora ex0\n        ldx pn\n        ora mul16,x\n        tax\n")
+r("cmin    !fill 16, 255           ; benutzte Zeilen je Streifen\ncmax    !fill 16, 0\n","cmin    !fill 48, 255           ; benutzte Zeilen je Person und Streifen\ncmax    !fill 48, 0\n")
 r("        adc shlo,y\n        sta ptr\n        lda shhi,y\n        adc #0\n        sta ptr+1\n","        adc shlo,y\n        sta ptr\n        lda shhi,y\n        adc #0\n        sta ptr+1\n        lda ptr\n        clc\n        adc sbl\n        sta ptr\n        lda ptr+1\n        adc sbh\n        sta ptr+1\n")
-r("shlo    !for .n, 0, 7 { !byte <(cfg_shade+96*.n) }\nshhi    !for .n, 0, 7 { !byte >(cfg_shade+96*.n) }\n","shlo    !for .n, 0, 7 { !byte <(96*.n) }\nshhi    !for .n, 0, 7 { !byte >(96*.n) }\nmul3    !byte 0,3,6\nmul6    !byte 0,6,12\nmul40   !byte 0,40,80,120\nmodlo   !byte <0,<840,<1680\nmodhi   !byte >0,>840,>1680\n")
+r("shlo    !for .n, 0, 7 { !byte <(cfg_shade+96*.n) }\nshhi    !for .n, 0, 7 { !byte >(cfg_shade+96*.n) }\n","shlo    !for .n, 0, 7 { !byte <(96*.n) }\nshhi    !for .n, 0, 7 { !byte >(96*.n) }\nmul3    !byte 0,3,6\nmul16   !byte 0,16,32\nmul40   !byte 0,40,80,120\nmodlo   !byte <0,<840,<1680\nmodhi   !byte >0,>840,>1680\n")
 x.cut("cfg_shade = cfg+256",";@DATA@","""cfg_np    = cfg+224     ; Anzahl Personen
 cfg_pinit = cfg+226     ; Adresse der Startposen
 cfg_pstr  = cfg+228     ; Adresse der Bewegung

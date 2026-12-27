@@ -21,7 +21,7 @@ input[type=number]{width:66px;padding:5px 6px}button:hover:not(:disabled){backgr
 input{accent-color:var(--acc)}:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .seg{gap:0}.seg input{position:absolute;opacity:0}.seg span{padding:5px 14px;border:1px solid var(--edge);background:var(--btn)}.seg label:first-child span{border-radius:5px 0 0 5px}.seg label:last-child span{border-radius:0 5px 5px 0}.seg label+label span{margin-left:-1px}
 .seg input:checked+span{background:var(--sel);color:var(--onsel);border-color:var(--sel);font-weight:600}.seg input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
-.seg.fig span{padding:5px 9px;white-space:nowrap}
+.seg.fig{flex-wrap:wrap}.seg.fig span{padding:5px 7px;white-space:nowrap}@media(max-width:1120px){.seg.fig span{padding:5px 4px;font-size:13px}}
 .cols{gap:5px;flex-wrap:nowrap}.cols button{flex:0 1 21px;min-width:0;height:21px;padding:0;border:2px solid var(--bg);outline:1px solid var(--edge)}.cols button[aria-checked=true]{outline:2px solid var(--fg)}
 p{margin:6px 0 0;color:var(--mut);overflow-wrap:anywhere}p.err{color:var(--err)}progress{flex:1;accent-color:var(--acc)}
 dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:6px 0;font-variant-numeric:tabular-nums}dt{color:var(--mut)}dd{margin:0}

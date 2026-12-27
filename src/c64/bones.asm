@@ -134,6 +134,8 @@
 ;   fetch      Stufen des naechsten Schritts auspacken
 ;  Zeichnen
 ;   clearbuf   alte Figur im unsichtbaren Puffer loeschen
+;   scan       jede zweite Zeile frei: stellt den Code beim Start um
+;   zeilen     ungerade Zeilen der neuen Figur wieder frei machen
 ;   setptr     A = x, Y = Zeile -> Adresse p0, Nachbarspalte p1, X = Bit
 ;   line       dicke Linie von lx0/ly0 nach lx1/ly1
 ;   shallow    flache Linien, Byte fuer Byte gesammelt
@@ -429,6 +431,10 @@ rast2   cmp $d012
         sta $d01d
         lda #$34
         sta $01
+        lda cfg_scan
+        beq +
+        jsr scan
++
         ; Grenztabelle
         ldx #191
 -       txa
@@ -596,12 +602,14 @@ prof2   ; --- Gelenke ---
 +       lda sx
         sta hx
         lda sy
+        and hym
         sta hy
         ldy back
         lda segn
         sta segcnt,y
 
-prof3   jsr spiegel
+prof3   jsr zeilen
+        jsr spiegel
         ; --- umschalten ---
         lda back
         eor #1
@@ -749,9 +757,105 @@ clseg   lda segl,x
         sta vec
         ldy sege,x
         dey
-        lda #0
+clsw    lda #0
         jmp (vec)
 clrts   rts
+; Fassung fuer freie Zeilen: nur gerade (bcc) oder ungerade (bcs) Zeilen
+clsc    tya
+        lsr
+clpb    bcc +
+        dey
++       lda #0
+        jmp (vec)
+; Beim Start: das Loeschen auf jede zweite Zeile umstellen
+scan    ldx #0
+-       lda #$91                ; 32-mal sta (p0),y / dey / dey
+        sta clend-128,x
+        lda #p0
+        sta clend-127,x
+        lda #$88
+        sta clend-126,x
+        sta clend-125,x
+        inx
+        inx
+        inx
+        inx
+        bpl -
+        ldx #0                  ; Einsprung fuer 0 bis 64 Zeilen
+        lda #<clend
+-       sta cltab,x
+        inx
+        sec
+        sbc #4
+        sta cltab,x
+        inx
+        cpx #64
+        bcc -
+        sta cltab,x
+        lda #$4c                ; jmp clsc
+        sta clsw
+        lda #<clsc
+        sta clsw+1
+        lda #>clsc
+        sta clsw+2
+        lda #$fe                ; Kopf nur auf geraden Zeilen
+        sta hym
+        sta sgm+1
+        lda #$29                ; and
+        sta sgm
+        lda #$88                ; dey
+        sta sgn
+        rts
+hym     !byte 255
+; Nach dem Zeichnen: ungerade Zeilen der neuen Figur wieder frei machen.
+; Die geraden loescht clearbuf erst vor dem naechsten Bild
+zeilen  lda cfg_scan
+        bne +
+        rts
++       lda #$b0
+        sta clpb
+        ldy back
+        ldx jbase,y
+        lda #NJ
+        sta cnt
+ze1     lda jph,x
+        beq ++
+        sta p0+1
+        sta p1+1
+        lda jpl,x
+        sta p0
+        clc
+        adc #64
+        sta p1
+        bcc +
+        inc p1+1
++       lda jpy,x
+        ora #1
+        tay
+        lda #0                  ; leere Zeile
+        !for .n, 0, 3 {
+        sta (p0),y
+        sta (p1),y
+        !if .n < 3 {
+        iny
+        iny
+        }
+        }
+++      inx
+        dec cnt
+        bne ze1
+        ldy back
+        ldx segbase,y
+        lda segcnt,y
+        sta cnt
+        cpx cnt
+        beq +
+        lda #>clrun
+        sta vec+1
+        jsr clseg
++       lda #$90
+        sta clpb
+        rts
 !align 255,0
 clrun   !for .n, 1, 64 {
         sta (p0),y
@@ -1925,11 +2029,15 @@ sg0     ldx sgt
         lda x_mh,x
         cmp #255
         beq sg9
-        sta sgh
+        pha
         lda x_ml,x
+        and #$fe
+        sta sgl                 ; erste Zeile, gerade
+        pla
+sgm     ora #1                  ; letzte Zeile, mit freien Zeilen: and #$fe
         sec
-        sbc #1
-        sta sg4+1
+        sbc sgl
+        sta sgh
         ldy back
         txa
         asl
@@ -1950,6 +2058,7 @@ sg1     lda sgc                 ; Quelle: Spalte sgc
         and #3
         tay
         lda sg64,y
+        ora sgl
         sta sg5+1
         lda #31                 ; Ziel: Spalte 31 - sgc
         sec
@@ -1964,25 +2073,28 @@ sg1     lda sgc                 ; Quelle: Spalte sgc
         and #3
         tay
         lda sg64,y
+        ora sgl
         sta sg3+1
         ldy sgh
 sg5     ldx $ffff,y
 sg2     lda $ffff,x
 sg3     sta $ffff,y
         dey
-sg4     cpy #255
-        bne sg5
+sgn     nop                     ; mit freien Zeilen: noch ein dey
+        bpl sg5
         lda sgc
         inc sgc
         cmp x_mn
         bne sg1
 sg9     dec sgt
-        bpl sg0
-        rts
+        bmi +
+        jmp sg0
++       rts
 sgb     !byte $d0,$e8
 sg64    !byte 0,64,128,192
 sgt     !byte 0
 sgh     !byte 0
+sgl     !byte 0
 sgs     !byte 0
 sgc     !byte 0
 kadd    !byte 46
@@ -2030,5 +2142,6 @@ cfg_weg   = cfg+7       ; Bones+: 8 = Gelenk ohne Punkt, sonst 255
 cfg_step  = cfg+8       ; 16 Bewegungsstufen
 cfg_frac  = cfg+24      ; Zwischenstufen: 8 Phasen x 16
 headspr   = cfg+152     ; Kopf als Sprite, 63 Bytes
+cfg_scan  = cfg+215     ; 1 = jede zweite Zeile bleibt frei
 cfg_init  = cfg+216     ; Startpose
 ;@DATA@

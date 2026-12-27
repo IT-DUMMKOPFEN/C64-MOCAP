@@ -280,7 +280,7 @@ function buildTrack(samples, o) {
         if (!vec) { x = lim((hf ? 67 : 124) + x + (r.dx - cx) * f, hf ? 20 : 18, hf ? 115 : 228); yy = lim(yb + yy + r.dy * f, 18 + roof, 188 - floor); } v[j*2] = x; v[j*2+1] = yy; } return v; })));
   }
   // grobe Bildrate auf dem C64, an Messungen in VICE angepasst
-  const fps = 1 / (np * (o.kind === 'poly' ? .036 + [.1155, .094, .089][+o.fast || 0] * px / 150 : .02 + .028 * px / 165));
+  const fps = 1 / ((o.scan ? o.kind === 'poly' ? .94 : 1.14 : 1) * np * (o.kind === 'poly' ? .036 + [.1155, .094, .089][+o.fast || 0] * px / 150 : .02 + .028 * px / 165));
   return { kind: o.kind, np, parts, half: half(o), xmin: half(o) ? HALFMIN : o.join ? 12 : XMIN, xmax: half(o) ? HALFMAX : XMAX, floor, roof, plus: !!o.plus && o.kind === 'bones', fps, order, k, keys, extra, data, headR, map, jumps, liftRuns, t0: map[0].t0 };
 }
 
@@ -395,13 +395,13 @@ function encode(track, o) {
   const stream = new Uint8Array(steps * FB);
   parts.forEach((q, a) => { for (let i = 0; i < q.steps; i++) for (let p = 0; p < np; p++) { const at = (q.s0 + i)*FB + p*L.fb1; for (let c = 0; c < n1; c++) stream[at + (c >> 1)] |= enc[a*NC + p*n1 + c].codes[i] << (c & 1 ? 0 : 4); if (poly) stream.set(track.extra[q.i0 + i][p], at + 20); } });
   const cfg = new Uint8Array(L.fix + NC + joinTail(o)), addr = org(o.tpl || 2), word = (at, v) => { cfg[at] = v & 255; cfg[at+1] = v >> 8; };
-  cfg[1] = track.k; if (poly) cfg[4] = track.data[0].fast; word(5, parts[0].steps); if (!poly) cfg[7] = track.plus ? 8 : 255;
+  cfg[1] = track.k; if (poly) { cfg[4] = track.data[0].fast; cfg[7] = o.scan ? 1 : 0; } word(5, parts[0].steps); if (!poly) cfg[7] = track.plus ? 8 : 255;
   lv.forEach((v, i) => cfg[8 + i] = v & 255);
   for (let p = 0; p < track.k; p++) lv.forEach((v, i) => cfg[24 + p * 16 + i] = Math.round(v * p / track.k) & 255);
   if (poly) { const put = (D, r, w, sh) => { D.rings.forEach((q, i) => q.forEach((v, j) => cfg[r + i*6 + j] = v & 255)); D.w.forEach((v, i) => cfg[w + i] = v); cfg.set(D.shade, sh); };
     if (!multi) { put(track.data[0], 152, 212, 256); cfg.set(track.data[0].limb, 1024); }
     else { track.data.forEach((D, p) => put(D, 400 + p*840, 460 + p*840, 472 + p*840)); cfg.set(track.data[0].limb, 256); cfg[224] = np; word(226, addr + L.fix); word(230, addr + 400); }
-  } else { cfg.set(headBytes(track.headR), 152); if (multi) { cfg[216] = np; word(218, addr + L.fix); } }
+  } else { const hb = headBytes(track.headR); if (o.scan) { cfg[215] = 1; for (let r = 1; r < 21; r += 2) hb.fill(0, r * 3, r * 3 + 3); } cfg.set(hb, 152); if (multi) { cfg[216] = np; word(218, addr + L.fix); } }
   parts.forEach((q, a) => { q.pose = L.fix + a * NC; for (let c = 0; c < NC; c++) cfg[q.pose + c] = enc[a*NC + c].init & 255; });
   const ext = new Uint8Array(EXT), bits = []; let bb = 0, bn = 0; const put1 = b => { bb = bb << 1 | b; if (++bn === 8) { bits.push(bb); bb = bn = 0; } };
   if (sq) { parts.forEach((z, a) => { const q = new Uint8Array(NC); z.bits = bits.length;
@@ -505,10 +505,10 @@ class Sim {
   tickOf(sec, t) { const m = this.e.map.find(q => q.sec === sec); if (!m) return -1; return Math.max(0, Math.min((m.n - 1) * this.e.k, (t - m.t0) * PAL)) + m.i0 * this.e.k; }
   // malt in Uint8Array 256x192: Bones 0/1, Low Poly Farbcode 0-3
   draw(buf, tick) {
-    if (this.e.kind === 'bones') { const { v } = this.at(tick); buf.fill(0); for (let p = 0; p < this.e.np; p++) { const pts = []; for (let j = 0; j < NJ; j++) pts.push([v[p*34 + j*2], v[p*34 + j*2+1]]); draw(buf, pts, this.e.cfg[4] ? this.e.headR : 0, this.e.plus); } arrange(buf, this.mode(tick)); return; }
+    if (this.e.kind === 'bones') { const { v } = this.at(tick); buf.fill(0); for (let p = 0; p < this.e.np; p++) { const pts = []; for (let j = 0; j < NJ; j++) pts.push([v[p*34 + j*2], v[p*34 + j*2+1]]); if (this.e.cfg[215]) pts[0] = [pts[0][0], pts[0][1] & ~1]; draw(buf, pts, this.e.cfg[4] ? this.e.headR : 0, this.e.plus); } if (this.e.cfg[215]) for (let y = 1; y < 192; y += 2) buf.fill(0, y * 256, y * 256 + 256); arrange(buf, this.mode(tick)); return; }
     this.pb = this.pb || new Uint8Array(128 * 96); this.figures(tick).forEach((F, n) => Poly.raster(F, this.pb, n > 0));
-    const pt = patterns(this.e.theme); buf.fill(0);
-    for (let y = 0; y < 192; y++) for (let x = 0; x < 128; x++) { const s = this.pb[(y >> 1) * 128 + x]; if (s) { const c = pt[s-1][y & 1] >> (6 - (x & 3) * 2) & 3; buf[y*256 + x*2] = buf[y*256 + x*2+1] = c; } }
+    const pt = patterns(this.e.theme), scan = this.e.cfg[7]; buf.fill(0); // scan: jede zweite Zeile bleibt frei
+    for (let y = 0; y < 192; y += scan + 1) for (let x = 0; x < 128; x++) { const s = this.pb[(y >> 1) * 128 + x]; if (s) { const c = pt[s-1][scan ? y >> 1 & 1 : y & 1] >> (6 - (x & 3) * 2) & 3; buf[y*256 + x*2] = buf[y*256 + x*2+1] = c; } }
     arrange(buf, this.mode(tick)); }
   mode(tick) { const e = this.e; return e.join ? e.half ? e.join.scene.list[e.join.scene.map[this.entry(tick).n]].dbl : 0 : e.dbl; }
 }

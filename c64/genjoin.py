@@ -3071,7 +3071,7 @@ e_tc    !word 0
 ;@JOINEND@
 """
 KOPF="""        ldx j_first             ; Koepfe: Sprites 0 bis j_first-1
-        beq ++
+        beq +++
 -       dex
         txa
         asl
@@ -3101,7 +3101,7 @@ KOPF="""        ldx j_first             ; Koepfe: Sprites 0 bis j_first-1
         jsr farb
 +       txa
         bne -
-++"""
++++"""
 ROW="""
 regen   lda e_fl
         and #8
@@ -3508,7 +3508,7 @@ for n in BASE:
     if poly:
         k='        !for .n, 0, 15 { sta clst+2+3*.n }\n        lda #0\n';r(k,k.replace('lda #0','lda leer'));r('cllast  lda #0  ','cllast  lda leer')
     else:
-        r('        sta jph,x\n        !for','        sta jph,x\n        lda leer\n        !for');r('        dey\n        lda #0\n        jmp (vec)\n','        dey\n        lda leer\n        jmp (vec)\n')
+        r('        sta jph,x\n        !for','        sta jph,x\n        lda leer\n        !for');r('clsw    lda #0\n','clsw    lda leer\n');r('+       lda #0\n        jmp (vec)\n','+       lda leer\n        jmp (vec)\n');r('        lda #0                  ; leere Zeile\n','        lda leer                ; leere Zeile\n')
         r('flush   and lmask\n        sta m\n','flush   and lmask\ninv1    eor #0\n        sta m\n')
         r('        lda jr+3*JS,x           ; ragt der Punkt ins naechste Byte?\n','        lda jr+3*JS,x           ; ragt der Punkt ins naechste Byte?\ninv2    eor #0\n')
         r('nr0     +st ','WVON\nnr0     +st ');r('jl      +jrow','WBIS\njl      +jrow')

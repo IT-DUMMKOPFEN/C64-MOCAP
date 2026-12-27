@@ -160,6 +160,7 @@
 ;   fetch      Stufen des naechsten Schritts auspacken
 ;  Zeichnen
 ;   clearbuf   alte Figur im unsichtbaren Puffer loeschen
+;   scan       jede zweite Zeile frei: stellt den Code beim Start um
 ;   body       Mitten und Richtungen der zehn Koerperringe
 ;   mkpoint    ein Eckpunkt eines Rings
 ;   fill       ein Viereck fuellen, X = Helligkeit, Ecken in qx/qy
@@ -527,6 +528,10 @@ rast2   cmp $d012
 +       inx
         cpx #24
         bne --
+        lda cfg_scan
+        beq +
+        jsr scan
++
         ; Quadrattabellen: Index i+256 mit i = -256..255
         lda #0
         sta p0                  ; i*i
@@ -1185,9 +1190,10 @@ clpage  lda tmp2
         lda tmp2
         !for .n, 0, 15 { sta clst+2+3*.n }
         lda leer
-        ldx #15
+clx     ldx #15
 clst    !for .n, 0, 15 { sta $d000+16*.n,x }
         dex
+cln     nop                     ; mit freien Zeilen: noch ein dex
         bpl clst
         rts
 cllast  lda leer                ; nur Spalten 28-30 loeschen, $ffc0-$ffff bleibt
@@ -2361,9 +2367,10 @@ oneleg  ldy armb
 
 ; fill: einzelne Flaeche. fills: Nachbar der vorigen Flaeche, deren linke
 ; Kante ist die rechte dieser Flaeche - die Tabellen tauschen die Rollen.
-!macro filler .rt, .lt {
+!macro filler .rt, .lt, .k {
         lda cfg_pat,x
         sta pa
+        !if .k = 1 { set1 = * } else { set2 = * }
         lda cfg_pat+8,x
         sta pb
         lda qy                  ; kleinste und groesste Zeile
@@ -2428,7 +2435,8 @@ oneleg  ldy armb
         sta tb
         lda #255
         sta lc
-.row     ldy .lt,x
+.row     !if .k = 1 { row1 = * } else { row2 = * }
+        ldy .lt,x
         tya
         cmp .rt,x
         bcs .rowend
@@ -2452,6 +2460,7 @@ oneleg  ldy armb
         sta m
         ldy yofs,x
         +plot2 m
+        !if .k = 1 { odd1 = *-10 } else { odd4 = *-10 }
 .rowend  inx
         cpx yend
         bcc .row
@@ -2464,6 +2473,7 @@ oneleg  ldy armb
         sta fr
         ldy yofs,x
         +plot2 m
+        !if .k = 1 { odd2 = *-10 } else { odd5 = *-10 }
         tya
         adc #63                 ; Carry hier immer 0
         tay
@@ -2471,6 +2481,7 @@ oneleg  ldy armb
         inc tmp
         bne .mmid
 .mlast   +plot2 fr
+        !if .k = 1 { odd3 = *-10 } else { odd6 = *-10 }
         inx
         cpx yend
         bcs .fnext
@@ -2478,6 +2489,7 @@ oneleg  ldy armb
 .mmid    lda pa
         sta (p0),y
         iny
+        !if .k = 1 { mid1 = * } else { mid2 = * }
         lda pb
         sta (p0),y
         tya
@@ -2500,14 +2512,97 @@ oneleg  ldy armb
 fill    lda #0
         sta shared
         sta fset
-filla   +filler redge, ledge
+filla   +filler redge, ledge, 1
 fills   lda #1
         sta shared
         eor fset
         sta fset
         bne +
         jmp filla
-+       +filler ledge, redge
++       +filler ledge, redge, 2
+
+; ============================================================
+;  Jede zweite Zeile frei (cfg_scan): Der Fueller schreibt je Zeile der
+;  Figur nur noch die obere Bildzeile. scan stellt den Code beim Start um:
+;  Das Schreiben der unteren Zeile wird uebersprungen, das Loeschen nimmt
+;  nur jede zweite Zeile, und Punktmuster wechseln von Zeile zu Zeile
+; ============================================================
+scan    ldx #7
+-       lda scnl,x
+        sta p0
+        lda scnh,x
+        sta p0+1
+        ldy #0
+        lda #$d0                ; bne, Y ist hier nie 0
+        sta (p0),y
+        iny
+        lda scnd,x              ; so viele Bytes ueberspringen
+        sta (p0),y
+        dex
+        bpl -
+        lda #14
+        sta clx+1
+        lda #$ca                ; dex
+        sta cln
+        lda #$20                ; jsr statt des zweiten Musters
+        sta set1
+        sta set2
+        lda #<scs1
+        sta set1+1
+        lda #>scs1
+        sta set1+2
+        lda #<scs2
+        sta set2+1
+        lda #>scs2
+        sta set2+2
+        lda #$ea                ; nop
+        sta set1+3
+        sta set1+4
+        sta set2+3
+        sta set2+4
+        rts
+scnl    !byte <odd1,<odd2,<odd3,<odd4,<odd5,<odd6,<mid1,<mid2
+scnh    !byte >odd1,>odd2,>odd3,>odd4,>odd5,>odd6,>mid1,>mid2
+scnd    !byte 8,8,8,8,8,8,2,2
+; Je Flaeche: Volltonfarben laufen ungebremst, bei Punktmustern springt der
+; Anfang jeder Zeile (row1, row2) erst zu scw1 oder scw2
+!macro scset .row, .lt, .sw {
+        lda cfg_pat,x
+        sta scq
+        eor cfg_pat+8,x
+        sta pb                  ; Unterschied der beiden Muster
+        beq +
+        lda #$4c                ; jmp .sw
+        sta .row
+        lda #<.sw
+        sta .row+1
+        lda #>.sw
+        sta .row+2
+        rts
++       lda #$b4                ; wieder ldy .lt,x und tya
+        sta .row
+        lda #.lt
+        sta .row+1
+        lda #$98
+        sta .row+2
+        rts
+}
+!macro scrow .row, .lt {
+        txa
+        lsr
+        lda scq
+        bcc +
+        eor pb
++       sta pa
+        ldy .lt,x
+        tya
+        jmp .row+3
+}
+scs1    +scset row1, ledge, scw1
+scs2    +scset row2, redge, scw2
+scw1    +scrow row1, ledge
+scw2    +scrow row2, redge
+scq     !byte 0
 
 ; ============================================================
 ;  Interrupts
@@ -6190,6 +6285,7 @@ cfg_col1  = cfg+2       ; $d022
 cfg_col2  = cfg+3       ; $d023
 cfg_fast  = cfg+4       ; 1 = Glieder einfarbig, 2 = Vierkant-Modell (39 Flaechen)
 cfg_keys  = cfg+5       ; Anzahl Schritte (16 Bit)
+cfg_scan  = cfg+7       ; 1 = jede zweite Zeile bleibt frei
 cfg_step  = cfg+8       ; 16 Bewegungsstufen
 cfg_frac  = cfg+24      ; Zwischenstufen: 8 Phasen x 16
 cfg_rings = cfg+152     ; 10 Ringe x 6 Beiwerte

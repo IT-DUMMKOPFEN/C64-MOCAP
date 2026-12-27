@@ -1,17 +1,9 @@
 C64-MOCAP – Bewegung aus Videos auf dem C64 / motion from videos on the C64.
 
-**Neu in 1.1.1 / New in 1.1.1**
-- Beim Wechsel zwischen einer und zwei Figuren in Join wechseln Köpfe und Körper jetzt im selben Bild, der Kopf bleibt nicht mehr hängen / when Join switches between one and two figures, heads and bodies now change in the same frame, the head no longer lags behind
-
-**Neu in 1.1 / New in 1.1**
-- Farbtunnel und Moiré-Ringe hinter der Figur / colour tunnel and moiré rings behind the figure
-- Fliegende Sterne, Herzen und Disketten in zwölf Richtungen, im Takt / flying stars, hearts and floppy disks in twelve directions, to the beat
-- Figur verdoppeln, gleich oder gespiegelt / double the figure, plain or mirrored
-- Figurfarbe je Eintrag im Ablauf, auch dunkel / figure colour for each entry, dark ones too
-- Farbstreifen über das halbe Bild / colour stripes across half the picture
-- Nach der Pause tanzt die Figur wieder im Takt / back in time after a pause
-- ACME-Quelltext ausführlich dokumentiert, deutsch und englisch / ACME source documented in detail, German and English
-- Kleinere Pakete, die App nutzt jetzt Tauri / smaller packages, the app now uses Tauri
+**Neu in 1.2 / New in 1.2**
+- Neue Option „jede 2. Zeile frei“ für alle Figuren, im Hauptfenster und in Join: Scanline-Look, der Hintergrund scheint durch / new option "every 2nd line blank" for all figures, in the main window and in Join: scanline look, the background shows through
+- Figuren gespiegelt zu verdoppeln geht etwas schneller / mirrored doubling is a little faster
+- Behoben: Bei „alle Punkte klein“ konnte in Join der erste Buchstabe des oberen Textes in einem farbigen Block stehen / fixed: with "all joints small" the first letter of the top text in Join could sit in a coloured block
 
 **Downloads**
 - Windows: `…_Windows_x64_Setup.exe` (Installer) oder/or `…_Windows_x64_Portable.exe` (ohne Installation / no install)

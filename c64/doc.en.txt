@@ -187,6 +187,10 @@
 :fetch      unpack the levels of the next step
 ;  drawing
 :clearbuf   clear the old figure in the hidden buffer
+:scan       every other line blank: changes the code at the start
+@if bones
+:zeilen     blank the odd lines of the new figure again
+@end
 @if bones
 :setptr     A = x, Y = line -> address p0, neighbour column p1, X = bit
 :line       thick line from lx0/ly0 to lx1/ly1

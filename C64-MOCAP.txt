@@ -1,4 +1,4 @@
-C64-MOCAP 1.1.1
+C64-MOCAP 1.2
 =============
 Motion from videos on your Commodore 64
 Done by IT-DUMMKOPFEN - MIT License
@@ -22,6 +22,7 @@ What can it do?
 * Keeps the feet on the floor, only real jumps leave it
 * Plays a SID tune in the background and moves it in memory by itself
 * Doubles a single dancer, plain or mirrored like a partner dance
+* Scanline look: every second line of the figure can stay blank
 * Packs the motion, so even several minutes fit into one PRG
 
 

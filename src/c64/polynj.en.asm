@@ -157,6 +157,7 @@
 ;   fetch      unpack the levels of the next step
 ;  drawing
 ;   clearbuf   clear the old figure in the hidden buffer
+;   scan       every other line blank: changes the code at the start
 ;   body       centres and directions of the ten body rings
 ;   mkpoint    one corner point of a ring
 ;   fill       fill one polygon, X = brightness, corners in qx/qy
@@ -521,6 +522,10 @@ rast2   cmp $d012
 +       inx
         cpx #24
         bne --
+        lda cfg_scan
+        beq +
+        jsr scan
++
         ; tables of squares: index i+256 with i = -256..255
         lda #0
         sta p0                  ; i*i
@@ -1179,9 +1184,10 @@ clpage  lda tmp2
         lda tmp2
         !for .n, 0, 15 { sta clst+2+3*.n }
         lda leer
-        ldx #15
+clx     ldx #15
 clst    !for .n, 0, 15 { sta $d000+16*.n,x }
         dex
+cln     nop                     ; with blank lines: another dex
         bpl clst
         rts
 cllast  lda leer                ; clear only columns 28-30, $ffc0-$ffff is kept
@@ -2355,9 +2361,10 @@ oneleg  ldy armb
 
 ; fill: single face. fills: neighbour of the previous face, whose left
 ; edge is the right one of this face - the tables swap roles.
-!macro filler .rt, .lt {
+!macro filler .rt, .lt, .k {
         lda cfg_pat,x
         sta pa
+        !if .k = 1 { set1 = * } else { set2 = * }
         lda cfg_pat+8,x
         sta pb
         lda qy                  ; smallest and largest line
@@ -2422,7 +2429,8 @@ oneleg  ldy armb
         sta tb
         lda #255
         sta lc
-.row     ldy .lt,x
+.row     !if .k = 1 { row1 = * } else { row2 = * }
+        ldy .lt,x
         tya
         cmp .rt,x
         bcs .rowend
@@ -2446,6 +2454,7 @@ oneleg  ldy armb
         sta m
         ldy yofs,x
         +plot2 m
+        !if .k = 1 { odd1 = *-10 } else { odd4 = *-10 }
 .rowend  inx
         cpx yend
         bcc .row
@@ -2458,6 +2467,7 @@ oneleg  ldy armb
         sta fr
         ldy yofs,x
         +plot2 m
+        !if .k = 1 { odd2 = *-10 } else { odd5 = *-10 }
         tya
         adc #63                 ; carry is always 0 here
         tay
@@ -2465,6 +2475,7 @@ oneleg  ldy armb
         inc tmp
         bne .mmid
 .mlast   +plot2 fr
+        !if .k = 1 { odd3 = *-10 } else { odd6 = *-10 }
         inx
         cpx yend
         bcs .fnext
@@ -2472,6 +2483,7 @@ oneleg  ldy armb
 .mmid    lda pa
         sta (p0),y
         iny
+        !if .k = 1 { mid1 = * } else { mid2 = * }
         lda pb
         sta (p0),y
         tya
@@ -2494,14 +2506,97 @@ oneleg  ldy armb
 fill    lda #0
         sta shared
         sta fset
-filla   +filler redge, ledge
+filla   +filler redge, ledge, 1
 fills   lda #1
         sta shared
         eor fset
         sta fset
         bne +
         jmp filla
-+       +filler ledge, redge
++       +filler ledge, redge, 2
+
+; ============================================================
+;  Every other line blank (cfg_scan): for each row of the figure the
+;  filler only writes the upper screen line. scan changes the code at start:
+;  writing the lower line is skipped, clearing only takes every other
+;  line, and dither patterns alternate from row to row
+; ============================================================
+scan    ldx #7
+-       lda scnl,x
+        sta p0
+        lda scnh,x
+        sta p0+1
+        ldy #0
+        lda #$d0                ; bne, Y is never 0 here
+        sta (p0),y
+        iny
+        lda scnd,x              ; skip this many bytes
+        sta (p0),y
+        dex
+        bpl -
+        lda #14
+        sta clx+1
+        lda #$ca                ; dex
+        sta cln
+        lda #$20                ; jsr instead of the second pattern
+        sta set1
+        sta set2
+        lda #<scs1
+        sta set1+1
+        lda #>scs1
+        sta set1+2
+        lda #<scs2
+        sta set2+1
+        lda #>scs2
+        sta set2+2
+        lda #$ea                ; nop
+        sta set1+3
+        sta set1+4
+        sta set2+3
+        sta set2+4
+        rts
+scnl    !byte <odd1,<odd2,<odd3,<odd4,<odd5,<odd6,<mid1,<mid2
+scnh    !byte >odd1,>odd2,>odd3,>odd4,>odd5,>odd6,>mid1,>mid2
+scnd    !byte 8,8,8,8,8,8,2,2
+; For each face: solid colours run at full speed, with dither patterns the
+; start of each row (row1, row2) first jumps to scw1 or scw2
+!macro scset .row, .lt, .sw {
+        lda cfg_pat,x
+        sta scq
+        eor cfg_pat+8,x
+        sta pb                  ; difference of the two patterns
+        beq +
+        lda #$4c                ; jmp .sw
+        sta .row
+        lda #<.sw
+        sta .row+1
+        lda #>.sw
+        sta .row+2
+        rts
++       lda #$b4                ; ldy .lt,x and tya again
+        sta .row
+        lda #.lt
+        sta .row+1
+        lda #$98
+        sta .row+2
+        rts
+}
+!macro scrow .row, .lt {
+        txa
+        lsr
+        lda scq
+        bcc +
+        eor pb
++       sta pa
+        ldy .lt,x
+        tya
+        jmp .row+3
+}
+scs1    +scset row1, ledge, scw1
+scs2    +scset row2, redge, scw2
+scw1    +scrow row1, ledge
+scw2    +scrow row2, redge
+scq     !byte 0
 
 ; ============================================================
 ;  interrupts
@@ -6184,6 +6279,7 @@ cfg_col1  = cfg+2       ; $d022
 cfg_col2  = cfg+3       ; $d023
 cfg_fast  = cfg+4       ; 1 = limbs in one colour, 2 = box model (39 faces)
 cfg_keys  = cfg+5       ; number of steps (16 bits)
+cfg_scan  = cfg+7       ; 1 = every other line stays blank
 cfg_step  = cfg+8       ; 16 motion levels
 cfg_frac  = cfg+24      ; in-between values: 8 phases x 16
 cfg_rings = cfg+152     ; 10 rings x 6 factors

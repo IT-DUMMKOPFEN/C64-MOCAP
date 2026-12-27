@@ -62,6 +62,7 @@ A frame tells the app where in the picture to look. Drag it with the mouse right
 - **Flat feet**: standing feet rest on the whole sole. Switch it off if the dancer really is on tiptoe.
 - **Even out camera zoom** (Bones): keeps the figure the same size when the camera zooms.
 - **mirror**: swaps left and right.
+- **every 2nd line blank**: the figure only uses every other screen line, like scanlines on an old monitor. The background shows in between, so in front of colour stripes and the tunnel the figure looks half transparent. Low Poly and 39 polygons run a little faster this way (about 5 to 10 %, mirrored up to 25 %), Bones and Bones+ usually a little slower (about 10 to 15 %). In Join the setting applies to the whole sequence.
 - **Double the figure**: shows the same figure twice side by side, **twice the same** or **mirrored** as in a partner dance. The figure is made narrow enough for both to fit. This costs almost no computing time and no memory, but only works with one person.
 - **Size**: smaller figures run more smoothly.
 - **Height**: moves the figure up. At the far left it stands at the bottom, at the far right it touches the top. At full size there is hardly any room to move.

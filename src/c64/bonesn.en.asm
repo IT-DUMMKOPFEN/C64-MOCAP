@@ -133,6 +133,8 @@
 ;   fetch      unpack the levels of the next step
 ;  drawing
 ;   clearbuf   clear the old figure in the hidden buffer
+;   scan       every other line blank: changes the code at the start
+;   zeilen     blank the odd lines of the new figure again
 ;   setptr     A = x, Y = line -> address p0, neighbour column p1, X = bit
 ;   line       thick line from lx0/ly0 to lx1/ly1
 ;   shallow    flat lines, collected byte by byte
@@ -427,6 +429,10 @@ rast2   cmp $d012
         sta $d01d
         lda #$34
         sta $01
+        lda cfg_scan
+        beq +
+        jsr scan
++
         ; border table
         ldx #191
 -       txa
@@ -614,6 +620,7 @@ prof2   ; --- joints ---
         lda sx
         sta hxn,x
         lda sy
+        and hym
         sta hyn,x
         dec pn
         bmi +
@@ -629,7 +636,8 @@ prof2   ; --- joints ---
         lda segn
         sta segcnt,y
 
-prof3   ; --- switch over ---
+prof3   jsr zeilen
+        ; --- switch over ---
         lda back
         eor #1
         sta back
@@ -806,9 +814,102 @@ sm2_0   sbc segs,x              ; number of lines 1-64
         sta vec
 sm3_1   ldy sege,x
         dey
-        lda #0
+clsw    lda #0
         jmp (vec)
 clrts   rts
+; version for blank lines: only even (bcc) or odd (bcs) lines
+clsc    tya
+        lsr
+clpb    bcc +
+        dey
++       lda #0
+        jmp (vec)
+; at the start: switch clearing to every other line
+scan    ldx #0
+-       lda #$91                ; 32 times sta (p0),y / dey / dey
+        sta clend-128,x
+        lda #p0
+        sta clend-127,x
+        lda #$88
+        sta clend-126,x
+        sta clend-125,x
+        inx
+        inx
+        inx
+        inx
+        bpl -
+        ldx #0                  ; entry point for 0 to 64 lines
+        lda #<clend
+-       sta cltab,x
+        inx
+        sec
+        sbc #4
+        sta cltab,x
+        inx
+        cpx #64
+        bcc -
+        sta cltab,x
+        lda #$4c                ; jmp clsc
+        sta clsw
+        lda #<clsc
+        sta clsw+1
+        lda #>clsc
+        sta clsw+2
+        lda #$fe                ; head on even lines only
+        sta hym
+        rts
+hym     !byte 255
+; After drawing: blank the odd lines of the new figure again.
+; The even ones are only cleared by clearbuf before the next frame
+zeilen  lda cfg_scan
+        bne +
+        rts
++       lda #$b0
+        sta clpb
+        ldy back
+        lda jbase,y
+        ldx cfg_np
+        ldy mul17,x
+        sty cnt
+        tax
+ze1     lda jph,x
+        beq ++
+        sta p0+1
+        sta p1+1
+        lda jpl,x
+        sta p0
+        clc
+        adc #64
+        sta p1
+        bcc +
+        inc p1+1
++       lda jpy,x
+        ora #1
+        tay
+        lda #0                  ; blank line
+        !for .n, 0, 3 {
+        sta (p0),y
+        sta (p1),y
+        !if .n < 3 {
+        iny
+        iny
+        }
+        }
+++      inx
+        dec cnt
+        bne ze1
+        ldy back
+        ldx #0
+        lda segcnt,y
+        sta cnt
+        cpx cnt
+        beq +
+        lda #>clrun
+        sta vec+1
+        jsr clseg
++       lda #$90
+        sta clpb
+        rts
 !align 255,0
 clrun   !for .n, 1, 64 {
         sta (p0),y
@@ -1881,6 +1982,7 @@ cfg_weg   = cfg+7       ; Bones+: 8 = joint without a dot, otherwise 255
 cfg_step  = cfg+8       ; 16 motion levels
 cfg_frac  = cfg+24      ; in-between values: 8 phases x 16
 headspr   = cfg+152     ; head as a sprite, 63 bytes
+cfg_scan  = cfg+215     ; 1 = every other line stays blank
 cfg_np    = cfg+216     ; number of people
 cfg_pinit = cfg+218     ; address of the start poses
                         ; from cfg+224: start poses

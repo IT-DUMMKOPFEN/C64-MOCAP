@@ -155,11 +155,15 @@ sg0     ldx sgt
         lda x_mh,x
         cmp #255
         beq sg9
-        sta sgh
+        pha
         lda x_ml,x
+        and #$fe
+        sta sgl                 ; erste Zeile, gerade
+        pla
+sgm     ora #1                  ; letzte Zeile, mit freien Zeilen: and #$fe
         sec
-        sbc #1
-        sta sg4+1
+        sbc sgl
+        sta sgh
         ldy back
         txa
         asl
@@ -180,6 +184,7 @@ sg1     lda sgc                 ; Quelle: Spalte sgc
         and #3
         tay
         lda sg64,y
+        ora sgl
         sta sg5+1
         lda #31                 ; Ziel: Spalte 31 - sgc
         sec
@@ -194,25 +199,28 @@ sg1     lda sgc                 ; Quelle: Spalte sgc
         and #3
         tay
         lda sg64,y
+        ora sgl
         sta sg3+1
         ldy sgh
 sg5     ldx $ffff,y
 sg2     lda $ffff,x
 sg3     sta $ffff,y
         dey
-sg4     cpy #255
-        bne sg5
+sgn     nop                     ; mit freien Zeilen: noch ein dey
+        bpl sg5
         lda sgc
         inc sgc
         cmp x_mn
         bne sg1
 sg9     dec sgt
-        bpl sg0
-        rts
+        bmi +
+        jmp sg0
++       rts
 sgb     !byte $d0,$e8
 sg64    !byte 0,64,128,192
 sgt     !byte 0
 sgh     !byte 0
+sgl     !byte 0
 sgs     !byte 0
 sgc     !byte 0
 kadd    !byte 46
@@ -237,11 +245,13 @@ for n in ('bones','poly','bonesn','polyn'):
         if n=='poly':
             r('        ; Quadrattabellen:','        jsr matrix\n        ; Quadrattabellen:')
             r('prof3   lda back\n','prof3   jsr spiegel\n        lda back\n')
+            r('        lda #14\n        sta clx+1\n','        lda #$29                ; and\n        sta sgm\n        lda #$fe\n        sta sgm+1\n        lda #$88                ; dey\n        sta sgn\n        lda #14\n        sta clx+1\n')
         else:
             r('        ; Kopf-Sprite: Kreis, 21 Pixel\n','        jsr matrix\n        ; Kopf-Sprite: Kreis, 21 Pixel\n')
             r('        sta SCREEN+$3f8\n','        sta SCREEN+$3f8\n        sta SCREEN+$3f9\n')
             r('        sta $d027\n        lda cfg_head\n        sta $d015\n        lda #0\n        sta $d001\n','        sta $d027\n        sta $d028\n        lda cfg_head\n        beq +\n        ldx x_dbl               ; doppelt: zwei Koepfe\n        cpx #2\n        bcc +\n        lda #3\n+       sta $d015\n        lda #0\n        sta $d001\n        sta $d003\n')
-            r('prof3   ; --- umschalten ---\n','prof3   jsr spiegel\n        ; --- umschalten ---\n')
+            r('        sta hym\n        rts\n','        sta hym\n        sta sgm+1\n        lda #$29                ; and\n        sta sgm\n        lda #$88                ; dey\n        sta sgn\n        rts\n')
+            r('prof3   jsr zeilen\n        ; --- umschalten ---\n','prof3   jsr zeilen\n        jsr spiegel\n        ; --- umschalten ---\n')
             i=t.index('\nflipdone\n')+1;j=t.index('irq0    pha',i)
             t=t[:i]+"""flipdone
         lda flipreq

@@ -191,6 +191,10 @@
 :fetch      Stufen des naechsten Schritts auspacken
 ;  Zeichnen
 :clearbuf   alte Figur im unsichtbaren Puffer loeschen
+:scan       jede zweite Zeile frei: stellt den Code beim Start um
+@if bones
+:zeilen     ungerade Zeilen der neuen Figur wieder frei machen
+@end
 @if bones
 :setptr     A = x, Y = Zeile -> Adresse p0, Nachbarspalte p1, X = Bit
 :line       dicke Linie von lx0/ly0 nach lx1/ly1

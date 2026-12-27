@@ -56,7 +56,7 @@ prof1   ; --- Knochen ---
         sta i
 """)
 r("        ldy back\n        clc\n        adc jbase,y\n        sta jo\n","        ldy back\n        clc\n        adc jbase,y\n        ldy pn\n        adc mul17,y\n        sta jo\n")
-r("+       lda sx\n        sta hx\n        lda sy\n        sta hy\n        ldy back\n","+       ldx pn\n        lda sx\n        sta hxn,x\n        lda sy\n        sta hyn,x\n        dec pn\n        bmi +\n        jmp person\n+       ldx #2\n-       lda hxn,x\n        sta hx,x\n        lda hyn,x\n        sta hy,x\n        dex\n        bpl -\n        ldy back\n")
+r("+       lda sx\n        sta hx\n        lda sy\n        and hym\n        sta hy\n        ldy back\n","+       ldx pn\n        lda sx\n        sta hxn,x\n        lda sy\n        and hym\n        sta hyn,x\n        dec pn\n        bmi +\n        jmp person\n+       ldx #2\n-       lda hxn,x\n        sta hx,x\n        lda hyn,x\n        sta hy,x\n        dex\n        bpl -\n        ldy back\n")
 x.cut("rewind  ldx #NC-1","; ============================================================\n;  Alte Figur","""rewind  lda cfg_pinit
         sta ptr
         lda cfg_pinit+1
@@ -124,7 +124,8 @@ nextkey lda keys
         jmp fetch
 
 """)
-r("        ldx jbase,y\n        lda #NJ\n        sta cnt\n","        lda jbase,y\n        ldx cfg_np\n        ldy mul17,x\n        sty cnt\n        tax\n")
+r("        ldx jbase,y\n        lda #NJ\n        sta cnt\n","        lda jbase,y\n        ldx cfg_np\n        ldy mul17,x\n        sty cnt\n        tax\n",2)
+r("        ldy back\n        ldx segbase,y\n        lda segcnt,y\n        sta cnt\n","        ldy back\n        ldx #0\n        lda segcnt,y\n        sta cnt\n")
 x.cut("        ldx segbase,y\n        stx segn","        sta cnt\n        cpx cnt\n        beq clrts","""        lda segpage,y           ; Loeschliste dieses Puffers einsetzen
         !for .n, 0, 4 { sta @@0 }
         ldx #0

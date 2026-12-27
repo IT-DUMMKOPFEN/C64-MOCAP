@@ -62,6 +62,7 @@ Mit einem Rahmen legst du fest, wo im Bild gesucht wird. Ziehe ihn mit der Maus 
 - **Füße flach**: Stehende Füße liegen mit der ganzen Sohle auf. Ausschalten, wenn wirklich auf Zehenspitzen getanzt wird.
 - **Kamerazoom ausgleichen** (Bones): hält die Figur gleich groß, wenn die Kamera zoomt.
 - **spiegeln**: vertauscht links und rechts.
+- **jede 2. Zeile frei**: Die Figur besteht nur noch aus jeder zweiten Bildzeile, wie bei Scanlines auf einem alten Monitor. Dazwischen sieht man den Hintergrund, vor Farbstreifen und Tunnel wirkt die Figur dadurch halb durchsichtig. Bei Low Poly und 39 Polygonen läuft sie so etwas schneller (etwa 5 bis 10 %, gespiegelt bis 25 %), bei Bones und Bones+ meist etwas langsamer (etwa 10 bis 15 %). In Join gilt die Einstellung für den ganzen Ablauf.
 - **Figur verdoppeln**: zeigt dieselbe Figur zweimal nebeneinander, **zweimal gleich** oder **gespiegelt** wie bei einem Partnertanz. Die Figur wird dafür schmal genug gemacht, dass beide passen. Das kostet fast keine Rechenzeit und keinen Speicher, geht aber nur mit einer Person.
 - **Größe**: Kleinere Figuren laufen flüssiger.
 - **Höhe**: schiebt die Figur nach oben. Ganz links steht sie unten, ganz rechts am oberen Rand. Bei voller Größe ist kaum Platz zum Schieben.

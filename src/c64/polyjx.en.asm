@@ -1120,9 +1120,10 @@ crl     ldy i
         txa
 +       clc
         adc segm,y
+        bcs .tief
         cmp #191
         bcc +
-        lda #191
+.tief   lda #191
 +       ora #1
         sta ey1                 ; last line, always odd
         lda ey0
@@ -1130,6 +1131,9 @@ crl     ldy i
         sbc segm,y
         bcs +
         lda #0
++       cmp #190                ; entirely below the picture
+        bcc +
+        lda #190
 +       and #$fe
         sta ey0                 ; first line, always even
         lda ex1
@@ -2606,8 +2610,10 @@ oneleg  ldy armb
 ; write edge top->bottom into table .t
 !macro edge .t, .o, .u {
         lda qy+.u               ; .o = upper, .u = lower point
+        cmp clipy
+        bcs .clip               ; reaches below the cut line
         sta yend
-        sec
+.go     sec
         sbc qy+.o
         tay                     ; Y = height
         lda qx+.u
@@ -2616,6 +2622,13 @@ oneleg  ldy armb
         beq .vert
         bcs .right
         jmp .neg
+.clip   ldx qy+.o               ; enter it only down to the cut line
+        cpx clipy
+        bcc .cut
+        jmp .done
+.cut    ldx clipy
+        stx yend
+        bne .go                 ; always
 .right  tax                     ; ---- to the right ----
         lda lg,x
         sec
@@ -2732,9 +2745,14 @@ oneleg  ldy armb
         bcc +
         sty ymax
 +       lda ymax
-        cmp ymin
-        bne +
-        rts
+        cmp clipy               ; nothing is drawn below the cut line
+        bcc +
+        lda clipy
+        sta ymax
++       cmp ymin
+        beq .leer
+        bcs +
+.leer   rts
 +       ; four edges: down = right, up = left
         !for .n, 0, 3 {
         !set .b = (.n+1)&3
@@ -2870,7 +2888,14 @@ fills   lda #1
 ;  is skipped, clearing takes only the even ones, and
 ;  dither patterns alternate from row to row
 ; ============================================================
-scan    ldy #$bd                ; shadow: arms and legs always with pattern 0
+scan    lda cfg_clip            ; cut line in rows of the filler
+        lsr
+        sta clipy
+        lda cfg_scan
+        and #2
+        beq +
+        lsr clipy
++       ldy #$bd                ; shadow: arms and legs always with pattern 0
         ldx #<cfg_limb
         lda cfg_fast
         cmp #5
@@ -3244,7 +3269,7 @@ k_kn1   ldx k_i
         sta k_lx1
         lda k_sy,y
         sta k_ly1
-        jsr k_line
+        jsr k_stutz
         dec k_i
         bpl k_kn1
         lda #k_NJ-1
@@ -3255,7 +3280,11 @@ k_kn2   lda cfg_fast            ; Bones+: without the centre of the pelvis
         lda k_i
         cmp #8
         beq k_kn3
-+       jsr k_joint
++       ldx k_i
+        lda cfg_clip-1          ; joints below the cut line are left out
+        cmp k_sy,x
+        bcc k_kn3
+        jsr k_joint
 k_kn3   dec k_i
         bmi k_kn4
         bne k_kn2
@@ -3267,6 +3296,52 @@ k_kn4   lda cfg_scan            ; blank every other line again
         bcc +
         jmp k_zeilen
 +       rts
+; cut a line at the cut line: point 0 inside, point 1 outside,
+; the crossing is found by halving
+k_stutz lda cfg_clip-1
+        cmp k_ly0
+        bcs k_stu1
+        cmp k_ly1
+        bcc k_stu4                ; both ends below: nothing to see
+        ldx k_ly0                 ; swap the ends
+        ldy k_ly1
+        stx k_ly1
+        sty k_ly0
+        ldx k_lx0
+        ldy k_lx1
+        stx k_lx1
+        sty k_lx0
+k_stu1  cmp k_ly1
+        bcs k_stu3                ; both ends visible
+        lda k_lx0
+        sta k_dx
+        lda k_ly0
+        sta k_dy
+        ldy #7
+k_stu2  lda k_dy                  ; middle between inside and outside
+        clc
+        adc k_ly1
+        ror
+        tax
+        lda k_dx
+        clc
+        adc k_lx1
+        ror
+        cpx cfg_clip-1
+        bcs +
+        sta k_dx                  ; middle is inside
+        stx k_dy
+        jmp ++
++       sta k_lx1
+        stx k_ly1
+++      dey
+        bne k_stu2
+        lda k_dx
+        sta k_lx1
+        lda k_dy
+        sta k_ly1
+k_stu3  jmp k_line
+k_stu4  rts
 ; Head: circle with radius e_kr around point 0, filled line by line
 k_kreis lda e_kr
         asl
@@ -4256,6 +4331,7 @@ tbase   !byte $d0,$d8,$e0,$e8,$f0,$f8
 cmin    !fill 16, 255           ; used lines per strip
 cmax    !fill 16, 0
 segend  !byte 32,64,96
+clipy   !byte 96                ; nothing is drawn from this row on
 nxt6    !byte 1,2,3,4,5,0
 nxtu    !byte 255,2,4,255,5,1 ; box: corners 1,2,4,5
 uring   !byte 0,0,1,0,0,1,0,0,1,0
@@ -8081,6 +8157,7 @@ cfg_col2  = cfg+3       ; $d023
 cfg_fast  = cfg+4       ; 1 limbs in one colour, 2 = 39 faces, 3 = 31, 5 shadow
 cfg_keys  = cfg+5       ; number of steps (16 bits)
 segm      = cfg+240     ; margin around each of the 13 bones in colrange
+cfg_clip  = cfg+255     ; cut line: screen line where the figure ends
 cfg_scan  = cfg+7       ; bit 0: every other line blank, bit 1: half height
 cfg_step  = cfg+8       ; 16 motion levels
 cfg_frac  = cfg+24      ; in-between values: 8 phases x 16

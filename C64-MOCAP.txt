@@ -1,4 +1,4 @@
-C64-MOCAP 1.2
+C64-MOCAP 1.5
 =============
 Motion from videos on your Commodore 64
 Done by IT-DUMMKOPFEN - MIT License
@@ -20,6 +20,8 @@ What can it do?
 * Detects one to three people, with sections and frames in the video
 * Six figures: Bones, Bones+, shaded Low Poly body, models with 39 and
   31 polygons, and a one-colour shadow
+* Shows only what the video shows: with just the upper body in the picture,
+  or legs hidden behind a desk, the figure gets no made-up legs
 * Keeps the feet on the floor, only real jumps leave it
 * Plays a SID tune in the background and moves it in memory by itself
 * Doubles a single dancer, plain or mirrored like a partner dance

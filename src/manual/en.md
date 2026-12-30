@@ -12,7 +12,8 @@ C64-MOCAP detects the motion of people in a video and turns it into an animation
 
 ## Choosing a video
 
-- It works best when the whole person is visible, from head to toe.
+- It is most accurate when the whole person is visible, from head to toe.
+- A part is fine too: if the video only shows the upper body, or the body down to the knees, the figure gets only that part as well. Head and shoulders should be visible.
 - A steady camera, good light and clothes that stand out from the background help a lot.
 - Hard cuts get in the way. It is better to choose several sections between the cuts.
 - Hidden arms and legs are estimated and may jump for a moment.
@@ -60,6 +61,10 @@ A frame tells the app where in the picture to look. Drag it with the mouse right
 
 - **Joints** (Bones): the head as a large circle, or all joints small.
 - **Man/Woman** (all body figures): can be set for each person.
+- **Body**: sets how much of the body the figure shows. What was detected is shown next to it.
+  - **automatic**: whatever the video does not show is missing from the figure too. If the legs are behind a desk, the figure ends at the hips. If the body leaves the picture at the bottom, the C64 cuts it off at the lower edge in the same way. This applies to each section and each person separately. Hands that are never visible are left out as well.
+  - **whole**: always shows the whole figure, hidden parts are estimated.
+  - **down to the knees**, **down to the hips**, **upper body only**: set the part yourself, for example when the automatic choice is wrong.
 - **Keep on floor**: the feet always stand at the bottom of the screen, and the figure only leaves the floor when it jumps. Without the tick the figure follows the height in the video.
 - **Flat feet**: standing feet rest on the whole sole. Switch it off if the dancer really is on tiptoe.
 - **Even out camera zoom** (Bones): keeps the figure the same size when the camera zooms.
@@ -93,6 +98,8 @@ With the faster settings, for one person in the main window and in Join with tex
 | 31 polygons | 9, Join 7 | 11, Join 8 | 13, Join 10 |
 | 39 polygons | 8, Join 6 | 9, Join 7 | 11, Join 8 |
 | Low Poly | 7, Join 5 | 8, Join 6 | 9, Join 7 |
+
+If legs or the lower body are missing, the figure is shown larger instead. As Low Poly it then runs at 4 to 7 frames per second, a smaller **size** makes it smoother.
 
 The tempo of the motion is always right, even when fewer frames are shown. A C64 with turbo shows more frames accordingly.
 
@@ -193,6 +200,8 @@ You can also simply drag any of the four into the window.
 ### Figure
 
 Figure, size, height, colours and all other settings work as in the main window (see **Figure** above) and apply to the whole sequence. So you can output the same data as Bones, Bones+, Low Poly, 39 or 31 polygons or as a shadow.
+
+How much of the body is visible comes with each saved motion: what counts is the **Body** setting at the time of **Save data**. To change it, switch it in the main window and save again. Whole figures and parts can be mixed. They then share the same scale, so an upper body is no larger than that of the whole figure. If all motions show only parts, the figure gets larger.
 
 ### A different figure for each entry
 
@@ -331,6 +340,8 @@ What Join cannot do:
 | No person detected | draw the frame closer around the person, choose “accurate” |
 | Figure jumps or fidgets | increase the smoothing, choose sections without cuts |
 | Two people get mixed up | set the frames so that they overlap as little as possible |
+| The figure has no legs although they are visible | choose “whole” or “down to the knees” under **Body** |
+| The figure has legs the video does not show | choose “down to the hips” or “upper body only” under **Body** |
 | Figure stands on tiptoe | switch on “Flat feet” |
 | Figure floats or slides | switch on “Keep on floor” |
 | Jerky on the C64 | smaller size, shadow, 31 polygons or Bones, **half height**, fewer people |

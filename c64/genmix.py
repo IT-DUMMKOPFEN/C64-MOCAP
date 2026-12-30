@@ -162,7 +162,7 @@ kn1     ldx i
         sta lx1
         lda sy,y
         sta ly1
-        jsr line
+        jsr stutz
         dec i
         bpl kn1
         lda #NJ-1
@@ -173,7 +173,11 @@ kn2     lda cfg_fast            ; Bones+: ohne Beckenmitte
         lda i
         cmp #8
         beq kn3
-+       jsr joint
++       ldx i
+        lda cfg_clip-1          ; Gelenke unter der Schnittkante fehlen
+        cmp sy,x
+        bcc kn3
+        jsr joint
 kn3     dec i
         bmi kn4
         bne kn2
@@ -185,6 +189,52 @@ kn4     lda cfg_scan            ; jede zweite Zeile wieder frei machen
         bcc +
         jmp zeilen
 +       rts
+; Linie an der Schnittkante abschneiden: Punkt 0 innen, Punkt 1 aussen,
+; der Schnitt wird durch Halbieren gesucht
+stutz   lda cfg_clip-1
+        cmp ly0
+        bcs stu1
+        cmp ly1
+        bcc stu4                ; beide Enden darunter: nichts zu sehen
+        ldx ly0                 ; Enden tauschen
+        ldy ly1
+        stx ly1
+        sty ly0
+        ldx lx0
+        ldy lx1
+        stx lx1
+        sty lx0
+stu1    cmp ly1
+        bcs stu3                ; beide Enden sichtbar
+        lda lx0
+        sta dx
+        lda ly0
+        sta dy
+        ldy #7
+stu2    lda dy                  ; Mitte zwischen innen und aussen
+        clc
+        adc ly1
+        ror
+        tax
+        lda dx
+        clc
+        adc lx1
+        ror
+        cpx cfg_clip-1
+        bcs +
+        sta dx                  ; Mitte ist innen
+        stx dy
+        jmp ++
++       sta lx1
+        stx ly1
+++      dey
+        bne stu2
+        lda dx
+        sta lx1
+        lda dy
+        sta ly1
+stu3    jmp line
+stu4    rts
 ; Kopf: Kreis mit Radius e_kr um Punkt 0, Zeile fuer Zeile gefuellt
 kreis   lda e_kr
         asl

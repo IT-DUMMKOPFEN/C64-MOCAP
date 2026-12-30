@@ -17,4 +17,8 @@ function pose(t, style = 0, aspect = 16 / 9, cx = .5) {
   return { t, lm, w };
 }
 const person = (sec, style = 0, o = {}) => Array.from({ length: Math.round(sec * 25) }, (_, i) => pose((i + .5) / 25, style, o.aspect, typeof o.cx === 'function' ? o.cx((i + .5) / 25) : o.cx)).map(q => ({ ...q, sec: 0, per: o.per || 0 }));
-module.exports = { pose, person };
+// Ausschnitt wie von einer näheren Kamera: Bild von der Höhe a bis b, waagerecht um cx. Was darunter liegt, meldet die Erkennung wie echt mit Sichtbarkeit nahe 0
+const view = (S, a, b, cx = .5) => S.map(q => { const lm = q.lm.slice(), f = 1 / (b - a); for (let i = 0; i < 33; i++) { lm[i*4] = .5 + (lm[i*4] - cx) * f; lm[i*4+1] = (lm[i*4+1] - a) * f; if (lm[i*4+1] > 1) lm[i*4+3] = .02; } return { ...q, lm }; });
+// Untere Körperhälfte verdeckt, z. B. durch einen Tisch
+const desk = S => S.map(q => { const lm = q.lm.slice(); for (let i = 25; i < 33; i++) lm[i*4+3] = .1; return { ...q, lm }; });
+module.exports = { pose, person, view, desk };

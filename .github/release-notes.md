@@ -1,9 +1,9 @@
 C64-MOCAP – Bewegung aus Videos auf dem C64 / motion from videos on the C64.
 
-**Neu in 1.4 / New in 1.4**
-- Neue Figur „Schatten“: nur der Umriss in einer frei wählbaren Farbe, das flüssigste Körpermodell / new figure "shadow": only the outline in any colour, the smoothest body model
-- Join: eigene Figur für jeden Eintrag im Ablauf, auch Strichmännchen und Körper gemischt / Join: its own figure for every entry in the sequence, stick figures and bodies can be mixed
-- Join: „halbe Höhe“ und „jede 2. Zeile frei“ ebenfalls je Eintrag / Join: "half height" and "every 2nd line blank" for each entry as well
+**Neu in 1.5 / New in 1.5**
+- Erkennt, wenn nur ein Teil des Körpers zu sehen ist (Oberkörper, bis zur Hüfte, bis zu den Knien). Die Figur bekommt dann keine erfundenen Beine, Füße oder Hände mehr / detects when only part of the body is visible (upper body, down to the hips, down to the knees). The figure no longer gets made-up legs, feet or hands
+- Läuft der Körper unten aus dem Bild, schneidet ihn der C64 genauso ab, und die Figur wird größer gezeigt / if the body leaves the picture at the bottom, the C64 cuts it off in the same way, and the figure is shown larger
+- Neue Auswahl „Körper“: automatisch, ganz, bis zu den Knien, bis zur Hüfte oder nur Oberkörper. Gilt auch für Bewegungen in Join / new setting "Body": automatic, whole, down to the knees, down to the hips or upper body only. Also applies to motions in Join
 
 **Downloads**
 - Windows: `…_Windows_x64_Setup.exe` (Installer) oder/or `…_Windows_x64_Portable.exe` (ohne Installation / no install)

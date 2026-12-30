@@ -8,7 +8,7 @@ const from64 = t => { const s = atob(t), b = new Uint8Array(s.length); for (let 
 const q16 = v => Math.max(-32767, Math.min(32767, Math.round(v * Q)));
 // m: { name, aspect, np, sections: [{ start, end, people: [[{ t, lm, w }, ...], ...] }] }
 function pack(m) {
-  return JSON.stringify({ app: 'C64-MOCAP', type: 'motion', version: 1, name: m.name, aspect: +m.aspect.toFixed(6), people: m.np, sections: m.sections.map(s => ({ start: +s.start.toFixed(4), end: +s.end.toFixed(4), people: s.people.map(S => {
+  return JSON.stringify({ app: 'C64-MOCAP', type: 'motion', version: 1, name: m.name, aspect: +m.aspect.toFixed(6), people: m.np, ...(m.part && m.part !== 'auto' ? { part: m.part } : {}), sections: m.sections.map(s => ({ start: +s.start.toFixed(4), end: +s.end.toFixed(4), people: s.people.map(S => {
     const a = new Int16Array(S.length * N); S.forEach((q, i) => { if (!q.lm) return a.fill(NONE, i * N, i * N + N); for (let k = 0; k < 132; k++) a[i*N+k] = q16(q.lm[k]); for (let k = 0; k < 99; k++) a[i*N+132+k] = q16(q.w[k]); });
     return { t: S.map(q => +q.t.toFixed(4)), data: to64(a) }; }) })) });
 }
@@ -20,7 +20,8 @@ function unpack(text) {
       return { start: +s.start, end: +s.end, people: s.people.map(p => { const a = from64(p.data); if (a.length !== p.t.length * N) throw 0;
         return p.t.map((t, i) => { if (!isFinite(t)) throw 0; const at = i * N; return a[at] === NONE ? { t, lm: null, w: null } : { t, lm: Float32Array.from(a.subarray(at, at + 132), v => v / Q), w: Float32Array.from(a.subarray(at + 132, at + N), v => v / Q) }; }); }) }; });
     if (![1, 2, 3].includes(np) || !sections.length || !(j.aspect > .1 && j.aspect < 10)) throw 0;
-    return { name: String(j.name || '').slice(0, 80), aspect: +j.aspect, np, sections, seconds: sections.reduce((a, s) => a + s.end - s.start, 0) };
+    const part = ['whole', 'knee', 'hip', 'bust'].includes(j.part) ? j.part : 'auto';
+    return { part, name: String(j.name || '').slice(0, 80), aspect: +j.aspect, np, sections, seconds: sections.reduce((a, s) => a + s.end - s.start, 0) };
   } catch { throw Sid.fail('baddata'); }
 }
 const api = { pack, unpack };

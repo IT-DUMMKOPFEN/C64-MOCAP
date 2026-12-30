@@ -864,9 +864,10 @@ crl     ldy i
         txa
 +       clc
         adc segm,y
+        bcs .tief
         cmp #191
         bcc +
-        lda #191
+.tief   lda #191
 +       ora #1
         sta ey1                 ; letzte Zeile, immer ungerade
         lda ey0
@@ -874,6 +875,9 @@ crl     ldy i
         sbc segm,y
         bcs +
         lda #0
++       cmp #190                ; ganz unter dem Bild
+        bcc +
+        lda #190
 +       and #$fe
         sta ey0                 ; erste Zeile, immer gerade
         lda ex1
@@ -2349,8 +2353,10 @@ oneleg  ldy armb
 ; Kante oben->unten in die Tabelle .t eintragen
 !macro edge .t, .o, .u {
         lda qy+.u               ; .o = oberer, .u = unterer Punkt
+        cmp clipy
+        bcs .clip               ; reicht unter die Schnittkante
         sta yend
-        sec
+.go     sec
         sbc qy+.o
         tay                     ; Y = Hoehe
         lda qx+.u
@@ -2359,6 +2365,13 @@ oneleg  ldy armb
         beq .vert
         bcs .right
         jmp .neg
+.clip   ldx qy+.o               ; nur bis zur Schnittkante eintragen
+        cpx clipy
+        bcc .cut
+        jmp .done
+.cut    ldx clipy
+        stx yend
+        bne .go                 ; immer
 .right  tax                     ; ---- nach rechts ----
         lda lg,x
         sec
@@ -2475,9 +2488,14 @@ oneleg  ldy armb
         bcc +
         sty ymax
 +       lda ymax
-        cmp ymin
-        bne +
-        rts
+        cmp clipy               ; unter der Schnittkante wird nichts gezeichnet
+        bcc +
+        lda clipy
+        sta ymax
++       cmp ymin
+        beq .leer
+        bcs +
+.leer   rts
 +       ; vier Kanten: abwaerts = rechts, aufwaerts = links
         !for .n, 0, 3 {
         !set .b = (.n+1)&3
@@ -2613,7 +2631,14 @@ fills   lda #1
 ;  Zeilen wird uebersprungen, das Loeschen nimmt nur die geraden, und
 ;  Punktmuster wechseln von Zeile zu Zeile
 ; ============================================================
-scan    ldy #$bd                ; Schatten: Arme und Beine immer mit Muster 0
+scan    lda cfg_clip            ; Schnittkante in Zeilen des Fuellers
+        lsr
+        sta clipy
+        lda cfg_scan
+        and #2
+        beq +
+        lsr clipy
++       ldy #$bd                ; Schatten: Arme und Beine immer mit Muster 0
         ldx #<cfg_limb
         lda cfg_fast
         cmp #5
@@ -3138,6 +3163,7 @@ tbase   !byte $d0,$d8,$e0,$e8,$f0,$f8
 cmin    !fill 48, 255           ; benutzte Zeilen je Person und Streifen
 cmax    !fill 48, 0
 segend  !byte 32,64,96
+clipy   !byte 96                ; ab dieser Zeile wird nicht mehr gezeichnet
 nxt6    !byte 1,2,3,4,5,0
 nxtu    !byte 255,2,4,255,5,1 ; Vierkant: Ecken 1,2,4,5
 uring   !byte 0,0,1,0,0,1,0,0,1,0
@@ -3506,6 +3532,7 @@ cfg_col2  = cfg+3       ; $d023
 cfg_fast  = cfg+4       ; 1 Glieder einfarbig, 2 = 39 Flaechen, 3 = 31, 5 Schatten
 cfg_keys  = cfg+5       ; Anzahl Schritte (16 Bit)
 segm      = cfg+240     ; Rand um jeden der 13 Knochen in colrange
+cfg_clip  = cfg+255     ; Schnittkante: Bildzeile, ab der die Figur endet
 cfg_scan  = cfg+7       ; Bit 0: jede zweite Zeile frei, Bit 1: halbe Hoehe
 cfg_step  = cfg+8       ; 16 Bewegungsstufen
 cfg_frac  = cfg+24      ; Zwischenstufen: 8 Phasen x 16

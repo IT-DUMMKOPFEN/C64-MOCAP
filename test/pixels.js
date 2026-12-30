@@ -1,5 +1,5 @@
 // Fertige Bilder der Vorschau für test/frames.c: Low Poly in allen Stufen, mit halber Höhe und freien Zeilen, 1 und 2 Personen, mit und ohne Join
-const fs=require('fs'),A=__dirname+'/../',O=(process.argv[2]||'out/pix')+'/',Core=require(A+'src/core.js'),{person}=require(A+'test/demo.js');fs.mkdirSync(O,{recursive:true});const L=[];
+const fs=require('fs'),A=__dirname+'/../',O=(process.argv[2]||'out/pix')+'/',Core=require(A+'src/core.js'),{person,view,desk}=require(A+'test/demo.js');fs.mkdirSync(O,{recursive:true});const L=[];
 const base=np=>({np,aspect:16/9,smooth:.045,follow:true,level:true,flat:true,bigHead:true,sexes:['w','m','w'],sex:'w',theme:'grau',color:1,size:1}),spot=(p,np)=>.5+(p-(np-1)/2)*.22;
 const T=n=>new Uint8Array(fs.readFileSync(A+'src/c64/'+n+'.bin'));
 const ONLY=process.argv[3]?new RegExp(process.argv[3]):/./; // zum Suchen: nur diese Namen
@@ -19,4 +19,8 @@ const TU={tunnel:{kind:'tunnel',ramp:'all',pattern:'dither4',speed:4,dir:'out'}}
 for(const np of [1,2])run('wt'+np,np,short(np,3),{...base(np),kind:'poly',fast:0,sections:SS(3),...(np>1?{size:.8}:{}),join:J({n:3,order:wt.map(([f,l,t],i)=>[i%3,1,{figure:f,lines:l,color:t?0:3+i,theme:t?'schwarz':'grau',...(t?TU:{})}])})},1);
 for(const dbl of ['mirror'])run('wd'+dbl,1,short(1,3),{...base(1),kind:'poly',fast:0,sections:SS(3),join:J({n:3,order:W.gemischt.map(([f,l],i)=>[i%3,1,{figure:f,lines:l,color:3+i,theme:'grau',dbl}])})},1);
 for(const np of [1,2])for(const w in W)for(const big of [0,1]){if(big&&w!=='gemischt')continue;const L=W[w];run('w'+np+w+big,np,short(np,3),{...base(np),bigHead:!!big,kind:'poly',fast:0,sections:SS(3),...(np>1?{size:.8}:{}),join:J({n:3,order:L.map(([f,l],i)=>[i%3,1,{figure:f,lines:l,color:3+i,theme:'grau'}])})},1);}
+// Nur ein Teil des Körpers im Bild: Brust, Hüfte (Tisch), Oberschenkel, Schienbein; einzeln und gemischt in Join
+const V={b:S=>view(S,.1,.42),e:S=>view(S.filter(q=>q.t<1.9),.1,.42),h:desk,k:S=>view(S,.05,.62),s:S=>view(S,.05,.85)};
+for(const np of [1,2])for(const c in V)for(const fast of [0,1,2,3,5])for(const m of [0,3])run('t'+np+c+fast+m,np,V[c](crowd(np,0)),{...base(np),kind:'poly',fast,scan:!!(m&1),low:!!(m&2),sections:SEC(1)});
+for(const np of [1,2])for(const all of [0,1])run('tw'+np+all,np,short(np,3).map(q=>q.sec===2&&!all?q:V[q.sec?'k':'b']([q])[0]),{...base(np),kind:'poly',fast:0,sections:SS(3),join:J({n:3,order:W.gemischt.map(([f,l],i)=>[i%3,1,{figure:f,lines:l,color:3+i,theme:'grau'}])})},1);
 fs.writeFileSync(O+'list',L.join('\n'));

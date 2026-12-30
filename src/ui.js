@@ -109,7 +109,7 @@ async function findPeople(s) {
   for (let i = 0; i < n && !cancel; i++) {
     await seek(Math.min(v.duration - .01, s.start + (i + .5) / n * (s.end - s.start))); g.drawImage(v, 0, 0, im.width, im.height); const got = [];
     while (got.length < np && !cancel) { pose.reset(); const r = await detect(im); if (!r) break;
-      const P = r.poseLandmarks.filter(p => (p.visibility ?? 1) > .3); if (P.length < 8) break; const xs = P.map(p => p.x), ys = P.map(p => p.y), b = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], h = b[3] - b[1], core = [11, 12, 23, 24].reduce((a, k) => a + r.poseLandmarks[k].x / 4, 0);
+      const P = r.poseLandmarks.filter((p, k) => (p.visibility ?? 1) > .3 || k === 23 || k === 24).map(p => ({ x: p.x, y: Math.min(1, p.y) })); if (P.length < 8) break; const xs = P.map(p => p.x), ys = P.map(p => p.y), b = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], h = b[3] - b[1], core = [11, 12, 23, 24].reduce((a, k) => a + r.poseLandmarks[k].x / 4, 0);
       if (h < .12 || got.some(q => Math.abs(q.core - core) < .15 * h * H / W)) break;
       got.push({ b, core, h }); const m = .05 * h * H / W; g.fillStyle = '#808080'; g.fillRect((b[0] - m) * im.width, (b[1] - .14 * h) * im.height, (b[2] - b[0] + 2 * m) * im.width, (h * 1.2) * im.height); }
     most = Math.max(most, got.length); if (got.length === np) sets.push(got.sort((a, b) => a.core - b.core));
@@ -192,7 +192,7 @@ $('hear').onclick = async () => { if (voice) return quiet(); const s = sid; if (
 // ---- Umrechnung ----
 const pick = n => document.querySelector('[name=' + n + ']:checked').value, plus = () => pick('d') === 'bonesp', kind = () => /^bones/.test(pick('d')) ? 'bones' : 'poly', box = () => ({ box: 2, mini: 3, shadow: 5 })[pick('d')] || 0, polys = () => t({ 2: 'poly39', 3: 'poly31', 5: 'shadow' }[box()]);
 function mode() { const p = kind() === 'poly'; document.querySelectorAll('.p').forEach(e => e.hidden = !p); document.querySelectorAll('.b').forEach(e => e.hidden = p); const th = p && box() !== 5; document.querySelectorAll('.pe').forEach(e => e.hidden = !th); document.querySelectorAll('.be').forEach(e => e.hidden = th); $('fal').hidden = !!box(); $('dblr').hidden = np > 1; $('mode').textContent = box() ? '– ' + polys() : p ? '– Low Poly' : plus() ? '– Bones+' : '– Bones'; }
-const opts = () => ({ kind: kind(), plus: plus(), np, sexes, sex: sexes[0], fast: box() || +$('fa').value, low: $('hh').checked, theme: $('th').value, color, bigHead: $('hd').value === '1', level: $('lv').checked, flat: $('ff').checked, follow: $('fo').checked, mirror: $('mi').checked, scan: $('sc').checked, size: +$('sz').value, up: +$('up').value, dbl: np === 1 ? $('dbl').value : '', smooth: +$('sm').value });
+const opts = () => ({ kind: kind(), plus: plus(), np, sexes, sex: sexes[0], fast: box() || +$('fa').value, low: $('hh').checked, theme: $('th').value, color, bigHead: $('hd').value === '1', level: $('lv').checked, flat: $('ff').checked, follow: $('fo').checked, mirror: $('mi').checked, scan: $('sc').checked, size: +$('sz').value, up: +$('up').value, dbl: np === 1 ? $('dbl').value : '', smooth: +$('sm').value, part: $('pt').value });
 let timer = 0, worker = null, job = null, next = false, jobId = 0, sentSig = '', waiters = [], calc = false;
 function rebuild() { clearTimeout(timer); timer = setTimeout(convert, 80); }
 const settle = () => { const w = waiters; waiters = []; w.forEach(f => f()); };
@@ -225,9 +225,15 @@ function result(r) {
 }
 for (const e of document.querySelectorAll('[name=d]')) e.onchange = () => { mode(); rebuild(); };
 for (const e of document.querySelectorAll('[name=sx]')) e.onchange = () => { sexes[per] = e.value; if (np === 1) sexes.fill(e.value); rebuild(); };
-for (const i of ['sm', 'sz', 'up', 'fo', 'mi', 'sc', 'hh', 'lv', 'ff', 'hd', 'fa', 'dbl']) $(i).onchange = rebuild;
+for (const i of ['pt', 'sm', 'sz', 'up', 'fo', 'mi', 'sc', 'hh', 'lv', 'ff', 'hd', 'fa', 'dbl']) $(i).onchange = rebuild;
 $('th').onchange = () => { if (enc) Core.setLook(enc, opts()); };
+// Was wurde vom Körper erkannt? Ohne Angabe ist die ganze Figur zu sehen
+function parts() {
+  const seen = enc && trk && trk.seen || [], one = $('pt').value === 'auto' && trk && enc ? secs.flatMap((s, n) => people().map(p => { const q = seen.find(q => q.sec === n && q.per === p); return [q ? q.part : 'whole', [np > 1 && t('person', { n: p + 1 }), secs.length > 1 && t('wsec', { n: n + 1 })].filter(Boolean).join(', ')]; })) : [];
+  const all = one.every(q => q[0] === one[0][0]); $('ptis').textContent = !one.length ? '' : t('pt_is', { l: all ? t('pt_' + one[0][0]) : one.slice(0, 6).map(([k, w]) => w + ' ' + t('pt_' + k)).join('; ') + (one.length > 6 ? ' …' : '') });
+}
 function info() {
+  parts();
   const rows = enc ? [[t('i_len'), de(enc.seconds, 1) + ' s'], [t('i_poses'), t('i_poses_v', { n: de(Core.PAL / enc.k, 1) })], [t('i_fps'), t('i_fps_v', { n: de(enc.fps, enc.fps < 10 ? 1 : 0) })], [t('i_size'), t('i_size_v', { n: de(enc.size / 1024, 1), p: Math.round(enc.bits.length / enc.stream.length * 100) })], [t('i_mem'), enc.bits.length > .97 * enc.room ? t('i_full') : t('i_mem_v', { t: short(enc.seconds * enc.room / enc.bits.length) })], [t('i_dev'), t('i_dev_v', { n: de(enc.rms, 2) })], ...($('lv').checked ? [[t('i_jumps'), String(trk.jumps)]] : [])]
     : ['i_len', 'i_poses', 'i_fps', 'i_size', 'i_mem', 'i_dev'].map(k => [t(k), '–']);
   $('info').replaceChildren(...rows.flatMap(([a, b]) => { const x = document.createElement('dt'), y = document.createElement('dd'); x.textContent = a; y.textContent = b; return [x, y]; }));
@@ -237,7 +243,7 @@ async function save(ext, data, as) { try { const p = await host.save(as || fname
 $('prg').onclick = () => save('.prg', Core.buildPRG(tpl[Core.tplName(enc.kind, enc.np)], enc));
 $('asm').onclick = () => save('.asm', Core.buildASM(src[Core.tplName(enc.kind, enc.np)][lang], enc, fname(), lang));
 // Nur die erkannte Bewegung, für Join. Figur, Größe und Farben bleiben offen.
-$('dat').onclick = () => save('.mocap', Motion.pack({ name, aspect: v.videoWidth / v.videoHeight, np, sections: secs.map(s => ({ start: s.start, end: s.end, people: people().map(p => s.got[p].S.filter(q => q.t >= s.start - .001 && q.t <= s.end + .001)) })) }), (name.replace(/[^\p{L}\p{N}._ -]+/gu, ' ').trim() || 'mocap') + '.mocap');
+$('dat').onclick = () => save('.mocap', Motion.pack({ name, aspect: v.videoWidth / v.videoHeight, np, part: $('pt').value, sections: secs.map(s => ({ start: s.start, end: s.end, people: people().map(p => s.got[p].S.filter(q => q.t >= s.start - .001 && q.t <= s.end + .001)) })) }), (name.replace(/[^\p{L}\p{N}._ -]+/gu, ' ').trim() || 'mocap') + '.mocap');
 $('bjoin').onclick = () => host.join();
 $('emu').onclick = async () => { const e = await host.open(); if (e) { say('out', 'noemu', null, true); } };
 
@@ -252,8 +258,9 @@ function overlay(list) {
     rects.forEach((r, p) => { if (!r) return; og.strokeStyle = np > 1 ? PCOL[p] : '#fff'; og.lineWidth = np > 1 && p === per ? lw * 1.8 : lw; og.strokeRect(r[0] * W, r[1] * H, r[2] * W, r[3] * H);
       if (np > 1) { const f = Math.max(12, H / 26); og.fillStyle = PCOL[p]; og.fillRect(r[0] * W, r[1] * H, f * 1.3, f * 1.3); og.fillStyle = '#111'; og.font = '600 ' + f + 'px sans-serif'; og.fillText(p + 1, r[0] * W + f * .36, r[1] * H + f); } }); }
   const E = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[27,29],[29,31],[24,26],[26,28],[28,30],[30,32]];
+  const see = (s, k) => s.lm[k*4+3] > .4 && s.lm[k*4+1] < 1.02, all = $('pt').value === 'whole';
   for (const [s, p] of list) { if (!s || !s.lm) continue; og.lineWidth = lw; og.strokeStyle = PCOL[p]; og.beginPath();
-    for (const [a, b] of E) { og.moveTo(s.lm[a*4] * W, s.lm[a*4+1] * H); og.lineTo(s.lm[b*4] * W, s.lm[b*4+1] * H); } og.stroke(); }
+    for (const [a, b] of E) { if (!all && b > 24 && !(see(s, a) && see(s, b))) continue; og.moveTo(s.lm[a*4] * W, s.lm[a*4+1] * H); og.lineTo(s.lm[b*4] * W, s.lm[b*4+1] * H); } og.stroke(); }
 }
 const cg = $('c').getContext('2d'), id = cg.createImageData(320, 200), buf = new Uint8Array(256 * 192), rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 function tick() {

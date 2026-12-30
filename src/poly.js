@@ -47,7 +47,8 @@ const unit = (a, d) => { const h = Math.hypot(...a); return h > 1e-6 ? a.map(v =
 
 // 3D-Gelenke (17) + Kopfachsen -> Pose des Modells, Körpergröße 1, Wurzel bei 0
 // pl: wie sicher steht der linke/rechte Fuß auf dem Boden (0-1), flat: Sohle dann waagerecht
-function retarget(w, M, pl = [0, 0], flat = true) {
+// cut: nur ein Teil des Körpers ist zu sehen (Schnitte aus core.js); was fehlt, wird zu einem Stummel ohne Fläche zusammengelegt
+function retarget(w, M, pl = [0, 0], flat = true, cut = null) {
   const J = i => [w[i*3], w[i*3+1], w[i*3+2]], dir = (a, b, d) => unit(sub(J(b), J(a)), d);
   const H = J(9).map((v, k) => (v + J(10)[k]) / 2), S = J(2).map((v, k) => (v + J(3)[k]) / 2);
   const up = unit(sub(S, H), [0, -1, 0]), a1 = unit(sub(J(2), J(3)), [1, 0, 0]), a2 = unit(sub(J(9), J(10)), [1, 0, 0]);
@@ -76,6 +77,19 @@ function retarget(w, M, pl = [0, 0], flat = true) {
     let hz = Math.hypot(fd[0], fd[2]) > .15 ? unit([fd[0], 0, fd[2]]) : unit([f2[0], 0, f2[2]], [0, 0, -1]); fd = unit(add(fd.map(v => v * (1 - g)), hz, g), hz);
     let nd = unit(add(sh, fd, -dot(sh, fd)), [0, 1, 0]); nd = unit(add(nd.map(v => v * (1 - g)), [0, 1, 0], g), [0, 1, 0]);
     p[14+i] = add(add(p[12+i], nd, M.ank - M.leg[4]), fd, M.foot); low = Math.max(low, p[12+i][1] + nd[1] * M.ank, p[14+i][1] + M.leg[4]); }
+  if (cut) { const lerp = (a, b, f) => a.map((v, k) => v + (b[k] - v) * f), to = (a, b, n) => add(b, unit(sub(b, a), [0, 1, 0]), n);
+    // Unten aus dem Bild: Der Körper bleibt, wie er ist, nur seine Unterkante liegt am Schnitt. Dort schneidet der C64 ab
+    const open = cut.edge && [0, 1].map(i => cut.leg[i] % 1 ? cut.leg[i] < 1 ? lerp(p[8+i], p[10+i], cut.leg[i])[1] : lerp(p[10+i], p[12+i], cut.leg[i] - 1)[1] : -9), arm = cut.edge ? cut.side : cut.arm;
+    low = Math.max(p[8][1], p[9][1]) + .2 * (M.shY - M.hipY) * cut.t * Math.abs(up[1]);
+    for (const i of [0, 1]) { const u = cut.leg[i], h = p[8+i];
+      if (cut.edge && u % 1) { if (u <= 1) p[12+i] = to(h, p[10+i], .03); p[14+i] = to(p[10+i], p[12+i], .015); }
+      else if (!u) p[10+i] = p[12+i] = p[14+i] = h;
+      else { if (u <= 1) { p[10+i] = lerp(h, p[10+i], u); p[12+i] = to(h, p[10+i], .03); p[14+i] = to(h, p[12+i], .015); }
+        else if (u < 3) { p[12+i] = lerp(p[10+i], p[12+i], u - 1); p[14+i] = to(p[10+i], p[12+i], .015); }
+        low = Math.max(low, p[12+i][1], p[14+i][1]); }
+     
+      const a = arm[i], s = p[2+i]; if (a <= 1) { p[4+i] = lerp(s, p[4+i], a); p[6+i] = to(s, p[4+i], .02); } else if (a < 2) p[6+i] = lerp(p[4+i], p[6+i], Math.max(.15, a - 1)); }
+    if (cut.edge) low = cut.t < 1 ? (p[2][1] + p[3][1]) / 2 * (1 - cut.t) + (p[8][1] + p[9][1]) / 2 * cut.t : open.some(v => v > -9) ? Math.min(...open.filter(v => v > -9)) : low; }
   // Kopf bleibt aufrecht zur Halsachse
   nf = unit(add(nf, hd, -dot(nf, hd)), f1); const er = unit(add(ea, hd, -dot(ea, hd)), a1);
   p[16] = f1.map(v => v * M.depth); p[17] = f2.map(v => v * M.pel); p[18] = er.map(v => v * M.ear); p[19] = nf.map(v => v * M.headF);
@@ -87,7 +101,7 @@ function retarget(w, M, pl = [0, 0], flat = true) {
   if (z(10) + z(12) < z(11) + z(13)) o |= 64; if (z(4) + z(6) < z(5) + z(7)) o |= 128;
   if (z(0) > cz + .07) o |= 256;
   if (Math.abs(hd[2]) < .38) o |= 1024; if (Math.abs(up[2]) < .38) o |= 2048;   // aufrecht: Rückseiten ohne Prüfung weglassen
-  return { p, low, yaw: [yaw(f1), yaw(f2), yaw(nf)], order: o };
+  return { p, low, edge: !!(cut && cut.edge), yaw: [yaw(f1), yaw(f2), yaw(nf)], order: o };
 }
 const level = (n, soft) => { const u = unit(n, [0, 0, -1]), d = soft ? Math.max(0, dot(u, LIGHT)) * .62 + .34 : dot(u, LIGHT); return Math.max(0, Math.min(4, Math.round(-.1 + 4.4 * Math.max(0, d * .9 + .1)))); };
 // alles, was der C64 über das Modell wissen muss; f = Pixel je Körpergröße; fast: 0 fein, 1 einfarbige Glieder, 2 = 39 Polygone, 3 = 31 Polygone, 5 = Schatten; low = halbe Höhe
@@ -148,11 +162,11 @@ function faces(c, b, D, probe) {
   return F;
 }
 // 128x96 Bildpunkte, Wert 0..6 (Helligkeitsstufe+1)
-function raster(F, buf, keep) {
+function raster(F, buf, keep, end = 96) {
   if (!keep) buf.fill(0); const L = new Int16Array(96), R = new Int16Array(96);
   for (const [v, s] of F) { const q = v; let y0 = 99, y1 = -1; L.fill(127); R.fill(0);
     for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i+1)&3]; if (a[1] === b[1]) continue; const dn = b[1] > a[1], [t, u] = dn ? [a, b] : [b, a], sl = (u[0]-t[0]) / (u[1]-t[1]);
-      y0 = Math.min(y0, t[1]); y1 = Math.max(y1, u[1]); for (let y = t[1]; y < u[1]; y++) if (y >= 0 && y < 96) (dn ? R : L)[y] = Math.floor(t[0] + .5 + sl * (y - t[1])); }
+      y0 = Math.min(y0, t[1]); y1 = Math.min(end, Math.max(y1, u[1])); for (let y = t[1]; y < u[1]; y++) if (y >= 0 && y < 96) (dn ? R : L)[y] = Math.floor(t[0] + .5 + sl * (y - t[1])); }
     for (let y = Math.max(0, y0); y < Math.min(96, y1); y++) for (let x = Math.max(0, L[y]); x < Math.min(128, R[y]); x++) buf[y*128+x] = s + 1; }
 }
 root.Poly = { DARK: Object.keys(DARK), MODELS, THEMES, retarget, modelData, faces, raster };

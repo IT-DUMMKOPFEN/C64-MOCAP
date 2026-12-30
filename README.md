@@ -6,7 +6,7 @@
 
 C64-MOCAP erkennt die Bewegung von Personen in einem Video und macht daraus eine Animation für den Commodore 64, als Bones-Figur oder als Low-Poly-Figur, auf Wunsch mit SID-Musik. Die App läuft unter Windows, Linux und macOS (Apple Silicon und Intel), auf Deutsch und Englisch.
 
-Version 1.4 · Done by IT-DUMMKOPFEN · MIT-Lizenz
+Version 1.5 · Done by IT-DUMMKOPFEN · MIT-Lizenz
 
 ![Die App](docs/app-de.png)
 
@@ -19,6 +19,7 @@ Weitere Bilder: [docs/screenshots](docs/screenshots)
 ## Funktionen
 - **Bewegung erkennen** für eine bis drei Personen, mit Abschnitten und Rahmen im Video
 - **Figuren:** Bones mit 17 Gelenken, Bones+ ohne Wirbelsäule, schattierter Low-Poly-Körper (Mann/Frau) oder kantiges Modell aus 39 oder 31 Polygonen, dazu ein einfarbiger Schatten
+- **Nur was zu sehen ist:** Zeigt das Video nur den Oberkörper oder den Körper bis zu den Knien, bekommt auch die Figur keine erfundenen Beine
 - **Gleicher Level:** Die Füße bleiben am Boden, nur Sprünge heben ab
 - **SID-Musik:** wird automatisch an eine freie Adresse verschoben und läuft durch, während sich die Animation wiederholt
 - **Join:** mehrere gespeicherte Bewegungen mit Reihenfolge und Wiederholungen zu einem Programm verbinden, dazu ein pendelnder Text oben und ein Lauftext unten, die blinken oder Farbverläufe durchlaufen lassen
@@ -86,7 +87,7 @@ sh c64/build.sh         # C64-Player neu erzeugen
 
 C64-MOCAP detects the motion of people in a video and turns it into an animation for the Commodore 64, as a bones figure or a low-poly figure, with SID music if you like. It runs on Windows, Linux and macOS (Apple Silicon and Intel), in German and English.
 
-Version 1.4 · Done by IT-DUMMKOPFEN · MIT License
+Version 1.5 · Done by IT-DUMMKOPFEN · MIT License
 
 ![The app](docs/app-en.png)
 
@@ -97,6 +98,7 @@ More pictures: [docs/screenshots](docs/screenshots). Short description as a text
 ## Features
 - **Motion detection** for one to three people, with sections and frames in the video
 - **Figures:** bones with 17 joints, Bones+ without the spine, a shaded low-poly body (man/woman) or a blocky model with 39 or 31 polygons, plus a one-colour shadow
+- **Only what is visible:** if the video shows just the upper body, or the body down to the knees, the figure gets no made-up legs
 - **Keep on floor:** the feet stay on the ground, only jumps leave it
 - **SID music:** moved to a free address automatically, and it keeps playing while the animation repeats
 - **Join:** combine several saved motions with order and repeats into one program, plus a swinging text at the top and a scroller at the bottom that can blink or let colour gradients run through

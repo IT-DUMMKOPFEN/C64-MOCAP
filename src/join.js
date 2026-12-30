@@ -150,7 +150,7 @@ async function convert() {
   for (;;) { const v = version; used = clips.filter(c => order.some(o => o.id === c.id));
     if (!used.length) { enc = sim = null; say('out', ''); beatInfo(); }
     else { calc = true; buttons(); say('out', 'calc'); const o = opts(), sections = [], sig = JSON.stringify([used.map(c => c.id)]);
-      used.forEach((c, k) => c.m.sections.forEach(s => sections.push({ start: s.start, end: s.end, aspect: c.m.aspect, clip: k })));
+      used.forEach((c, k) => c.m.sections.forEach(s => sections.push({ start: s.start, end: s.end, aspect: c.m.aspect, part: c.m.part, clip: k })));
       Object.assign(o, { sections, aspect: 1, sid: sid ? { ...sid, pcm: undefined } : null, join: { n: used.length, morph: +$('mo').value, fit: $('fit').value, font: font && font.chars, order: order.map(q => [used.findIndex(c => c.id === q.id), q.n, q.own ? q.own.bg : null]), top: { text: $('tt').value, color: colors.tc, wide: $('tw').checked, speed: +$('ts').value, fx: fx('t') }, bottom: { text: $('bt').value, color: colors.bc, speed: +$('bs').value, fx: fx('b') }, bg: { ...(edit ? base : grab()).bg, beat: $('bk').value, bpm: +$('bp').value } } });
       Object.assign(o, Core.settle(o)); o.tpl = tpl[Core.tplName(o.kind, o.np, o.join)].length; const S = sig === sent ? null : used.flatMap(c => c.m.sections).flatMap((s, sec) => s.people.flatMap((P, per) => P.map(q => ({ ...q, sec, per })))); sent = sig;
       try { const r = await ask({ job: 'convert', o, S }, 120000); if (v === version) { const f = place(); enc = r.enc; sim = new Core.Sim(enc); const n = stage ? stage.n : 0; stage = new Core.Stage(enc); stage.n = n; clock = f(); beatInfo(); $('total').textContent = '– ' + short(enc.join.ticks / Core.PAL); say('out', ''); } }

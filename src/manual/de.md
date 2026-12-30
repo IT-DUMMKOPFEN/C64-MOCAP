@@ -12,7 +12,8 @@ C64-MOCAP erkennt die Bewegung von Personen in einem Video und macht daraus eine
 
 ## Das passende Video
 
-- Am besten klappt es, wenn die Person ganz zu sehen ist, von Kopf bis Fuß.
+- Am genauesten klappt es, wenn die Person ganz zu sehen ist, von Kopf bis Fuß.
+- Es darf auch nur ein Teil sein: Zeigt das Video nur den Oberkörper oder den Körper bis zu den Knien, bekommt auch die Figur nur diesen Teil. Kopf und Schultern sollten zu sehen sein.
 - Ruhige Kamera, gutes Licht und Kleidung, die sich vom Hintergrund abhebt, helfen sehr.
 - Harte Schnitte stören. Wähle lieber mehrere Abschnitte zwischen den Schnitten.
 - Verdeckte Arme und Beine werden geschätzt und können kurz springen.
@@ -60,6 +61,10 @@ Mit einem Rahmen legst du fest, wo im Bild gesucht wird. Ziehe ihn mit der Maus 
 
 - **Punkte** (Bones): Kopf als großer Kreis oder alle Gelenke klein.
 - **Mann/Frau** (alle Körperfiguren): bei mehreren Personen für jede einzeln einstellbar.
+- **Körper**: legt fest, wie viel vom Körper die Figur zeigt. Daneben steht, was erkannt wurde.
+  - **automatisch**: Was im Video nicht zu sehen ist, fehlt auch der Figur. Stehen die Beine hinter einem Tisch, endet sie an der Hüfte. Läuft der Körper unten aus dem Bild, schneidet der C64 ihn am unteren Rand genauso ab. Das gilt für jeden Abschnitt und jede Person einzeln. Hände, die nie zu sehen sind, fehlen ebenfalls.
+  - **ganz**: zeigt immer die ganze Figur, Verdecktes wird geschätzt.
+  - **bis zu den Knien**, **bis zur Hüfte**, **nur Oberkörper**: legt den Ausschnitt selbst fest, zum Beispiel wenn die Automatik danebenliegt.
 - **Gleicher Level**: Die Füße stehen immer am unteren Bildschirmrand, nur bei Sprüngen hebt die Figur ab. Ohne Haken folgt die Figur der Höhe im Video.
 - **Füße flach**: Stehende Füße liegen mit der ganzen Sohle auf. Ausschalten, wenn wirklich auf Zehenspitzen getanzt wird.
 - **Kamerazoom ausgleichen** (Bones): hält die Figur gleich groß, wenn die Kamera zoomt.
@@ -93,6 +98,8 @@ Mit den schnelleren Einstellungen, für eine Person im Hauptfenster und in Join 
 | 31 Polygone | 9, Join 7 | 11, Join 8 | 13, Join 10 |
 | 39 Polygone | 8, Join 6 | 9, Join 7 | 11, Join 8 |
 | Low Poly | 7, Join 5 | 8, Join 6 | 9, Join 7 |
+
+Fehlen Beine oder Unterkörper, wird die Figur dafür größer gezeigt. Trotz fehlender Teile läuft sie als Low Poly mit 4 bis 7 Bildern je Sekunde, eine kleinere **Größe** macht sie flüssiger.
 
 Das Tempo der Bewegung stimmt immer, auch wenn weniger Bilder gezeigt werden. Ein C64 mit Turbo zeigt entsprechend mehr Bilder.
 
@@ -193,6 +200,8 @@ Alle vier kannst du auch einfach ins Fenster ziehen.
 ### Figur
 
 Figur, Größe, Höhe, Farben und alle anderen Einstellungen wirken wie im Hauptfenster (siehe **Figur** weiter oben) und gelten für den ganzen Ablauf. Du kannst also dieselben Daten als Bones, Bones+, Low Poly, 39 oder 31 Polygone oder als Schatten ausgeben.
+
+Wie viel vom Körper zu sehen ist, bringt jede gespeicherte Bewegung selbst mit: Es gilt, was beim **Daten speichern** unter **Körper** eingestellt war. Zum Ändern im Hauptfenster umstellen und neu speichern. Ganze und halbe Figuren lassen sich mischen. Alle haben dann denselben Maßstab, der Oberkörper ist also nicht größer als bei der ganzen Figur. Sind alle Bewegungen Ausschnitte, wird die Figur größer.
 
 ### Andere Figur je Eintrag
 
@@ -331,6 +340,8 @@ Das kann Join nicht:
 | Keine Person erkannt | Rahmen enger um die Person ziehen, auf „genau“ stellen |
 | Figur springt oder zappelt | Glättung erhöhen, Abschnitte ohne Schnitte wählen |
 | Zwei Personen vermischen sich | Rahmen so setzen, dass sie sich möglichst nicht überlappen |
+| Der Figur fehlen Beine, obwohl sie zu sehen sind | unter **Körper** „ganz“ oder „bis zu den Knien“ wählen |
+| Figur hat Beine, die im Video fehlen | unter **Körper** „bis zur Hüfte“ oder „nur Oberkörper“ wählen |
 | Figur steht auf Zehenspitzen | „Füße flach“ einschalten |
 | Figur schwebt oder rutscht | „Gleicher Level“ einschalten |
 | Ruckelt auf dem C64 | kleinere Größe, Schatten, 31 Polygone oder Bones, **halbe Höhe**, weniger Personen |

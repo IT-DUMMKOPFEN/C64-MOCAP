@@ -23,6 +23,7 @@ input{accent-color:var(--acc)}:focus-visible{outline:2px solid var(--acc);outlin
 .seg input:checked+span{background:var(--sel);color:var(--onsel);border-color:var(--sel);font-weight:600}.seg input:focus-visible+span{outline:2px solid var(--acc);outline-offset:2px}
 .seg.fig{flex-wrap:wrap}.seg.fig span{padding:5px 4px;white-space:nowrap}@media(max-width:1120px){.seg.fig span{padding:5px 4px;font-size:13px}}
 .cols{gap:5px;flex-wrap:nowrap}.cols button{flex:0 1 21px;min-width:0;height:21px;padding:0;border:2px solid var(--bg);outline:1px solid var(--edge)}.cols button[aria-checked=true]{outline:2px solid var(--fg)}
+.dim{color:var(--mut)}
 p{margin:6px 0 0;color:var(--mut);overflow-wrap:anywhere}p.err{color:var(--err)}progress{flex:1;accent-color:var(--acc)}
 dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:6px 0;font-variant-numeric:tabular-nums}dt{color:var(--mut)}dd{margin:0}
 .seg{display:inline-flex}.sm:disabled{opacity:.45}.rng{gap:6px 5px}

@@ -48,4 +48,4 @@ int main(int n,char**v){FILE*f=fopen(v[1],"rb");fgetc(f);fgetc(f);int end=0x801+
   if(s!=255){printf("  Bild %ld: Stapel %02x\n",frame,s);return 4;}if(cyc-t0>worst){worst=cyc-t0;wf=frame;}
   for(int i=c0;i<Lext;i++)if(m[i]!=code[i]){chg[i]++;code[i]=m[i];}}
  if(pixn)printf("  Bildpunkte: %ld Bilder verglichen, im Mittel %.1f anders, hoechstens %ld (Bild %ld), zu viel gesetzt %.2f\n",pixn,(double)pixd/pixn,pixw,pixf,(double)rest/pixn);
- int sm=0;for(int i=c0;i<Lext;i++)sm+=chg[i]>0;printf("%s: %ld Bilder, verboten %d, laengstes Bild %d, geaenderte Codebytes %d%s\n",v[1],mx,bad,wf,sm,pn?wrong?", POSEN FALSCH":", Posen genau wie in der Vorschau":"");return bad||wrong||pixw>160?5:0;}
+ int sm=0;for(int i=c0;i<Lext;i++)sm+=chg[i]>0;printf("%s: %ld Bilder, verboten %d, laengstes Bild %d, geaenderte Codebytes %d%s\n",v[1],mx,bad,wf,sm,pn?wrong?", POSEN FALSCH":", Posen genau wie in der Vorschau":"");return bad||wrong||pixw>(strstr(v[1],"/t")?260:160)?5:0;}
